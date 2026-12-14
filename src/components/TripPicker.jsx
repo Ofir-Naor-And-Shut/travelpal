@@ -8,6 +8,7 @@ import {
   LogOut,
   MoreVertical,
   Plus,
+  Sparkles,
   X,
 } from "lucide-react";
 import AppControls from "./AppControls.jsx";
@@ -50,7 +51,7 @@ const firstNameFrom = (email) => {
  * This is a pure list over the trip registry — it never reads a trip's full
  * contents — so it stays cheap no matter how many trips exist.
  */
-export default function TripPicker({ onSelect }) {
+export default function TripPicker({ onSelect, onPlanWithAi }) {
   const { t, dateLocale } = useI18n();
   const { trips } = useTripList();
   const invitations = useTripInvitations();
@@ -125,6 +126,18 @@ export default function TripPicker({ onSelect }) {
             </span>
           </div>
           <div className="flex items-center gap-2">
+            {onPlanWithAi && (
+              <button
+                type="button"
+                onClick={onPlanWithAi}
+                className="btn-ghost !py-1.5 text-sm"
+              >
+                <Sparkles size={15} />
+                <span className="hidden sm:inline">
+                  {t("planner.planWithAi")}
+                </span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => startTour("picker")}

@@ -18,9 +18,11 @@ import ResizeHandle from "./components/ResizeHandle.jsx";
 import AuthScreen from "./components/AuthScreen.jsx";
 import SetPasswordScreen from "./components/SetPasswordScreen.jsx";
 import TripPicker from "./components/TripPicker.jsx";
+import AiPlanner from "./components/AiPlanner.jsx";
 import SharedTripView from "./components/SharedTripView.jsx";
 import PhotoLightbox from "./components/PhotoLightbox.jsx";
 import TourGuide from "./components/TourGuide.jsx";
+import AgentChat from "./components/AgentChat.jsx";
 import {
   effectiveLastStop,
   getTripRegistry,
@@ -92,6 +94,9 @@ function AppScreens() {
   const routeTripId = useRouteTripId();
   const shareToken = useShareToken();
   const [inEditor, setInEditor] = useState(false);
+  // Which landing to show when no trip is open: the AI planner (the front
+  // door) or the trip picker. Reachable both ways via the buttons on each.
+  const [landing, setLanding] = useState("plan");
   const hadSessionRef = useRef(Boolean(session));
 
   // Signing out (session gone) drops back to the gate, so a later sign-in lands
@@ -150,12 +155,22 @@ function AppScreens() {
   if (hasSupabase && !session && !localOnly) return <AuthScreen />;
 
   if (!inEditor) {
+    const openTrip = (id) => {
+      switchTrip(id);
+      setInEditor(true);
+    };
+    if (landing === "trips") {
+      return (
+        <TripPicker
+          onSelect={openTrip}
+          onPlanWithAi={() => setLanding("plan")}
+        />
+      );
+    }
     return (
-      <TripPicker
-        onSelect={(id) => {
-          switchTrip(id);
-          setInEditor(true);
-        }}
+      <AiPlanner
+        onSelect={openTrip}
+        onBrowseTrips={() => setLanding("trips")}
       />
     );
   }
@@ -344,6 +359,7 @@ function TripEditor({ onBackToTrips }) {
           {t("offline.banner")}
         </p>
       )}
+      <AgentChat />
       <div
         ref={splitRef}
         className={`relative flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row ${
