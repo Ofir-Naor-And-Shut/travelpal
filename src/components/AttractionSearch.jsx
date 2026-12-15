@@ -239,7 +239,7 @@ export default function AttractionSearch({ center, onSelect }) {
 
       {loadingBiz && (
         <p className="mt-2 flex items-center gap-1.5 text-xs text-muted">
-          <Loader2 size={12} className="animate-spin" />
+          <Loader2 size={14} className="animate-spin" />
           {t("biz.loading")}
         </p>
       )}

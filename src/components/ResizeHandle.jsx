@@ -100,7 +100,7 @@ export default function ResizeHandle({
         ${dragging ? 'bg-accent' : 'bg-line hover:bg-line-strong'}`}
     >
       {/* Widen the grab area beyond the visible 6px without shifting layout. */}
-      <span aria-hidden className="absolute inset-y-0 -left-1.5 -right-1.5" />
+      <span aria-hidden className="absolute -inset-x-1.5 inset-y-0" />
       <span
         aria-hidden
         className={`absolute left-1/2 top-1/2 grid h-9 w-4 -translate-x-1/2 -translate-y-1/2 place-items-center

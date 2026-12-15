@@ -1,16 +1,31 @@
+import { useEffect, useRef, useState } from "react";
 import { differenceInCalendarDays, format, parseISO } from "date-fns";
-import { Check, LogOut, Plus, Trash2, X } from "lucide-react";
+import {
+  Check,
+  HelpCircle,
+  ImagePlus,
+  Loader2,
+  LogOut,
+  Plus,
+  Trash2,
+  X,
+} from "lucide-react";
 import AppControls from "./AppControls.jsx";
 import RouteSketch from "./RouteSketch.jsx";
+import TripAvatar from "./TripAvatar.jsx";
+import TourGuide from "./TourGuide.jsx";
 import Wordmark from "./Wordmark.jsx";
 import {
   acceptTripInvitation,
   createTrip,
   deleteTrip,
   leaveSharedTrip,
+  useCloudMode,
   useTripInvitations,
   useTripList,
 } from "../lib/store.js";
+import { MAX_FILE_BYTES, formatBytes } from "../lib/docs.js";
+import { saveTripCover } from "../lib/tripCover.js";
 import {
   sessionEmail,
   setLocalOnly,
@@ -19,15 +34,26 @@ import {
   useSession,
 } from "../lib/auth.js";
 import { hasSupabase } from "../lib/supabase.js";
+import { PICKER_TOUR, hasSeenTour, startTour } from "../lib/tour.js";
 import { useI18n } from "../lib/i18n.js";
+
+// Time-based, from dates alone — no separate "trip status" is stored.
+function statusOf(trip) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  if (parseISO(trip.endDate) < today) return "past";
+  if (parseISO(trip.startDate) > today) return "upcoming";
+  return "active";
+}
 
 /**
  * The landing screen: every trip the user has, as cards. Selecting one hands
  * its id up to App, which switches the store to it and drops into the editor.
  *
  * This is a pure list over the trip registry — it never reads a trip's full
- * contents — so it stays cheap no matter how many trips exist. The registry
- * carries a slim list of placed stops, enough to sketch each trip's route.
+ * contents — so it stays cheap no matter how many trips exist. Each card
+ * shows the trip's cover photo when it has one, otherwise a sketch of its
+ * route from the registry's slim list of placed stops.
  */
 export default function TripPicker({ onSelect }) {
   const { t, dateLocale } = useI18n();
@@ -35,6 +61,13 @@ export default function TripPicker({ onSelect }) {
   const invitations = useTripInvitations();
   const { session } = useSession();
   const localOnly = useLocalOnly();
+  const cloudMode = useCloudMode();
+  const [filter, setFilter] = useState("upcoming");
+
+  // Greet first-time visitors with the landing-screen walkthrough.
+  useEffect(() => {
+    if (!hasSeenTour("picker")) startTour("picker");
+  }, []);
 
   const meta = (trip) => {
     const start = parseISO(trip.startDate);
@@ -51,6 +84,10 @@ export default function TripPicker({ onSelect }) {
     };
   };
 
+  const visibleTrips = trips.filter((trip) =>
+    filter === "past" ? statusOf(trip) === "past" : statusOf(trip) !== "past",
+  );
+
   const remove = (trip) => {
     if (!window.confirm(t("trips.confirmDelete", { name: trip.title }))) return;
     deleteTrip(trip.id);
@@ -63,19 +100,44 @@ export default function TripPicker({ onSelect }) {
 
   const startNew = () => onSelect(createTrip({ title: t("trips.newTitle") }));
 
+  // A trip happening right now is the one status worth the accent; the rest
+  // are quiet labels on the cover.
+  const STATUS_STYLE = {
+    active: "bg-accent text-on-accent",
+    upcoming: "border border-line bg-surface/90 text-muted",
+    past: "border border-line bg-surface/90 text-subtle",
+  };
+
+  const iconBtn =
+    "grid size-8 place-items-center rounded-lg border border-line bg-surface/90 text-muted transition-colors " +
+    "hover:bg-surface hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+
   return (
     <div className="min-h-full bg-canvas">
       <header className="border-b border-line bg-surface">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-5 md:px-8">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-5 md:px-8">
           <Wordmark compact />
           <div className="flex items-center gap-2">
-            <AccountBar session={session} localOnly={localOnly} t={t} />
+            <span data-tour="account" className="inline-flex">
+              <AccountBar session={session} localOnly={localOnly} t={t} />
+            </span>
+            <button
+              type="button"
+              onClick={() => startTour("picker")}
+              aria-label={t("tour.launch")}
+              title={t("tour.launch")}
+              className="inline-grid size-9 place-items-center rounded-lg border border-line bg-surface
+                         text-muted transition-colors hover:bg-raised hover:text-fg lg:size-8
+                         focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              <HelpCircle size={14} />
+            </button>
             <AppControls />
           </div>
         </div>
       </header>
 
-      <div className="mx-auto max-w-5xl px-5 pb-16 pt-8 md:px-8 lg:pt-12">
+      <div className="mx-auto max-w-6xl px-5 pb-16 pt-8 md:px-8 lg:pt-12">
         {invitations.length > 0 && (
           <section className="mb-12">
             <h2 className="text-lg font-medium text-fg">
@@ -89,8 +151,12 @@ export default function TripPicker({ onSelect }) {
                 const { dates, detail } = meta(trip);
                 return (
                   <li key={trip.id} className="card p-2">
-                    <div className="rounded-md bg-raised">
-                      <RouteSketch stops={trip.stops} />
+                    <div className="h-32 overflow-hidden rounded-md bg-raised">
+                      <TripAvatar
+                        trip={trip}
+                        cover
+                        fallback={<RouteSketch stops={trip.stops} />}
+                      />
                     </div>
                     <div className="px-3 pb-3 pt-3">
                       <span className="block truncate text-base font-medium text-fg">
@@ -134,22 +200,59 @@ export default function TripPicker({ onSelect }) {
           </section>
         )}
 
-        <header className="mb-6 flex items-end justify-between gap-4">
+        <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-2xl font-medium text-fg md:text-3xl">
               {t("picker.title")}
             </h1>
             <p className="mt-1 text-sm text-muted">{t("picker.subtitle")}</p>
           </div>
-          <button type="button" onClick={startNew} className="btn-primary shrink-0">
-            <Plus size={16} />
-            {t("picker.new")}
-          </button>
+          <div className="flex items-center gap-2">
+            <div
+              role="group"
+              className="flex items-center rounded-lg border border-line bg-surface p-0.5 text-sm"
+            >
+              {["upcoming", "past"].map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setFilter(id)}
+                  aria-pressed={filter === id}
+                  className={`h-8 rounded-md px-3 transition-colors ${
+                    filter === id
+                      ? "bg-line font-medium text-fg"
+                      : "text-muted hover:text-fg"
+                  }`}
+                >
+                  {t(id === "past" ? "picker.filterPast" : "picker.filterUpcoming")}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              data-tour="new-trip"
+              onClick={startNew}
+              className="btn-primary h-9 shrink-0"
+            >
+              <Plus size={16} />
+              {t("picker.new")}
+            </button>
+          </div>
         </header>
 
-        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {trips.map((trip) => {
+        {visibleTrips.length === 0 && (
+          <p className="rounded-card border border-dashed border-line-strong px-6 py-12 text-center text-sm text-muted">
+            {t(filter === "past" ? "picker.emptyPast" : "picker.emptyUpcoming")}
+          </p>
+        )}
+
+        <ul
+          data-tour="trip-grid"
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+        >
+          {visibleTrips.map((trip) => {
             const { dates, detail } = meta(trip);
+            const tripStatus = statusOf(trip);
             return (
               <li key={trip.id} className="relative">
                 <button
@@ -159,8 +262,19 @@ export default function TripPicker({ onSelect }) {
                   className="card group block h-full w-full p-2 text-start transition-colors hover:border-line-strong
                              focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 >
-                  <div className="rounded-md bg-raised transition-colors group-hover:bg-line/60">
-                    <RouteSketch stops={trip.stops} />
+                  <div className="relative h-32 overflow-hidden rounded-md bg-raised">
+                    <TripAvatar
+                      trip={trip}
+                      cover
+                      fallback={<RouteSketch stops={trip.stops} />}
+                    />
+                    <span
+                      className={`absolute start-2 top-2 rounded-md px-1.5 py-0.5 text-2xs font-medium ${STATUS_STYLE[tripStatus]}`}
+                    >
+                      {t(
+                        `picker.status${tripStatus[0].toUpperCase()}${tripStatus.slice(1)}`,
+                      )}
+                    </span>
                   </div>
                   <div className="px-3 pb-3 pt-3">
                     <span className="flex items-center gap-2">
@@ -182,38 +296,126 @@ export default function TripPicker({ onSelect }) {
                   </div>
                 </button>
 
-                {/* The store keeps at least one trip, so the last can't go
-                    either way — delete for the owner, leave for a collaborator. */}
-                {trips.length > 1 && trip.role === "owner" && (
-                  <button
-                    type="button"
-                    onClick={() => remove(trip)}
-                    aria-label={t("trips.delete", { name: trip.title })}
-                    className="absolute end-4 top-4 grid size-8 place-items-center rounded-lg
-                               bg-surface/80 text-subtle transition-colors hover:bg-surface hover:text-fg
-                               focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                  >
-                    <Trash2 size={16} />
-                  </button>
-                )}
-                {trips.length > 1 && trip.role === "editor" && (
-                  <button
-                    type="button"
-                    onClick={() => leave(trip)}
-                    aria-label={t("picker.leaveTrip", { name: trip.title })}
-                    className="absolute end-4 top-4 grid size-8 place-items-center rounded-lg
-                               bg-surface/80 text-subtle transition-colors hover:bg-surface hover:text-fg
-                               focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                  >
-                    <LogOut size={16} />
-                  </button>
-                )}
+                {/* Card actions sit on the cover's top end corner. The store
+                    keeps at least one trip, so the last can't go either way —
+                    delete for the owner, leave for a collaborator. */}
+                <div className="absolute end-4 top-4 flex gap-1">
+                  <CoverUpload
+                    trip={trip}
+                    cloudMode={cloudMode}
+                    className={iconBtn}
+                  />
+                  {trips.length > 1 && trip.role === "owner" && (
+                    <button
+                      type="button"
+                      onClick={() => remove(trip)}
+                      aria-label={t("trips.delete", { name: trip.title })}
+                      className={iconBtn}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  )}
+                  {trips.length > 1 && trip.role === "editor" && (
+                    <button
+                      type="button"
+                      onClick={() => leave(trip)}
+                      aria-label={t("picker.leaveTrip", { name: trip.title })}
+                      className={iconBtn}
+                    >
+                      <LogOut size={14} />
+                    </button>
+                  )}
+                </div>
               </li>
             );
           })}
         </ul>
       </div>
+
+      <TourGuide name="picker" steps={PICKER_TOUR} />
     </div>
+  );
+}
+
+/**
+ * Upload a cover photo for a trip straight from the picker. The bytes go to
+ * IndexedDB (and, signed in, Storage) exactly like a trip document; the trip
+ * keeps only the reference. Sits on the card cover as a small image button.
+ */
+function CoverUpload({ trip, cloudMode, className }) {
+  const { t } = useI18n();
+  const inputRef = useRef(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function ingest(file) {
+    if (!file) return;
+    setError("");
+    if (!file.type.startsWith("image/")) {
+      setError(t("cover.imageOnly"));
+      return;
+    }
+    if (file.size > MAX_FILE_BYTES) {
+      setError(
+        t("docs.tooBig", {
+          name: file.name,
+          size: formatBytes(file.size),
+          max: formatBytes(MAX_FILE_BYTES),
+        }),
+      );
+      return;
+    }
+
+    setBusy(true);
+    try {
+      await saveTripCover({
+        tripId: trip.id,
+        role: trip.role,
+        file,
+        cloudMode,
+      });
+    } catch (err) {
+      console.error("Cover upload failed", err);
+      setError(t("cover.failed"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => inputRef.current?.click()}
+        disabled={busy}
+        aria-label={t("cover.change", { name: trip.title })}
+        className={`${className} disabled:cursor-progress`}
+      >
+        {busy ? (
+          <Loader2 size={14} className="animate-spin" />
+        ) : (
+          <ImagePlus size={14} />
+        )}
+      </button>
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        className="sr-only"
+        onChange={(e) => {
+          ingest(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+      {error && (
+        <p
+          role="alert"
+          className="absolute end-0 top-full z-10 mt-1 w-56 rounded-md border border-line bg-surface px-2 py-1 text-xs text-danger shadow-sm"
+        >
+          {error}
+        </p>
+      )}
+    </>
   );
 }
 
@@ -222,8 +424,12 @@ function AccountBar({ session, localOnly, t }) {
 
   if (email) {
     return (
-      <button type="button" className="btn-ghost h-9 !py-0 text-xs lg:h-8" onClick={signOut}>
-        <LogOut size={14} />
+      <button
+        type="button"
+        className="btn-ghost h-9 !py-0 text-xs lg:h-8"
+        onClick={signOut}
+      >
+        <LogOut size={14} className="rtl:-scale-x-100" />
         <span className="hidden sm:inline">{t("picker.signOut")}</span>
       </button>
     );
@@ -233,7 +439,9 @@ function AccountBar({ session, localOnly, t }) {
   if (localOnly && hasSupabase) {
     return (
       <div className="flex items-center gap-3 text-xs">
-        <span className="hidden text-subtle md:inline">{t("picker.localMode")}</span>
+        <span className="hidden text-subtle md:inline">
+          {t("picker.localMode")}
+        </span>
         <button
           type="button"
           className="btn-soft h-9 whitespace-nowrap !px-3 !py-0 text-xs lg:h-8"

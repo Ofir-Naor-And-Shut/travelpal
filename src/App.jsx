@@ -8,7 +8,7 @@ import {
 } from "react";
 import { Map as MapIcon } from "lucide-react";
 import Wordmark from "./components/Wordmark.jsx";
-import BottomNav from "./components/BottomNav.jsx";
+import TabNav from "./components/TabNav.jsx";
 import TripHeader from "./components/TripHeader.jsx";
 import PlanView from "./components/PlanView.jsx";
 import ItineraryView from "./components/ItineraryView.jsx";
@@ -17,8 +17,11 @@ import DetailsView from "./components/DetailsView.jsx";
 import TripMap from "./components/TripMap.jsx";
 import ResizeHandle from "./components/ResizeHandle.jsx";
 import AuthScreen from "./components/AuthScreen.jsx";
+import SetPasswordScreen from "./components/SetPasswordScreen.jsx";
 import TripPicker from "./components/TripPicker.jsx";
 import SharedTripView from "./components/SharedTripView.jsx";
+import PhotoLightbox from "./components/PhotoLightbox.jsx";
+import TourGuide from "./components/TourGuide.jsx";
 import {
   effectiveLastStop,
   getTripRegistry,
@@ -30,8 +33,10 @@ import {
   useTrip,
   useTripsReady,
   withDates,
+  destName,
 } from "./lib/store.js";
-import { useLocalOnly, useSession } from "./lib/auth.js";
+import { useLocalOnly, usePasswordRecovery, useSession } from "./lib/auth.js";
+import { EDITOR_TOUR, hasSeenTour, startTour } from "./lib/tour.js";
 import {
   clearRouteTrip,
   setRouteTrip,
@@ -50,30 +55,41 @@ const DEFAULT_MAP_PCT = 42;
 const MIN_MAP_PX = 300;
 const MIN_CONTENT_PX = 420;
 
-const TABS = [
-  { id: "plan", key: "tab.destinations" },
-  { id: "details", key: "tab.details" },
-  { id: "view", key: "tab.dayByDay" },
-  { id: "budget", key: "tab.budget" },
-];
+/**
+ * Everything renders inside this; the lightbox sits alongside so a picture
+ * preview can open from any screen.
+ */
+export default function App() {
+  return (
+    <>
+      <AppScreens />
+      <PhotoLightbox />
+    </>
+  );
+}
 
 /**
- * Screen gate. Four states, in order:
- *   1. Supabase configured but not signed in (and not opted into local-only)
+ * Screen gate. Five states, in order:
+ *   1. A password-recovery link is open but no new password has been set yet
+ *      → the set-password screen, ahead of everything else — the recovery
+ *      link does create a session, but it must not be treated as a normal
+ *      sign-in until a password is actually chosen.
+ *   2. Supabase configured but not signed in (and not opted into local-only)
  *      → the auth screen.
- *   2. Signed in (or local-only, or no Supabase at all) but the real trip
+ *   3. Signed in (or local-only, or no Supabase at all) but the real trip
  *      data hasn't loaded yet → the loading splash. Without this, the
  *      picker/editor would briefly show the in-memory placeholder trip
  *      (store.js's demo seed) while the cloud fetch is still in flight.
- *   3. Real data loaded, but no trip opened yet → the trip picker.
- *   4. A trip opened → the editor.
+ *   4. Real data loaded, but no trip opened yet → the trip picker.
+ *   5. A trip opened → the editor.
  *
  * All hooks run before any branch, so the rules of hooks hold; the heavy
  * editor and its map only mount once a trip is actually open.
  */
-export default function App() {
+function AppScreens() {
   const { session, ready } = useSession();
   const localOnly = useLocalOnly();
+  const passwordRecovery = usePasswordRecovery();
   const tripsReady = useTripsReady();
   const routeTripId = useRouteTripId();
   const shareToken = useShareToken();
@@ -115,6 +131,8 @@ export default function App() {
   // A shared view-only link is public: no auth, no picker, not even the
   // splash gate below — it never touches the signed-in trip store at all.
   if (shareToken) return <SharedTripView token={shareToken} />;
+
+  if (passwordRecovery) return <SetPasswordScreen />;
 
   const showSplash =
     hasSupabase && (!ready || ((session || localOnly) && !tripsReady));
@@ -166,6 +184,11 @@ function TripEditor({ onBackToTrips }) {
   useEffect(() => {
     setRouteTrip(trip.id);
   }, [trip.id]);
+
+  // First time anyone opens the editor, roll straight into the walkthrough.
+  useEffect(() => {
+    if (!hasSeenTour("editor")) startTour("editor");
+  }, []);
 
   const [activeId, setActiveId] = useState(null);
   const [mapOpen, setMapOpen] = useState(false);
@@ -311,7 +334,7 @@ function TripEditor({ onBackToTrips }) {
 
     // Nothing to frame at all — fall back to the whole-trip view.
     if (!center && stops.length === 0) return null;
-    return { label: day.dest.name, stops, center };
+    return { label: destName(day.dest), stops, center };
   }, [view, openDayKey, days]);
 
   return (
@@ -323,44 +346,16 @@ function TripEditor({ onBackToTrips }) {
       )}
       <div
         ref={splitRef}
-        className={`flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row ${
+        className={`relative flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row ${
           dragging ? "cursor-col-resize select-none" : ""
         } ${readOnly ? "pointer-events-none select-none opacity-90" : ""}`}
       >
         <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface">
-          <TripHeader
-            trip={trip}
-            stats={stats}
-            view={view}
-            onChangeView={setView}
-            onBackToTrips={onBackToTrips}
-          />
+          <TripHeader trip={trip} stats={stats} onBackToTrips={onBackToTrips} />
 
-          {/* Duplicates the floating bottom nav, so it's only worth its
-              vertical space on desktop; phones navigate from the bottom bar. */}
-          <nav
-            aria-label={t("nav.sections")}
-            className="hidden shrink-0 gap-1 border-b border-line bg-surface px-5 md:px-8 lg:flex"
-          >
-            {TABS.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setView(tab.id)}
-                aria-current={view === tab.id ? "true" : undefined}
-                className={`-mb-px border-b-2 px-3 py-3 text-sm font-medium transition-colors ${
-                  view === tab.id
-                    ? "border-accent text-fg"
-                    : "border-transparent text-muted hover:text-fg"
-                }`}
-              >
-                {t(tab.key)}
-              </button>
-            ))}
-          </nav>
+          {!mapOpen && <TabNav active={view} onChange={setView} />}
 
-          {/* Padded so the last row clears the floating bar. */}
-          <div className="min-h-0 flex-1 overflow-y-auto pb-24">
+          <div className="min-h-0 flex-1 overflow-y-auto">
             {view === "plan" && (
               <PlanView
                 trip={trip}
@@ -414,6 +409,7 @@ function TripEditor({ onBackToTrips }) {
             where `fixed inset-0` supplies the size instead. */}
         {showMap && (
           <aside
+            data-tour="map"
             style={{ "--map-w": `${mapPct}%` }}
             className={`shrink-0 border-line lg:block lg:w-[var(--map-w)] lg:border-s ${
               mapOpen ? "fixed inset-0 z-[900] block bg-surface" : "hidden"
@@ -435,8 +431,8 @@ function TripEditor({ onBackToTrips }) {
         {showMap && !mapOpen && (
           <button
             type="button"
-            /* Clears the floating bar rather than sitting behind it. */
-            className="btn-primary fixed bottom-24 end-4 z-[800] shadow-lg lg:hidden"
+            data-tour="map-button"
+            className="btn-primary absolute bottom-4 end-4 z-[800] shadow-lg lg:hidden"
             onClick={() => setMapOpen(true)}
           >
             <MapIcon size={16} /> {t("map.label")}
@@ -444,7 +440,7 @@ function TripEditor({ onBackToTrips }) {
         )}
       </div>
 
-      <BottomNav active={view} onChange={setView} />
+      <TourGuide name="editor" steps={EDITOR_TOUR} onNavigate={setView} />
     </div>
   );
 }

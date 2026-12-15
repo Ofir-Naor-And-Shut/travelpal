@@ -6,9 +6,12 @@ export default function ProgressRing({
   over = false,
   label,
 }) {
-  const radius = (size - stroke) / 2
-  const circumference = 2 * Math.PI * radius
-  const ratio = total > 0 ? Math.min(1, value / total) : 0
+  const radius = (size - stroke) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const ratio = total > 0 ? Math.min(1, value / total) : 0;
+  // Small rings (the mobile budget widget) are too small to hold "12/12" at a
+  // readable size, so they drop the inner count and the caller shows it beside.
+  const showCount = size >= 40;
 
   return (
     <div
@@ -35,13 +38,15 @@ export default function ProgressRing({
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={circumference * (1 - ratio)}
-          className={over ? 'stroke-subtle' : 'stroke-accent'}
-          style={{ transition: 'stroke-dashoffset .35s var(--ease-out)' }}
+          className={over ? "stroke-subtle" : "stroke-accent"}
+          style={{ transition: "stroke-dashoffset .35s var(--ease-out)" }}
         />
       </svg>
-      <span className="tabular absolute inset-0 grid place-items-center text-2xs font-medium text-fg">
-        {value}/{total}
-      </span>
+      {showCount && (
+        <span className="tabular absolute inset-0 grid place-items-center whitespace-nowrap text-2xs font-medium leading-none text-fg">
+          {value}/{total}
+        </span>
+      )}
     </div>
-  )
+  );
 }

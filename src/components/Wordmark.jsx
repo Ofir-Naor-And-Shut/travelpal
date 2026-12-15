@@ -1,8 +1,9 @@
 import { useI18n } from "../lib/i18n.js";
 
 /**
- * The product name with its mark: two stops joined by a bowed leg — the route
- * line the whole app is built around, drawn flat in the text colour.
+ * The product name with its mark: the TravelPal paper plane (the same shape
+ * as the favicon), drawn flat in the text colour so it sits quietly in the
+ * chrome rather than as a coloured tile.
  */
 export default function Wordmark({ className = "", compact = false }) {
   const { t } = useI18n();
@@ -11,16 +12,17 @@ export default function Wordmark({ className = "", compact = false }) {
       className={`inline-flex items-center gap-2 text-base font-medium text-fg ${className}`}
     >
       <svg
-        viewBox="0 0 20 20"
+        viewBox="10 10 28 28"
         className="size-5 shrink-0"
         fill="none"
         stroke="currentColor"
-        strokeWidth={1.5}
+        strokeWidth={2.4}
+        strokeLinejoin="round"
+        strokeLinecap="round"
         aria-hidden
       >
-        <path d="M5 15 Q4 6 15 5" strokeLinecap="round" />
-        <circle cx={5} cy={15} r={2.5} fill="var(--c-surface)" />
-        <circle cx={15} cy={5} r={2.5} fill="currentColor" />
+        <path d="M13 25.5 35 13 24.5 35l-3-9-8.5-.5Z" />
+        <path d="M21.5 26 35 13" />
       </svg>
       {/* Compact: the mark alone on phones, where the header is tight. */}
       <span className={compact ? "max-sm:sr-only" : "whitespace-nowrap"}>

@@ -37,13 +37,14 @@ export default function PlanView({
     <div className="@container mx-auto max-w-3xl px-5 py-5 md:px-8">
       {/* Only shown once the row is wide enough to stay on one line. Every
           width here has a twin in DestinationRow so the columns line up. */}
-      <div className="mb-1 hidden items-center gap-4 px-3 @[700px]:flex">
-        {/* ps-14 = grip + gap + badge + gap, so the label sits over the names. */}
+      <div className="mb-2 hidden items-center gap-4 px-3 @[700px]:flex">
         <span className="col-head min-w-0 flex-1 basis-48 ps-14">
           {t("plan.destination")}
         </span>
-        <span className="col-head w-29 justify-center">{t("plan.nights")}</span>
-        <span className="col-head w-26 justify-end pe-2">{t("plan.order")}</span>
+        <span className="col-head w-29 justify-center">
+          {t("plan.nights")}
+        </span>
+        <span className="col-head w-26 justify-end">{t("plan.order")}</span>
       </div>
 
       {/* Optional and always ahead of the numbered stops: no nights, no
@@ -75,7 +76,7 @@ export default function PlanView({
         <button
           type="button"
           onClick={() => setAddingOrigin(true)}
-          className="mb-2 flex h-8 items-center gap-1.5 rounded-lg border border-dashed border-line-strong px-3 text-xs font-medium text-muted transition-colors hover:bg-raised hover:text-fg"
+          className="mb-2 flex items-center gap-1.5 rounded-lg border border-dashed border-line px-3 py-1.5 text-xs font-medium text-subtle transition-colors hover:border-line-strong hover:text-fg"
         >
           <Plus size={14} /> {t("plan.addOrigin")}
         </button>
@@ -200,7 +201,7 @@ export default function PlanView({
         <button
           type="button"
           onClick={() => setAddingLastStop(true)}
-          className="mb-2 flex h-8 items-center gap-1.5 rounded-lg border border-dashed border-line-strong px-3 text-xs font-medium text-muted transition-colors hover:bg-raised hover:text-fg"
+          className="mb-2 flex items-center gap-1.5 rounded-lg border border-dashed border-line px-3 py-1.5 text-xs font-medium text-subtle transition-colors hover:border-line-strong hover:text-fg"
         >
           <Plus size={14} /> {t("plan.addLastStop")}
         </button>
@@ -216,8 +217,8 @@ export default function PlanView({
 function EmptyState() {
   const { t } = useI18n();
   return (
-    <div className="mb-4 flex flex-col items-center gap-2 rounded-card border border-dashed border-line-strong bg-surface px-6 py-12 text-center">
-      <span className="grid size-11 place-items-center rounded-full bg-raised text-muted">
+    <div className="glass-card mb-4 flex flex-col items-center gap-2 px-6 py-12 text-center">
+      <span className="grid size-11 place-items-center rounded-full bg-raised text-subtle">
         <Compass size={20} />
       </span>
       <p className="text-sm font-medium text-fg">{t("plan.emptyTitle")}</p>

@@ -9,7 +9,7 @@ import {
   useMap,
 } from "react-leaflet";
 import L from "leaflet";
-import { Flag, Home, Layers, X } from "lucide-react";
+import { Flag, Focus, Home, Minus, Plus, X } from "lucide-react";
 import { TransportIcon } from "./TransportLeg.jsx";
 import { arcPoints, splitArc } from "../lib/arc.js";
 import {
@@ -18,14 +18,18 @@ import {
   isPlaced,
   legOf,
   modeColor,
+  destName,
 } from "../lib/store.js";
 import { hasGoogleKey } from "../lib/googlePlaces.js";
 import { useI18n } from "../lib/i18n.js";
 import { useTheme } from "../lib/theme.js";
 
 /**
- * Basemaps. Voyager leads because it keeps street names, parks and water
- * legible at every zoom without the clutter of raw OSM tiles.
+ * Basemaps. "Streets" (OSM standard) leads as the most familiar, legible
+ * default; "Minimal" (Wikimedia) is the lighter, decluttered alternative.
+ * Both are genuinely key-free — CARTO's raster CDN, used here previously,
+ * started requiring a paid API key and now serves a watermarked placeholder
+ * tile without one.
  *
  * `darkUrl` swaps in a natively dark tileset where one exists, which reads far
  * better than dimming a light one with a CSS filter.
@@ -34,19 +38,28 @@ const BASEMAPS = [
   {
     id: "voyager",
     key: "map.streets",
-    url: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
-    subdomains: "abcd",
-    maxZoom: 20,
-    attribution: "© OpenStreetMap · © CARTO",
+    // CARTO's raster CDN now requires a paid API key (serves a watermarked
+    // placeholder tile without one) — the official OSM tile server is the
+    // key-free replacement.
+    url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    maxZoom: 19,
+    attribution: "© OpenStreetMap contributors",
   },
   {
     id: "positron",
     key: "map.minimal",
-    url: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
-    darkUrl: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
-    subdomains: "abcd",
-    maxZoom: 20,
-    attribution: "© OpenStreetMap · © CARTO",
+    // Esri's key-free ArcGIS Online canvas basemap — the same no-key public
+    // service already used below for Satellite, just a light/decluttered
+    // style instead. (Wikimedia's tile service, used here previously, blocks
+    // third-party sites with a 403 — it's been Wikimedia-project-only since
+    // 2021.) The base has no labels by design; `referenceUrl` layers Esri's
+    // matching labels tileset on top. No natively dark variant, so this falls
+    // back to the same CSS dimming as Terrain/Satellite in dark mode.
+    url: "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+    referenceUrl:
+      "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
+    maxZoom: 16,
+    attribution: "© Esri",
   },
   {
     id: "terrain",
@@ -280,6 +293,14 @@ function FitBounds({ points, fallback, soloZoom, maxZoom, fitKey }) {
   return null;
 }
 
+/** Hoists the Leaflet map instance up to the parent, so the custom zoom/
+ * recenter buttons (rendered outside `MapContainer`) can drive it. */
+function MapInstanceCapture({ onReady }) {
+  const map = useMap();
+  useEffect(() => onReady(map), [map, onReady]);
+  return null;
+}
+
 export default function TripMap({
   destinations,
   origin,
@@ -295,7 +316,10 @@ export default function TripMap({
   const [styleId, setStyleId] = useState(
     () => localStorage.getItem(STYLE_KEY) ?? "voyager",
   );
-  const [pickerOpen, setPickerOpen] = useState(false);
+  const [leafletMap, setLeafletMap] = useState(null);
+  // Bumped by the recenter button to re-run the same fit-to-route effect
+  // FitBounds already does on route changes, without duplicating its logic.
+  const [refitNonce, setRefitNonce] = useState(0);
 
   // Google only shows up as a choice once a key is configured — same
   // graceful-degradation rule the search inputs follow.
@@ -313,7 +337,6 @@ export default function TripMap({
 
   function chooseStyle(id) {
     setStyleId(id);
-    setPickerOpen(false);
     try {
       localStorage.setItem(STYLE_KEY, id);
     } catch {
@@ -390,8 +413,9 @@ export default function TripMap({
           id: `${from.id}->${to.id}`,
           from,
           to,
-          mode: "train",
-          color: modeColor("train"),
+          mode: "none",
+          color: modeColor("none"),
+          dashed: true,
           points,
           midpoint: points[Math.floor(points.length / 2)],
           badge: null,
@@ -418,6 +442,7 @@ export default function TripMap({
       segments.forEach((segment, s) => {
         const color = modeColor(segment.mode);
         const points = pieces[s];
+        const noTransport = segment.mode === "none";
 
         out.push({
           id: `${from.id}->${to.id}#${segment.id}`,
@@ -425,11 +450,14 @@ export default function TripMap({
           to,
           mode: segment.mode,
           color,
+          dashed: noTransport,
           points,
           // Sits on the arc itself rather than the straight midpoint, so the
           // badge never floats off the line it belongs to.
           midpoint: points[Math.floor(points.length / 2)],
-          badge: modeBadgeIcon(segment.mode, color, inDayMode),
+          badge: noTransport
+            ? null
+            : modeBadgeIcon(segment.mode, color, inDayMode),
           station: !inDayMode
             ? {
                 origin: segment.origin?.name || null,
@@ -453,7 +481,7 @@ export default function TripMap({
   }, [routeKey]);
 
   const usedModes = useMemo(
-    () => [...new Set(legs.map((l) => l.mode))],
+    () => [...new Set(legs.map((l) => l.mode))].filter((m) => m !== "none"),
     [legs],
   );
 
@@ -478,18 +506,31 @@ export default function TripMap({
           center={[45.4642, 9.19]}
           zoom={5}
           scrollWheelZoom
+          zoomControl={false}
           className="h-full w-full"
           attributionControl={false}
         >
+          <MapInstanceCapture onReady={setLeafletMap} />
           <TileLayer
             key={`${basemap.id}:${isDark}`}
             url={tileUrl}
-            subdomains={basemap.subdomains}
+            subdomains={basemap.subdomains ?? "abc"}
             maxZoom={basemap.maxZoom}
             detectRetina
             // A natively dark tileset shouldn't also get the CSS dimming filter.
             className={basemap.darkUrl ? "tile-no-dim" : undefined}
           />
+          {/* Labels for basemaps whose base tileset is unlabelled (Esri's
+              light-gray canvas) — stacked on top of the base layer above. */}
+          {basemap.referenceUrl && (
+            <TileLayer
+              key={`${basemap.id}:reference`}
+              url={basemap.referenceUrl}
+              maxZoom={basemap.maxZoom}
+              detectRetina
+              className={basemap.darkUrl ? "tile-no-dim" : undefined}
+            />
+          )}
 
           {/* Casing under every leg keeps thin colour readable on any basemap;
             it flips to a dark halo where the tiles themselves are dark. */}
@@ -504,6 +545,7 @@ export default function TripMap({
                 lineCap: "round",
                 lineJoin: "round",
                 interactive: false,
+                dashArray: leg.dashed ? "1 12" : undefined,
                 // Leaflet's default simplification would straighten the arc.
                 smoothFactor: 0,
               }}
@@ -520,6 +562,7 @@ export default function TripMap({
                 opacity: 0.95,
                 lineCap: "round",
                 lineJoin: "round",
+                dashArray: leg.dashed ? "1 12" : undefined,
                 smoothFactor: 0,
               }}
             >
@@ -604,13 +647,17 @@ export default function TripMap({
                   </Popup>
                 ) : isOrigin || isLastStop ? (
                   <Tooltip direction="top" offset={[0, -16]}>
-                    <span className="text-sm font-medium">{stop.name}</span>
+                    <span className="text-sm font-medium">
+                      {destName(stop)}
+                    </span>
                   </Tooltip>
                 ) : (
                   /* Hover rather than a popup, so the click stays free to
                    navigate while the same information is still reachable. */
                   <Tooltip direction="top" offset={[0, -18]}>
-                    <span className="text-sm font-medium">{stop.name}</span>
+                    <span className="text-sm font-medium">
+                      {destName(stop)}
+                    </span>
                     <span className="block text-xs text-muted">
                       {formatDay(stop.startDate)} – {formatDay(stop.endDate)}
                     </span>
@@ -620,7 +667,7 @@ export default function TripMap({
                         ? t("plan.night")
                         : t("plan.nightsPlural")}
                     </span>
-                    <span className="mt-1 block text-xs text-accent">
+                    <span className="mt-1 block text-xs text-subtle">
                       {t("map.openDetails")}
                     </span>
                   </Tooltip>
@@ -632,7 +679,7 @@ export default function TripMap({
           <AutoResize />
           <FitBounds
             points={boundsPoints}
-            fitKey={routeKey}
+            fitKey={`${routeKey}#${refitNonce}`}
             // City work needs a much closer view than hopping between countries.
             soloZoom={inDayMode ? 15 : 9}
             maxZoom={inDayMode ? 16 : 11}
@@ -646,7 +693,7 @@ export default function TripMap({
       )}
 
       {/* --- Map controls: close (overlay only) + basemap picker ----------- */}
-      <div className="absolute end-3 top-3 z-[600] flex flex-col items-end gap-2">
+      <div className="absolute end-3 top-3 z-[600] flex max-w-[calc(100%-1.5rem)] flex-col items-end gap-2">
         {/* Only the phone overlay is dismissable; the docked desktop pane has
             nothing to close, so onClose is only wired up there. Sits above the
             picker in the same stack so the two never overlap. */}
@@ -655,46 +702,69 @@ export default function TripMap({
             type="button"
             onClick={onClose}
             aria-label={t("map.close")}
-            className="grid size-9 place-items-center rounded-lg border border-line bg-surface text-fg shadow-sm transition-colors hover:bg-raised lg:hidden"
+            className="grid size-9 shrink-0 place-items-center rounded-lg border border-line bg-surface text-fg shadow-sm transition-colors hover:bg-raised lg:hidden"
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         )}
-        <button
-          type="button"
-          onClick={() => setPickerOpen((v) => !v)}
-          aria-expanded={pickerOpen}
-          className="inline-flex h-9 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-xs font-medium text-fg shadow-sm transition-colors hover:bg-raised lg:h-8"
-        >
-          <Layers size={14} className="text-muted" />
-          {t(basemap.key)}
-        </button>
 
-        {pickerOpen && (
-          <div
-            role="radiogroup"
-            aria-label={t("map.style")}
-            className="popover min-w-32 overflow-hidden p-1"
-          >
-            {availableBasemaps.map((b) => (
-              <button
-                key={b.id}
-                type="button"
-                role="radio"
-                aria-checked={b.id === basemap.id}
-                onClick={() => chooseStyle(b.id)}
-                className={`block w-full rounded-lg px-3 py-2 text-start text-xs transition-colors ${
-                  b.id === basemap.id
-                    ? "bg-raised font-medium text-fg"
-                    : "text-muted hover:bg-raised hover:text-fg"
-                }`}
-              >
-                {t(b.key)}
-              </button>
-            ))}
-          </div>
-        )}
+        {/* Every style stays one tap away — a short, fixed list reads better
+            as a segmented row than a dropdown with an extra click. */}
+        <div
+          role="radiogroup"
+          aria-label={t("map.style")}
+          className="popover flex max-w-full items-center gap-1 overflow-x-auto p-1"
+        >
+          {availableBasemaps.map((b) => (
+            <button
+              key={b.id}
+              type="button"
+              role="radio"
+              aria-checked={b.id === basemap.id}
+              onClick={() => chooseStyle(b.id)}
+              className={`shrink-0 rounded-lg px-3 py-2 text-xs transition-colors ${
+                b.id === basemap.id
+                  ? "bg-raised font-medium text-fg"
+                  : "text-muted hover:bg-raised hover:text-fg"
+              }`}
+            >
+              {t(b.key)}
+            </button>
+          ))}
+        </div>
       </div>
+
+      {/* --- Zoom + fit-to-route, Leaflet only (Google keeps its own UI) --- */}
+      {!basemap.google && (
+        <div className="absolute bottom-20 end-3 z-[600] flex flex-col items-end gap-2 lg:bottom-3">
+          <div className="flex flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-sm">
+            <button
+              type="button"
+              onClick={() => leafletMap?.zoomIn()}
+              aria-label={t("map.zoomIn")}
+              className="grid size-9 place-items-center border-b border-line text-fg transition-colors hover:bg-raised lg:size-8"
+            >
+              <Plus size={16} />
+            </button>
+            <button
+              type="button"
+              onClick={() => leafletMap?.zoomOut()}
+              aria-label={t("map.zoomOut")}
+              className="grid size-9 place-items-center text-fg transition-colors hover:bg-raised lg:size-8"
+            >
+              <Minus size={16} />
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => setRefitNonce((n) => n + 1)}
+            aria-label={t("map.recenter")}
+            className="grid size-9 place-items-center rounded-lg border border-line bg-surface text-fg shadow-sm transition-colors hover:bg-raised lg:size-8"
+          >
+            <Focus size={16} />
+          </button>
+        </div>
+      )}
 
       {/* --- Legend, only for modes actually on the route ------------------- */}
       {usedModes.length > 0 && (
@@ -717,11 +787,11 @@ export default function TripMap({
 
       {/* Google renders its own "Google" wordmark/ToS link on the map itself;
           a second attribution line would be redundant and, for the other
-          basemaps, wrong. */}
+          basemaps, wrong. Tucked at the very bottom corner, well below the
+          legend, so it never collides with the zoom/recenter cluster on the
+          opposite side. */}
       {!basemap.google && (
-        // dir sits on the inner span: on the <p> it would also flip `end-1`
-        // to the right in Hebrew, stacking it on top of the legend.
-        <p className="pointer-events-none absolute bottom-20 end-1 z-[600] rounded bg-surface/80 px-1.5 py-0.5 text-2xs text-muted">
+        <p className="pointer-events-none absolute bottom-1 start-1 z-[600] rounded bg-surface/80 px-1.5 py-0.5 text-2xs text-muted">
           <span dir="ltr">{basemap.attribution}</span>
         </p>
       )}
@@ -735,7 +805,7 @@ export default function TripMap({
 
       {stops.length === 0 && (
         <div className="pointer-events-none absolute inset-0 z-[500] grid place-items-center">
-          <p className="rounded-lg border border-line bg-surface/95 px-4 py-2 text-xs text-muted">
+          <p className="rounded-lg border border-line bg-surface/95 px-4 py-2 text-xs text-muted shadow-sm">
             {inDayMode ? t("map.dayEmpty") : t("map.empty")}
           </p>
         </div>

@@ -14,7 +14,64 @@ const INTL_LOCALES = { en: "en-GB", he: "he-IL" };
 const STRINGS = {
   en: {
     // shell
-    "app.name": "Project Travel",
+    "app.name": "TravelPal",
+
+    // guided tour
+    "tour.label": "App tour",
+    "tour.step": "Step {current} of {total}",
+    "tour.next": "Next",
+    "tour.back": "Back",
+    "tour.skip": "Skip",
+    "tour.done": "Done",
+    "tour.launch": "Take a tour",
+    "tour.help": "App tour",
+    "tour.editor.intro.title": "Welcome to TravelPal",
+    "tour.editor.intro.body":
+      "Let’s take a quick tour of your trip planner. You can leave any time, or replay it later from the help button.",
+    "tour.editor.tripMenu.title": "Trips & menu",
+    "tour.editor.tripMenu.body":
+      "Switch between trips, jump back to all trips, share, export a PDF, or download for offline — all from here.",
+    "tour.editor.controls.title": "Language & theme",
+    "tour.editor.controls.body":
+      "Flip the whole app between English and Hebrew, and switch between light, dark, or system theme.",
+    "tour.editor.budget.title": "Your trip at a glance",
+    "tour.editor.budget.body":
+      "This tracks your total cost and how many nights you’ve planned against your trip’s length.",
+    "tour.editor.plan.title": "Plan your route",
+    "tour.editor.plan.body":
+      "Add destinations, set the nights at each, drag to reorder, and connect them with transport legs.",
+    "tour.editor.day.title": "Daily planner",
+    "tour.editor.day.body":
+      "Fill each night with attractions and reservations, and set where you’re sleeping — day by day.",
+    "tour.editor.details.title": "Details & documents",
+    "tour.editor.details.body":
+      "Keep notes, and store passports, bookings, and tickets safely on this device.",
+    "tour.editor.budgetTab.title": "Budget breakdown",
+    "tour.editor.budgetTab.body":
+      "See your spending split across sleeping, transport, attractions, and reservations.",
+    "tour.editor.map.title": "See it on the map",
+    "tour.editor.map.body":
+      "Your whole route on an interactive map, a coloured line per leg. On a phone, tap the Map button to open it.",
+    "tour.editor.outro.title": "You’re all set!",
+    "tour.editor.outro.body":
+      "That’s the tour. Start adding destinations — and tap the help button any time to see this again.",
+    "tour.picker.intro.title": "Your trips live here",
+    "tour.picker.intro.body":
+      "This is your home base — every trip you create shows up as a card you can open.",
+    "tour.picker.trips.title": "Open a trip",
+    "tour.picker.trips.body":
+      "Tap any card to dive in. Each shows its dates, nights, and whether it’s upcoming, active, or past.",
+    "tour.picker.new.title": "Start a new trip",
+    "tour.picker.new.body": "Begin planning a fresh adventure with one tap.",
+    "tour.picker.account.title": "Sign in to sync",
+    "tour.picker.account.body":
+      "Optional: sign in to back up your trips and open them on any device. Without an account, everything stays on this device.",
+    "tour.picker.controls.title": "Language & theme",
+    "tour.picker.controls.body":
+      "Set your language and light or dark theme here — they carry into every trip.",
+    "tour.picker.outro.title": "Pick a trip to begin",
+    "tour.picker.outro.body":
+      "Open a trip and we’ll walk you through the planner itself.",
     "nav.main": "Main",
     "nav.sections": "Trip sections",
     "nav.view": "View",
@@ -38,18 +95,27 @@ const STRINGS = {
     "trips.confirmDelete":
       "Delete “{name}” and everything in it? This can’t be undone.",
 
-    // auth (magic-link sign in / sign up)
+    // auth (email + password sign in / sign up)
     "auth.headline": "Plan a trip city by city",
     "auth.tagline":
       "Stops, nights, transport legs, daily plans and budget in one place. Works offline, syncs when you sign in.",
     "auth.demoTrip": "Milano · Venice · Florence · Rome",
+    "auth.heroHeadline": "Plan every trip, offline and in your pocket.",
+    "auth.heroBody":
+      "Organize itineraries, track budgets, and explore interactive maps — all without worrying about a connection.",
+    "auth.trustNote":
+      "Secure & private. Your data never leaves this device unless you choose to sync it.",
+    "auth.welcomeTitle": "Welcome back",
+    "auth.welcomeSubtitle": "Enter your email to sign in or create an account.",
     "auth.emailLabel": "Email address",
     "auth.emailPlaceholder": "you@example.com",
-    "auth.send": "Email me a sign-in link",
+    "auth.passwordLabel": "Password",
+    "auth.confirmPasswordLabel": "Confirm password",
+    "auth.passwordHint": "At least 8 characters",
     "auth.sending": "Sending…",
     "auth.sentTitle": "Check your inbox",
     "auth.sentBody":
-      "We emailed a sign-in link to {email}. Open it on this device to continue.",
+      "We emailed a link to {email}. Open it on this device to continue.",
     "auth.differentEmail": "Use a different email",
     "auth.resend": "Resend link",
     "auth.resending": "Resending…",
@@ -57,19 +123,42 @@ const STRINGS = {
     "auth.localOnly": "Continue without an account",
     "auth.localOnlyHint": "Your trips stay on this device and won’t sync.",
     "auth.invalidEmail": "Enter a valid email address.",
-    "auth.error": "Couldn’t send the link. Please try again.",
-    "auth.passwordToggle": "Sign in with a password instead",
-    "auth.passwordLabel": "Password",
+    "auth.error": "Something went wrong. Please try again.",
     "auth.passwordSignIn": "Sign in",
     "auth.passwordSigningIn": "Signing in…",
-    "auth.passwordError": "Incorrect email or password.",
-    "auth.backToMagicLink": "Back to email link",
+    "auth.signInError": "Incorrect email or password.",
+    "auth.signUp": "Sign up",
+    "auth.signingUp": "Creating account…",
+    "auth.signUpToggle": "Don’t have an account? Sign up",
+    "auth.signInToggle": "Already have an account? Sign in",
+    "auth.forgotPassword": "Forgot your password?",
+    "auth.forgotSubmit": "Send reset link",
+    "auth.backToSignIn": "Back to sign in",
+    "auth.passwordMismatch": "Passwords don’t match.",
+    "auth.passwordTooShort": "Password must be at least 8 characters.",
+    "auth.orDivider": "or",
+    "auth.continueWithGoogle": "Continue with Google",
+    "auth.setPasswordTitle": "Set your password",
+    "auth.setPasswordBody":
+      "Choose a password so you can sign in directly next time.",
+    "auth.setPasswordButton": "Save password",
+    "auth.setPasswordSaving": "Saving…",
 
     // trip picker (the landing screen after signing in)
     "picker.title": "Your trips",
     "picker.subtitle": "Open a trip to keep planning, or start a new one",
     "picker.stops": "{count} stops",
     "picker.noStops": "No stops yet",
+    "picker.welcomeName": "Welcome back, {name}!",
+    "picker.welcomeSubtitle": "Ready for your next adventure?",
+    "picker.statusActive": "Active",
+    "picker.statusUpcoming": "Upcoming",
+    "picker.statusPast": "Past",
+    "picker.filterUpcoming": "Upcoming",
+    "picker.filterPast": "Past",
+    "picker.emptyUpcoming": "No upcoming trips. Past trips are under Past",
+    "picker.emptyPast": "No past trips yet",
+    "picker.viewDetails": "View details",
     "picker.new": "New trip",
     "picker.open": "Open {name}",
     "picker.nights": "{count} nights",
@@ -90,11 +179,12 @@ const STRINGS = {
       "Remove “{name}” from your trips? You keep nothing local — the owner keeps the trip, and can invite you again if this was a mistake.",
     "header.allTrips": "All trips",
     "header.menu": "Menu",
-    "header.goTo": "Go to",
+    "account.label": "Account",
 
     // language + theme
     "lang.label": "Language",
     "lang.change": "Change language",
+    "theme.change": "Change theme",
     "theme.label": "Theme",
     "theme.light": "Light",
     "theme.dark": "Dark",
@@ -103,6 +193,23 @@ const STRINGS = {
 
     // header
     "header.editTrip": "Edit trip name and dates",
+    "header.editPicture": "Edit trip picture",
+    "header.picture": "Trip picture",
+    "header.shufflePhoto": "Sync photo",
+    "header.previewPhoto": "Preview photo",
+    "header.uploadPhoto": "Upload photo",
+    "header.useEmoji": "Use emoji",
+    "header.pictureHint": "Add a destination to pick a photo.",
+    "header.pictureFromFirst":
+      "Auto photo is from {place}, your first destination.",
+    "header.pictureUploadOnly": "Upload your own cover photo.",
+    "cover.change": "Change cover photo for {name}",
+    "cover.imageOnly": "Please choose an image file.",
+    "cover.failed": "Couldn’t save the cover. Please try again.",
+    "photo.view": "View photo of {name}",
+    "photo.preview": "Photo preview",
+    "photo.close": "Close preview",
+    "photo.pexels": "Photos from Pexels",
     "header.title": "Trip title",
     "header.startDate": "Trip start date",
     "header.endDate": "Trip end date",
@@ -115,6 +222,7 @@ const STRINGS = {
     "header.exportPdf": "Export PDF",
     "header.overplanned":
       "You’ve planned {planned} nights but the trip is only {total} nights long. Extend the end date or trim a stop.",
+    "header.budgetSummary": "Budget and nights planned",
 
     // offline downloads (cloud mode)
     "offline.download": "Download for offline",
@@ -144,6 +252,9 @@ const STRINGS = {
     "plan.moveEarlier": "Move {name} earlier",
     "plan.moveLater": "Move {name} later",
     "plan.remove": "Remove {name}",
+    "plan.addAccommodation": "Add accommodation",
+    "plan.accommodationHint":
+      "The default for every night here — a night with its own accommodation overrides it.",
     "plan.addOrigin": "Add trip origin",
     "plan.originPlaceholder": "Where the trip starts (e.g. home)…",
     "plan.originSearchLabel": "Search for the trip's starting point",
@@ -173,7 +284,11 @@ const STRINGS = {
 
     // transport
     "transport.mode": "Mode",
-    "transport.duration": "Duration (min)",
+    "transport.duration": "Duration",
+    "transport.hours": "Hours",
+    "transport.minutes": "Minutes",
+    "transport.hoursShort": "h",
+    "transport.minutesShort": "m",
     "transport.distance": "Distance (km)",
     "transport.cost": "Cost",
     "transport.add": "Add transport",
@@ -201,6 +316,7 @@ const STRINGS = {
     "mode.car": "Car",
     "mode.ferry": "Ferry",
     "mode.walk": "Walk",
+    "mode.none": "No transport",
 
     // details
     "details.destinations": "Destinations",
@@ -213,6 +329,7 @@ const STRINGS = {
     "details.travelDocs": "Travel documents",
     "details.travelHint": "Tickets, boarding passes, visas, insurance —",
     "details.sleepingDocs": "Sleeping documents",
+    "details.perNightDocs": "Per-night stays",
     "details.sleepingHint":
       "Hotel confirmations, check-in details, addresses —",
     "details.allDocuments": "All documents",
@@ -220,6 +337,29 @@ const STRINGS = {
     "details.tagAccommodation": "Night {n} · Accommodation",
     "details.tagReservation": "Night {n} · {name}",
     "details.tagTransport": "Transport · {mode}",
+    "details.accommodation": "Accommodation",
+    "details.accommodationNone": "Not set yet",
+    "details.accommodationMultiple": "{n} different stays",
+    "details.country": "Country",
+    "details.travelShort": "Travel",
+    "details.lodgingShort": "Lodging",
+    "details.general": "General expenses",
+    "details.generalDesc":
+      "Trip-wide costs with no single stop — insurance, visas, licences. They add to the budget total.",
+    "details.generalEmpty": "No general expenses yet.",
+    "details.generalAdd": "Add expense",
+    "details.generalName": "Name",
+    "details.generalNamePlaceholder": "e.g. Travel insurance",
+    "details.generalDocs": "Documents",
+    "details.generalTotal": "Total",
+    "details.generalRemove": "Remove expense",
+    "details.generalExamples": "Quick add",
+    "details.exInsurance": "Travel insurance",
+    "details.exDriving": "International driving licence",
+    "details.exVisa": "Visa fees",
+    "details.exVaccination": "Vaccinations",
+    "details.exSim": "SIM / eSIM",
+    "details.exParking": "Airport parking",
 
     // documents
     "docs.title": "Documents",
@@ -251,6 +391,8 @@ const STRINGS = {
     "day.show": "Show",
     "day.hide": "Hide",
     "day.to": "To {name}",
+    "field.time": "Time",
+    "field.cost": "Cost",
     "attractions.title": "Attractions",
     "attractions.placeholder": "Temple, museum, viewpoint…",
     "attractions.add": "Add attraction",
@@ -316,6 +458,7 @@ const STRINGS = {
     "budget.transport": "Transport",
     "budget.attractions": "Attractions",
     "budget.reserved": "Reserved",
+    "budget.general": "General",
     "budget.shareOfTotal": "{n}% of total",
     "budget.byDestination": "By destination",
     "budget.empty": "Add destinations to see how the budget splits up.",
@@ -324,6 +467,8 @@ const STRINGS = {
     "budget.originTransport": "Transport to the first stop",
     "budget.lastStop": "Last stop",
     "budget.lastStopNote": "Counted on the stop before it",
+    "budget.destination": "Destination",
+    "budget.unplannedNights": "{n} nights not planned yet",
     "budget.note":
       "Sleeping costs multiply the nightly rate by the nights at each stop, except on nights with their own accommodation, which replace it. Transport is counted on the leg leaving each destination. Attractions and reservations are totalled from the daily planner.",
 
@@ -342,6 +487,9 @@ const STRINGS = {
     "map.close": "Close map",
     "map.resize": "Resize map panel",
     "map.resizeHint": "Drag to resize · double-click to reset",
+    "map.zoomIn": "Zoom in",
+    "map.zoomOut": "Zoom out",
+    "map.recenter": "Fit route to view",
 
     // misc
     "misc.comingNext": "Coming next",
@@ -412,7 +560,63 @@ const STRINGS = {
   },
 
   he: {
-    "app.name": "מסע",
+    "app.name": "TravelPal",
+
+    // guided tour
+    "tour.label": "סיור באפליקציה",
+    "tour.step": "שלב {current} מתוך {total}",
+    "tour.next": "הבא",
+    "tour.back": "הקודם",
+    "tour.skip": "דילוג",
+    "tour.done": "סיום",
+    "tour.launch": "יציאה לסיור",
+    "tour.help": "סיור באפליקציה",
+    "tour.editor.intro.title": "ברוכים הבאים ל‑TravelPal",
+    "tour.editor.intro.body":
+      "בואו נעשה סיור קצר במתכנן הטיולים. אפשר לצאת בכל רגע, או להפעיל שוב מכפתור העזרה.",
+    "tour.editor.tripMenu.title": "טיולים ותפריט",
+    "tour.editor.tripMenu.body":
+      "מעבר בין הטיולים, חזרה לכל הטיולים, שיתוף, ייצוא PDF והורדה לצפייה לא מקוונת — הכול כאן.",
+    "tour.editor.controls.title": "שפה וערכת נושא",
+    "tour.editor.controls.body":
+      "החלפת כל האפליקציה בין עברית לאנגלית, ומעבר בין מצב בהיר, כהה או לפי המערכת.",
+    "tour.editor.budget.title": "הטיול במבט אחד",
+    "tour.editor.budget.body":
+      "כאן מוצגות העלות הכוללת וכמה לילות תוכננו מתוך אורך הטיול.",
+    "tour.editor.plan.title": "תכנון המסלול",
+    "tour.editor.plan.body":
+      "הוספת יעדים, קביעת מספר הלילות בכל אחד, גרירה לסידור מחדש וחיבור בקטעי תחבורה.",
+    "tour.editor.day.title": "תכנון יומי",
+    "tour.editor.day.body":
+      "מילוי כל לילה באטרקציות והזמנות, וקביעת מקום הלינה — יום אחר יום.",
+    "tour.editor.details.title": "פרטים ומסמכים",
+    "tour.editor.details.body":
+      "שמירת הערות ואחסון דרכונים, הזמנות וכרטיסים בבטחה במכשיר הזה.",
+    "tour.editor.budgetTab.title": "פירוט התקציב",
+    "tour.editor.budgetTab.body":
+      "פיצול ההוצאות בין לינה, תחבורה, אטרקציות והזמנות.",
+    "tour.editor.map.title": "הכול על המפה",
+    "tour.editor.map.body":
+      "כל המסלול על מפה אינטראקטיבית, קו צבעוני לכל קטע. בטלפון, יש להקיש על כפתור המפה כדי לפתוח אותה.",
+    "tour.editor.outro.title": "הכול מוכן!",
+    "tour.editor.outro.body":
+      "זהו הסיור. אפשר להתחיל להוסיף יעדים — ולהקיש על כפתור העזרה בכל עת כדי לראות אותו שוב.",
+    "tour.picker.intro.title": "הטיולים שלך כאן",
+    "tour.picker.intro.body":
+      "זה הבית שלך — כל טיול שתיצור מופיע ככרטיס שאפשר לפתוח.",
+    "tour.picker.trips.title": "פתיחת טיול",
+    "tour.picker.trips.body":
+      "הקשה על כרטיס פותחת אותו. כל אחד מציג תאריכים, לילות והאם הוא קרוב, פעיל או שהסתיים.",
+    "tour.picker.new.title": "התחלת טיול חדש",
+    "tour.picker.new.body": "התחלת תכנון של הרפתקה חדשה בהקשה אחת.",
+    "tour.picker.account.title": "התחברות לסנכרון",
+    "tour.picker.account.body":
+      "אופציונלי: התחברות מגבה את הטיולים ומאפשרת לפתוח אותם בכל מכשיר. בלי חשבון, הכול נשאר במכשיר הזה.",
+    "tour.picker.controls.title": "שפה וערכת נושא",
+    "tour.picker.controls.body":
+      "בחירת השפה וערכת הנושא כאן — הן עוברות לכל טיול.",
+    "tour.picker.outro.title": "בחרו טיול כדי להתחיל",
+    "tour.picker.outro.body": "פתחו טיול ונלווה אתכם בתוך המתכנן עצמו.",
     "nav.main": "ראשי",
     "nav.sections": "חלקי הטיול",
     "nav.view": "תצוגה",
@@ -435,18 +639,27 @@ const STRINGS = {
     "trips.delete": "מחיקת {name}",
     "trips.confirmDelete": "למחוק את „{name}“ ואת כל התוכן שלו? לא ניתן לבטל.",
 
-    // auth (magic-link sign in / sign up)
+    // auth (email + password sign in / sign up)
     "auth.headline": "תכנון טיול, עיר אחרי עיר",
     "auth.tagline":
       "עצירות, לילות, קטעי נסיעה, תכנון יומי ותקציב במקום אחד. עובד גם בלי חיבור, ומסתנכרן כשמתחברים.",
     "auth.demoTrip": "מילאנו · ונציה · פירנצה · רומא",
+    "auth.heroHeadline": "לתכנן כל טיול, אופליין וממש בכיס שלכם.",
+    "auth.heroBody":
+      "לארגן מסלולים, לעקוב אחרי תקציב ולחקור מפות אינטראקטיביות — בלי לדאוג לחיבור לאינטרנט.",
+    "auth.trustNote":
+      "מאובטח ופרטי. המידע שלכם לא יוצא מהמכשיר הזה, אלא אם תבחרו לסנכרן אותו.",
+    "auth.welcomeTitle": "ברוכים השבים",
+    "auth.welcomeSubtitle":
+      "הזינו את כתובת האימייל שלכם כדי להיכנס או ליצור חשבון.",
     "auth.emailLabel": "כתובת אימייל",
     "auth.emailPlaceholder": "you@example.com",
-    "auth.send": "שליחת קישור כניסה",
+    "auth.passwordLabel": "סיסמה",
+    "auth.confirmPasswordLabel": "אימות סיסמה",
+    "auth.passwordHint": "לפחות 8 תווים",
     "auth.sending": "שולח…",
     "auth.sentTitle": "בדקו את תיבת הדואר",
-    "auth.sentBody":
-      "שלחנו קישור כניסה אל {email}. פתחו אותו במכשיר הזה כדי להמשיך.",
+    "auth.sentBody": "שלחנו קישור אל {email}. פתחו אותו במכשיר הזה כדי להמשיך.",
     "auth.differentEmail": "שימוש בכתובת אחרת",
     "auth.resend": "שליחת הקישור שוב",
     "auth.resending": "שולח שוב…",
@@ -454,19 +667,41 @@ const STRINGS = {
     "auth.localOnly": "המשך ללא חשבון",
     "auth.localOnlyHint": "הטיולים יישארו במכשיר הזה ולא יסונכרנו.",
     "auth.invalidEmail": "הזינו כתובת אימייל תקינה.",
-    "auth.error": "שליחת הקישור נכשלה. נסו שוב.",
-    "auth.passwordToggle": "כניסה עם סיסמה במקום זאת",
-    "auth.passwordLabel": "סיסמה",
+    "auth.error": "משהו השתבש. נסו שוב.",
     "auth.passwordSignIn": "כניסה",
     "auth.passwordSigningIn": "מתחבר…",
-    "auth.passwordError": "אימייל או סיסמה שגויים.",
-    "auth.backToMagicLink": "חזרה לקישור באימייל",
+    "auth.signInError": "אימייל או סיסמה שגויים.",
+    "auth.signUp": "הרשמה",
+    "auth.signingUp": "יוצר חשבון…",
+    "auth.signUpToggle": "אין לכם חשבון? הרשמו",
+    "auth.signInToggle": "כבר יש לכם חשבון? היכנסו",
+    "auth.forgotPassword": "שכחתם סיסמה?",
+    "auth.forgotSubmit": "שליחת קישור לאיפוס",
+    "auth.backToSignIn": "חזרה להתחברות",
+    "auth.passwordMismatch": "הסיסמאות אינן תואמות.",
+    "auth.passwordTooShort": "הסיסמה חייבת להכיל לפחות 8 תווים.",
+    "auth.orDivider": "או",
+    "auth.continueWithGoogle": "המשך עם Google",
+    "auth.setPasswordTitle": "הגדרת סיסמה",
+    "auth.setPasswordBody": "בחרו סיסמה כדי להתחבר איתה ישירות בפעם הבאה.",
+    "auth.setPasswordButton": "שמירת סיסמה",
+    "auth.setPasswordSaving": "שומר…",
 
     // trip picker (the landing screen after signing in)
     "picker.title": "הטיולים שלך",
     "picker.subtitle": "פתיחת טיול להמשך התכנון, או התחלה של טיול חדש",
     "picker.stops": "{count} עצירות",
     "picker.noStops": "עוד אין עצירות",
+    "picker.welcomeName": "ברוכים השבים, {name}!",
+    "picker.welcomeSubtitle": "מוכנים להרפתקה הבאה שלכם?",
+    "picker.statusActive": "פעיל",
+    "picker.statusUpcoming": "בקרוב",
+    "picker.statusPast": "עבר",
+    "picker.filterUpcoming": "בקרוב",
+    "picker.filterPast": "עבר",
+    "picker.emptyUpcoming": "אין טיולים קרובים. טיולים שהסתיימו נמצאים תחת עבר",
+    "picker.emptyPast": "עוד אין טיולים שהסתיימו",
+    "picker.viewDetails": "לצפייה בפרטים",
     "picker.new": "טיול חדש",
     "picker.open": "פתיחת {name}",
     "picker.nights": "{count} לילות",
@@ -487,10 +722,11 @@ const STRINGS = {
       "להסיר את „{name}“ מהטיולים שלך? הטיול נשאר אצל הבעלים, ותוכלו לקבל הזמנה חוזרת אם זו הייתה טעות.",
     "header.allTrips": "כל הטיולים",
     "header.menu": "תפריט",
-    "header.goTo": "מעבר אל",
+    "account.label": "חשבון",
 
     "lang.label": "שפה",
     "lang.change": "שינוי שפה",
+    "theme.change": "שינוי ערכת נושא",
     "theme.label": "ערכת נושא",
     "theme.light": "בהיר",
     "theme.dark": "כהה",
@@ -498,6 +734,23 @@ const STRINGS = {
     "theme.switchTo": "החלפת ערכת נושא (כרגע {mode})",
 
     "header.editTrip": "עריכת שם הטיול והתאריכים",
+    "header.editPicture": "עריכת תמונת הטיול",
+    "header.picture": "תמונת הטיול",
+    "header.shufflePhoto": "סנכרון תמונה",
+    "header.previewPhoto": "תצוגת התמונה",
+    "header.uploadPhoto": "העלאת תמונה",
+    "header.useEmoji": "שימוש באימוג׳י",
+    "header.pictureHint": "הוסיפו יעד כדי לבחור תמונה.",
+    "header.pictureFromFirst":
+      "התמונה האוטומטית מגיעה מ{place}, היעד הראשון שלך.",
+    "header.pictureUploadOnly": "העלו תמונת שער משלכם.",
+    "cover.change": "החלפת תמונת השער של {name}",
+    "cover.imageOnly": "בחרו קובץ תמונה.",
+    "cover.failed": "שמירת התמונה נכשלה. נסו שוב.",
+    "photo.view": "צפייה בתמונה של {name}",
+    "photo.preview": "תצוגת תמונה",
+    "photo.close": "סגירת התצוגה",
+    "photo.pexels": "תמונות מ-Pexels",
     "header.title": "שם הטיול",
     "header.startDate": "תאריך התחלה",
     "header.endDate": "תאריך סיום",
@@ -510,6 +763,7 @@ const STRINGS = {
     "header.exportPdf": "ייצוא ל-PDF",
     "header.overplanned":
       "תכננת {planned} לילות אך הטיול נמשך {total} לילות בלבד. הארך את תאריך הסיום או קצר עצירה.",
+    "header.budgetSummary": "תקציב ולילות מתוכננים",
     "offline.download": "הורדה לשימוש לא מקוון",
     "offline.downloaded": "זמין גם לא מקוון",
     "offline.banner":
@@ -535,6 +789,9 @@ const STRINGS = {
     "plan.moveEarlier": "הזזת {name} מוקדם יותר",
     "plan.moveLater": "הזזת {name} מאוחר יותר",
     "plan.remove": "הסרת {name}",
+    "plan.addAccommodation": "הוספת לינה",
+    "plan.accommodationHint":
+      "ברירת המחדל לכל לילה כאן — לילה עם לינה משלו גובר עליה.",
     "plan.addOrigin": "הוספת מוצא לטיול",
     "plan.originPlaceholder": "מאיפה הטיול מתחיל (למשל הבית)…",
     "plan.originSearchLabel": "חיפוש נקודת המוצא של הטיול",
@@ -559,7 +816,11 @@ const STRINGS = {
     "sleeping.docsHint": "אישורי ההזמנה נמצאים בלשונית הפרטים.",
 
     "transport.mode": "אמצעי",
-    "transport.duration": "משך (דקות)",
+    "transport.duration": "משך",
+    "transport.hours": "שעות",
+    "transport.minutes": "דקות",
+    "transport.hoursShort": "ש'",
+    "transport.minutesShort": "ד'",
     "transport.distance": "מרחק (ק״מ)",
     "transport.cost": "עלות",
     "transport.add": "הוספת תחבורה",
@@ -587,6 +848,7 @@ const STRINGS = {
     "mode.car": "רכב",
     "mode.ferry": "מעבורת",
     "mode.walk": "הליכה",
+    "mode.none": "ללא תחבורה",
 
     "details.destinations": "יעדים",
     "details.empty": "הוסיפו יעד תחילה — ההערות והמסמכים שלו יופיעו כאן.",
@@ -596,12 +858,36 @@ const STRINGS = {
     "details.travelDocs": "מסמכי נסיעה",
     "details.travelHint": "כרטיסים, כרטיסי עלייה למטוס, ויזות, ביטוח —",
     "details.sleepingDocs": "מסמכי לינה",
+    "details.perNightDocs": "לינה ללילה מסוים",
     "details.sleepingHint": "אישורי מלון, פרטי צ׳ק־אין, כתובות —",
     "details.allDocuments": "כל המסמכים",
     "details.allDocumentsEmpty": "עדיין אין מסמכים ליעד הזה.",
     "details.tagAccommodation": "לילה {n} · לינה",
     "details.tagReservation": "לילה {n} · {name}",
     "details.tagTransport": "תחבורה · {mode}",
+    "details.accommodation": "לינה",
+    "details.accommodationNone": "טרם נקבע",
+    "details.accommodationMultiple": "{n} מקומות לינה שונים",
+    "details.country": "מדינה",
+    "details.travelShort": "נסיעה",
+    "details.lodgingShort": "לינה",
+    "details.general": "הוצאות כלליות",
+    "details.generalDesc":
+      "הוצאות כלל־טיוליות שאינן שייכות לעצירה מסוימת — ביטוח, ויזות, רישיונות. הן מתווספות לסך התקציב.",
+    "details.generalEmpty": "עדיין אין הוצאות כלליות.",
+    "details.generalAdd": "הוסיפו הוצאה",
+    "details.generalName": "שם",
+    "details.generalNamePlaceholder": "לדוגמה: ביטוח נסיעות",
+    "details.generalDocs": "מסמכים",
+    "details.generalTotal": "סה״כ",
+    "details.generalRemove": "הסירו הוצאה",
+    "details.generalExamples": "הוספה מהירה",
+    "details.exInsurance": "ביטוח נסיעות",
+    "details.exDriving": "רישיון נהיגה בינלאומי",
+    "details.exVisa": "אגרת ויזה",
+    "details.exVaccination": "חיסונים",
+    "details.exSim": "כרטיס SIM / eSIM",
+    "details.exParking": "חניה בשדה התעופה",
     "docs.title": "מסמכים",
     "docs.file": "קובץ",
     "docs.files": "קבצים",
@@ -627,6 +913,8 @@ const STRINGS = {
     "day.show": "הצגת",
     "day.hide": "הסתרת",
     "day.to": "אל {name}",
+    "field.time": "שעה",
+    "field.cost": "עלות",
     "attractions.title": "אטרקציות",
     "attractions.placeholder": "מקדש, מוזיאון, נקודת תצפית…",
     "attractions.add": "הוספת אטרקציה",
@@ -689,6 +977,7 @@ const STRINGS = {
     "budget.transport": "תחבורה",
     "budget.attractions": "אטרקציות",
     "budget.reserved": "הזמנות",
+    "budget.general": "כלליות",
     "budget.shareOfTotal": "{n}% מהסך",
     "budget.byDestination": "לפי יעד",
     "budget.empty": "הוסיפו יעדים כדי לראות את חלוקת התקציב.",
@@ -697,6 +986,8 @@ const STRINGS = {
     "budget.originTransport": "תחבורה לעצירה הראשונה",
     "budget.lastStop": "העצירה האחרונה",
     "budget.lastStopNote": "נספר בעלות העצירה שלפניה",
+    "budget.destination": "יעד",
+    "budget.unplannedNights": "{n} לילות עדיין לא מתוכננים",
     "budget.note":
       "עלות הלינה מוכפלת במספר הלילות בכל עצירה, למעט לילות עם לינה משלהם — שמחליפה אותה. התחבורה נספרת על הקטע היוצא מכל יעד. אטרקציות והזמנות מסוכמות מהתכנון היומי.",
 
@@ -714,6 +1005,9 @@ const STRINGS = {
     "map.close": "סגירת המפה",
     "map.resize": "שינוי רוחב המפה",
     "map.resizeHint": "גררו לשינוי הגודל · לחיצה כפולה לאיפוס",
+    "map.zoomIn": "הגדלה",
+    "map.zoomOut": "הקטנה",
+    "map.recenter": "התאמת המסלול לתצוגה",
 
     "misc.comingNext": "בקרוב",
     "discover.body": "עיינו בעצירות מומלצות והוסיפו אותן ישירות למסלול.",

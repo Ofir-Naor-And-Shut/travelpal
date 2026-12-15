@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { format, isSameDay } from "date-fns";
 import {
+  ArrowRight,
   Bed,
   CalendarCheck,
   ChevronDown,
@@ -15,6 +16,7 @@ import DocumentsPanel from "./DocumentsPanel.jsx";
 import AttractionSearch from "./AttractionSearch.jsx";
 import AttractionLeg from "./AttractionLeg.jsx";
 import TimeField from "./TimeField.jsx";
+import HotelSearchInput from "./HotelSearchInput.jsx";
 import {
   addAttraction,
   addDayAccommodation,
@@ -33,6 +35,7 @@ import {
   updateAttraction,
   updateDayAccommodation,
   updateReservation,
+  destName,
 } from "../lib/store.js";
 import { distanceShort } from "../lib/places.js";
 import { useDragReorder } from "../lib/useDragReorder.js";
@@ -108,37 +111,55 @@ export default function ItineraryView({
             />
 
             {day.leg.length > 0 && day.next && (
-              <p
-                className="my-1 ms-16 inline-flex items-center gap-2 rounded-full border bg-surface px-3 py-1 text-xs"
+              <div
+                className="my-1.5 ms-16 flex items-center justify-between gap-3 rounded-lg border p-2.5 text-xs"
                 style={{
-                  borderColor: `${modeColor(day.leg[0].mode)}66`,
-                  color: modeColor(day.leg[0].mode),
+                  borderColor: `${modeColor(day.leg[0].mode)}40`,
+                  background: `${modeColor(day.leg[0].mode)}14`,
                 }}
               >
-                {/* One icon per hop, so a connection reads as a connection. */}
-                {day.leg.map((segment, s) => (
-                  <span key={segment.id} className="flex items-center gap-1">
-                    {s > 0 && (
-                      <span aria-hidden className="text-2xs text-subtle">
-                        ›
+                <div className="flex min-w-0 items-center gap-2.5">
+                  {/* One icon per hop, so a connection reads as a connection. */}
+                  <span
+                    className="flex shrink-0 items-center gap-0.5 rounded-lg px-2 py-1.5"
+                    style={{ background: `${modeColor(day.leg[0].mode)}26` }}
+                  >
+                    {day.leg.map((segment, s) => (
+                      <span
+                        key={segment.id}
+                        className="flex items-center gap-0.5"
+                      >
+                        {s > 0 && (
+                          <span aria-hidden className="text-2xs text-subtle">
+                            ›
+                          </span>
+                        )}
+                        <TransportIcon
+                          mode={segment.mode}
+                          size={14}
+                          style={{ color: modeColor(segment.mode) }}
+                        />
                       </span>
-                    )}
-                    <TransportIcon
-                      mode={segment.mode}
-                      size={14}
-                      style={{ color: modeColor(segment.mode) }}
-                    />
+                    ))}
                   </span>
-                ))}
-                <span className="tabular">
-                  {t("day.to", { name: day.next.name })}
-                  {day.leg.reduce((s, x) => s + num(x.durationMin), 0)
-                    ? ` · ${formatDuration(
-                        day.leg.reduce((s, x) => s + num(x.durationMin), 0),
-                      )}`
-                    : ""}
-                </span>
-              </p>
+                  <span
+                    className="tabular min-w-0 truncate font-medium"
+                    style={{ color: modeColor(day.leg[0].mode) }}
+                  >
+                    {t("day.to", { name: day.next.name })}
+                    {day.leg.reduce((s, x) => s + num(x.durationMin), 0)
+                      ? ` · ${formatDuration(
+                          day.leg.reduce((s, x) => s + num(x.durationMin), 0),
+                        )}`
+                      : ""}
+                  </span>
+                </div>
+                <ArrowRight
+                  size={16}
+                  className="shrink-0"
+                  style={{ color: modeColor(day.leg[0].mode) }}
+                />
+              </div>
             )}
           </li>
         ))}
@@ -181,10 +202,16 @@ function DayCard({
     return () => clearTimeout(timer);
   }, [focused, onFocusHandled]);
 
+  // Tailwind has no logical border-color utility, so the coloured start-edge
+  // stripe (mirrors correctly in RTL) is set directly via CSS custom props.
+  const railColor =
+    focused || isToday || isOpen ? "var(--c-accent)" : "var(--c-line)";
+
   return (
     <div
       ref={cardRef}
-      className={`card transition-shadow ${
+      style={{ borderInlineStartWidth: 4, borderInlineStartColor: railColor }}
+      className={`card transition-[border-color,box-shadow] ${
         focused ? "ring-2 ring-accent" : isToday ? "ring-2 ring-accent/40" : ""
       }`}
     >
@@ -205,12 +232,12 @@ function DayCard({
           <p className="tabular text-xs text-subtle">
             {t("day.number", { n: dayNumber })}
           </p>
-          <p className="truncate text-base font-medium">{day.dest.name}</p>
+          <p className="truncate text-base font-medium">{destName(day.dest)}</p>
 
-          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+          <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs text-muted">
             {/* The night's own accommodation wins over the destination's. */}
             {(accommodation?.name || day.dest.sleeping?.name) && (
-              <span className="inline-flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-1.5 rounded-md bg-raised px-2 py-1">
                 <Bed size={14} className="text-subtle" />
                 {accommodation?.name || day.dest.sleeping.name}
                 {accommodation?.name && (
@@ -221,12 +248,13 @@ function DayCard({
               </span>
             )}
             {accommodation?.documents.length > 0 && (
-              <span className="tabular inline-flex items-center gap-1.5">
-                <Paperclip size={14} className="text-subtle" /> {accommodation.documents.length}
+              <span className="tabular inline-flex items-center gap-1.5 rounded-md bg-raised px-2 py-1">
+                <Paperclip size={14} className="text-subtle" />{" "}
+                {accommodation.documents.length}
               </span>
             )}
             {totalItems > 0 && (
-              <span className="tabular inline-flex items-center gap-1.5">
+              <span className="tabular inline-flex items-center gap-1.5 rounded-md bg-raised px-2 py-1">
                 <CalendarCheck size={14} className="text-subtle" />{" "}
                 {t("day.done", { done: doneItems, total: totalItems })}
               </span>
@@ -245,7 +273,7 @@ function DayCard({
           className="btn-ghost !px-2 shrink-0"
         >
           <ChevronDown
-            size={18}
+            size={16}
             className={`transition-transform ${isOpen ? "rotate-180" : ""}`}
           />
         </button>
@@ -269,6 +297,7 @@ function DayCard({
             accommodation={accommodation}
             inherited={day.dest.sleeping}
             currency={currency}
+            dest={day.dest}
           />
         </div>
       )}
@@ -289,6 +318,7 @@ function AccommodationSection({
   accommodation,
   inherited,
   currency,
+  dest,
 }) {
   const { t } = useI18n();
 
@@ -314,7 +344,7 @@ function AccommodationSection({
             <Plus size={14} /> {t("dayStay.add")}
           </button>
         </div>
-        <p className="mt-2 text-xs text-subtle">
+        <p className="mt-1.5 text-xs text-subtle">
           {inherited?.name
             ? t("dayStay.inherited", { name: inherited.name })
             : t("dayStay.inheritedNone")}
@@ -341,13 +371,11 @@ function AccommodationSection({
       <div className="grid gap-2 sm:grid-cols-[2fr_1fr]">
         <label className="text-xs text-muted">
           {t("dayStay.name")}
-          <input
-            className="field mt-1 !py-1 !text-xs"
-            placeholder={t("sleeping.placeholder")}
-            value={accommodation.name}
-            onChange={(e) =>
-              updateDayAccommodation(dayKeyValue, { name: e.target.value })
-            }
+          <HotelSearchInput
+            name={accommodation.name}
+            onPatch={(fields) => updateDayAccommodation(dayKeyValue, fields)}
+            lat={dest?.lat}
+            lng={dest?.lng}
           />
         </label>
         <label className="text-xs text-muted">
@@ -385,6 +413,7 @@ function AccommodationSection({
           onRemove={handleRemove}
           label={t("dayStay.docs")}
           hint={t("dayStay.docsHint")}
+          icon={Bed}
           compact
         />
       </div>
@@ -423,7 +452,7 @@ function AttractionsSection({ dayKeyValue, attractions, currency, center }) {
             <Fragment key={a.id}>
               <li
                 {...drag.itemProps(i)}
-                className={`relative rounded-lg p-1.5 transition-colors ${
+                className={`relative rounded-lg border border-transparent p-1.5 transition-colors hover:border-line hover:bg-surface ${
                   drag.dragIndex === i ? "opacity-40" : ""
                 }`}
               >
@@ -442,12 +471,12 @@ function AttractionsSection({ dayKeyValue, attractions, currency, center }) {
                     aria-hidden
                     className="cursor-grab text-subtle transition-colors hover:text-fg active:cursor-grabbing"
                   >
-                    <GripVertical size={16} />
+                    <GripVertical size={14} />
                   </span>
 
                   <span
                     aria-hidden
-                    className="tabular grid size-6 shrink-0 place-items-center rounded-full border border-line-strong bg-surface text-2xs font-medium text-fg"
+                    className="tabular grid size-6 shrink-0 place-items-center rounded-full border border-line-strong bg-surface text-2xs font-medium text-muted"
                   >
                     {i + 1}
                   </span>
@@ -482,35 +511,39 @@ function AttractionsSection({ dayKeyValue, attractions, currency, center }) {
                   </button>
                   {/* Time + cost drop to their own full-width row on phones, so
                       neither is squeezed; on desktop they sit inline as before. */}
-                  <div className="order-3 flex basis-full items-center gap-2 lg:order-none lg:basis-auto">
+                  <div className="order-3 flex basis-full items-end gap-2 lg:order-none lg:basis-auto">
                     <TimeField
                       value={a.time}
                       onChange={(time) =>
                         updateAttraction(dayKeyValue, a.id, { time })
                       }
-                      label={t("attractions.time")}
+                      label={t("field.time")}
                       className="flex-1 lg:!w-20 lg:flex-none"
                     />
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      className="field tabular flex-1 lg:!w-24 lg:flex-none"
-                      placeholder="0"
-                      value={a.cost || ""}
-                      onChange={(e) =>
-                        updateAttraction(dayKeyValue, a.id, {
-                          cost: num(e.target.value),
-                        })
-                      }
-                      aria-label={t("attractions.cost")}
-                    />
+                    <label className="flex flex-1 flex-col gap-0.5 lg:!w-24 lg:flex-none">
+                      <span className="text-2xs text-subtle">
+                        {t("field.cost")}
+                      </span>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        className="field tabular w-full"
+                        placeholder="0"
+                        value={a.cost || ""}
+                        onChange={(e) =>
+                          updateAttraction(dayKeyValue, a.id, {
+                            cost: num(e.target.value),
+                          })
+                        }
+                      />
+                    </label>
                   </div>
                 </div>
 
                 {a.address && (
-                  <p className="ms-14 mt-1 flex items-center gap-1 truncate text-xs text-muted">
-                    <MapPin size={12} className="shrink-0 text-subtle" />
+                  <p className="ms-14 mt-0.5 flex items-center gap-1 truncate text-xs text-muted">
+                    <MapPin size={14} className="shrink-0 text-subtle" />
                     {a.address}
                   </p>
                 )}
@@ -603,7 +636,13 @@ function ReservationRow({ dayKeyValue, reservation: r }) {
   );
 
   return (
-    <li className="rounded-lg border border-line bg-surface p-2">
+    <li
+      className="rounded-lg border border-line bg-surface p-2"
+      style={{
+        borderInlineStartWidth: 3,
+        borderInlineStartColor: "var(--color-cat-reservations)",
+      }}
+    >
       <div className="flex flex-wrap items-center gap-2">
         <DoneCheckbox
           checked={r.done}
@@ -620,25 +659,31 @@ function ReservationRow({ dayKeyValue, reservation: r }) {
         />
         {/* Time + cost drop to their own full-width row on phones; inline on
             desktop as before. */}
-        <div className="order-4 flex basis-full items-center gap-2 lg:order-none lg:basis-auto">
+        <div className="order-4 flex basis-full items-end gap-2 lg:order-none lg:basis-auto">
           <TimeField
             value={r.time}
             onChange={(time) => updateReservation(dayKeyValue, r.id, { time })}
-            label={t("reserved.time")}
+            label={t("field.time")}
             className="flex-1 lg:!w-20 lg:flex-none"
           />
-          <input
-            type="number"
-            min="0"
-            step="0.01"
-            className="field tabular flex-1 lg:!w-24 lg:flex-none"
-            placeholder="0"
-            value={r.cost || ""}
-            onChange={(e) =>
-              updateReservation(dayKeyValue, r.id, { cost: num(e.target.value) })
-            }
-            aria-label={t("reserved.cost")}
-          />
+          <label className="flex flex-1 flex-col gap-0.5 lg:!w-24 lg:flex-none">
+            <span className="text-2xs text-subtle">
+              {t("field.cost")}
+            </span>
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              className="field tabular w-full"
+              placeholder="0"
+              value={r.cost || ""}
+              onChange={(e) =>
+                updateReservation(dayKeyValue, r.id, {
+                  cost: num(e.target.value),
+                })
+              }
+            />
+          </label>
         </div>
         <button
           type="button"

@@ -39,6 +39,15 @@
   --text-2xs--line-height: 1rem;
 
   --radius-card: 0.875rem;
+
+  /* Category colours, constant across themes: budget slices and anything else
+     that has to tell sleeping / transport / attractions / reservations apart.
+     Sleeping carries the brand; transport borrows the map's rail teal; the
+     two smaller categories take quieter ochre and clay. */
+  --color-cat-sleeping: #6260ff;
+  --color-cat-transport: #17858f;
+  --color-cat-attractions: #c98b2b;
+  --color-cat-reservations: #b5654a;
 }
 
 /* ---------------------------------------------------------------------------
@@ -205,6 +214,24 @@
     @apply rounded-xl border border-line bg-surface shadow-[0_8px_24px_var(--c-shadow)];
   }
 
+  /* Kept as names because components use them, but drawn as plain cards: a
+     hairline and the surface, no gradient wash or coloured glow. The active
+     state (selected / hovered on the map) is the one accent border. */
+  .glass-card {
+    @apply rounded-card border border-line bg-surface transition-colors;
+  }
+
+  .glass-card-active {
+    @apply border-accent;
+    box-shadow: 0 0 0 1px var(--c-accent);
+  }
+
+  /* The open screens (auth, trip picker) sit on the plain canvas; the colour
+     there comes from the route sketches, not from blobs behind the content. */
+  .bg-wander {
+    background-color: var(--c-canvas);
+  }
+
   /* --- Floating bottom navigation ---------------------------------------- */
   .nav-bar {
     background: var(--c-nav-bg);
@@ -354,4 +381,193 @@
 ::selection {
   background: var(--c-accent-soft);
   color: var(--c-fg);
+}
+
+/* --- Guided tour (spotlight coach marks) ----------------------------------
+   Same mechanics as before — a dimmed page with a cut-out around the target
+   and a card beside it — drawn in the app's quiet register: a hairline accent
+   ring instead of a glow, no looping pulse, one ease-out curve. */
+.tour-root {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+}
+
+/* Transparent layer that swallows clicks on the app while the tour runs. */
+.tour-veil {
+  position: absolute;
+  inset: 0;
+}
+
+/* Full-screen dim for centered intro/outro cards (no element to cut out). */
+.tour-scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--c-scrim);
+  animation: tour-fade 0.25s var(--ease-out) both;
+}
+
+/* The cutout: a transparent window whose enormous box-shadow dims everything
+   around it. It glides between targets; transform-free because it has to
+   match the target's real box. */
+.tour-spotlight {
+  position: absolute;
+  border-radius: 0.75rem;
+  box-shadow:
+    0 0 0 9999px var(--c-scrim),
+    0 0 0 2px var(--c-accent);
+  pointer-events: none;
+  transition:
+    top 0.4s var(--ease-out),
+    left 0.4s var(--ease-out),
+    width 0.4s var(--ease-out),
+    height 0.4s var(--ease-out);
+}
+
+.tour-tip {
+  position: absolute;
+  width: min(20rem, calc(100vw - 20px));
+  border-radius: 0.875rem;
+  border: 1px solid var(--c-line);
+  background: var(--c-surface);
+  color: var(--c-fg);
+  padding: 1rem 1rem 0.75rem;
+  box-shadow: 0 8px 24px var(--c-shadow);
+  transition:
+    top 0.4s var(--ease-out),
+    left 0.4s var(--ease-out),
+    opacity 0.3s var(--ease-out),
+    transform 0.4s var(--ease-out);
+}
+
+/* Folded up at the plane's landing point, then opens into the card. */
+.tour-tip-hidden {
+  opacity: 0;
+  transform: scale(0.9) translateY(6px);
+  pointer-events: none;
+}
+
+.tour-plane {
+  position: absolute;
+  z-index: 3;
+  color: var(--c-accent);
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.tour-trail {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* The plane's path is a route line, like the legs on the map. */
+.tour-trail path {
+  fill: none;
+  stroke: var(--c-accent);
+  stroke-opacity: 0.5;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 3 5;
+}
+
+.tour-tip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.tour-progress {
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-subtle);
+}
+
+.tour-close {
+  display: grid;
+  place-items: center;
+  border-radius: 0.375rem;
+  padding: 0.25rem;
+  color: var(--c-subtle);
+  transition:
+    background-color 0.15s var(--ease-out),
+    color 0.15s var(--ease-out);
+}
+
+.tour-close:hover {
+  background: var(--c-raised);
+  color: var(--c-fg);
+}
+
+.tour-title {
+  margin-top: 0.5rem;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.tour-body {
+  margin-top: 0.25rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--c-muted);
+}
+
+.tour-dots {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0.75rem 0;
+}
+
+.tour-dot {
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 9999px;
+  background: var(--c-line-strong);
+  transition: background-color 0.3s var(--ease-out);
+}
+
+.tour-dot-on {
+  background: var(--c-fg);
+}
+
+.tour-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+/* Back/Next arrows point along reading direction, so mirror them in RTL. */
+[dir="rtl"] .tour-back-icon,
+[dir="rtl"] .tour-fwd-icon {
+  transform: scaleX(-1);
+}
+
+@keyframes tour-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Respect users who ask for less motion: no glide, no flight. */
+@media (prefers-reduced-motion: reduce) {
+  .tour-spotlight,
+  .tour-tip {
+    transition: none;
+  }
+  .tour-scrim {
+    animation: none;
+  }
+  .tour-plane,
+  .tour-trail {
+    display: none;
+  }
 }

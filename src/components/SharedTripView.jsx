@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { format, parseISO } from "date-fns";
 import AppControls from "./AppControls.jsx";
+import TripAvatar from "./TripAvatar.jsx";
 import Wordmark from "./Wordmark.jsx";
 import { fetchSharedTrip } from "../lib/sharing.js";
 import {
@@ -9,6 +10,7 @@ import {
   tripDays,
   tripStats,
   withDates,
+  destName,
 } from "../lib/store.js";
 import { formatMoney } from "../lib/money.js";
 import { useI18n } from "../lib/i18n.js";
@@ -20,7 +22,7 @@ import { useI18n } from "../lib/i18n.js";
  * store and its mutation functions.
  */
 export default function SharedTripView({ token }) {
-  const { t, dateLocale } = useI18n();
+  const { t } = useI18n();
   const [state, setState] = useState({ status: "loading", trip: null });
 
   useEffect(() => {
@@ -80,26 +82,24 @@ export default function SharedTripView({ token }) {
   return (
     <div className="min-h-full bg-canvas">
       <div className="mx-auto max-w-3xl px-5 py-8 md:px-8">
-        <div className="mb-8 flex items-center justify-between gap-3">
-          <span className="flex items-center gap-3">
+        <div className="mb-6 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
             <Wordmark />
             <span className="rounded-md border border-line px-2 py-0.5 text-xs text-muted">
               {t("shared.badge")}
             </span>
-          </span>
+          </div>
           <AppControls />
         </div>
 
         <header className="mb-8">
-          <h1 className="truncate text-2xl font-medium text-fg md:text-3xl">
-            {trip.title}
+          <h1 className="flex items-center gap-2 text-2xl font-medium text-fg md:text-3xl">
+            <span className="truncate">{trip.title}</span>
+            <TripAvatar trip={trip} size={24} fallback={null} />
           </h1>
           <p className="tabular mt-1 text-sm text-muted">
-            {format(parseISO(trip.startDate), "d MMM", { locale: dateLocale })}{" "}
-            –{" "}
-            {format(parseISO(trip.endDate), "d MMM yyyy", {
-              locale: dateLocale,
-            })}
+            {format(parseISO(trip.startDate), "dd/MM/yy")} –{" "}
+            {format(parseISO(trip.endDate), "dd/MM/yy")}
           </p>
         </header>
 
@@ -111,7 +111,7 @@ export default function SharedTripView({ token }) {
             {destinations.map((d) => (
               <li key={d.id} className="card p-4">
                 <p className="truncate font-medium text-fg">
-                  {d.name}
+                  {destName(d)}
                   {d.country ? `, ${d.country}` : ""}
                 </p>
                 <p className="text-sm text-muted">
@@ -135,7 +135,7 @@ export default function SharedTripView({ token }) {
               return (
                 <li key={day.key} className="card p-4">
                   <p className="mb-2 text-sm font-medium text-fg">
-                    {day.dest.name} · {formatDay(day.date)}
+                    {destName(day.dest)} · {formatDay(day.date)}
                   </p>
                   {items.length === 0 ? (
                     <p className="text-sm text-muted">{t("pdf.noPlans")}</p>

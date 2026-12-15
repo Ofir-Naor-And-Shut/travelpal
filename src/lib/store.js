@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { addDays, differenceInCalendarDays, format, parseISO } from "date-fns";
-import { currentDateLocale } from "./i18n.js";
+import { LANGUAGES, currentDateLocale, currentLang } from "./i18n.js";
+import { fetchPlaceNames } from "./places.js";
 import { hasSupabase, supabase } from "./supabase.js";
 import {
   getLocalOnly,
@@ -13,6 +14,7 @@ import {
   isTripDownloaded,
   saveTripOffline,
 } from "./offlineCache.js";
+import { fetchPexelsPhotos, hasPexelsKey } from "./pexels.js";
 
 const STORAGE_KEY = "project-travel:trip:v2";
 const LEGACY_KEY = "project-travel:trip:v1";
@@ -38,6 +40,10 @@ const newId = () => {
  * Each mode carries its own colour so a leg reads the same way in the list, on
  * the map and in the legend. Train keeps the brand teal; the rest fan out into
  * hues that stay legible on top of a colourful basemap.
+ *
+ * "none" (no transport chosen) is deliberately not part of this list — it's
+ * the passive default a leg is born with, never an option in the mode picker
+ * itself, so it's handled separately below.
  */
 export const TRANSPORT_MODES = [
   { id: "plane", label: "Flight", color: "#E4572E" },
@@ -48,11 +54,15 @@ export const TRANSPORT_MODES = [
   { id: "walk", label: "Walk", color: "#57A773" },
 ];
 
+const NO_TRANSPORT_COLOR = "#8a8f98";
+
 export function modeColor(mode) {
+  if (mode === "none") return NO_TRANSPORT_COLOR;
   return TRANSPORT_MODES.find((m) => m.id === mode)?.color ?? "#17858F";
 }
 
 export function modeLabel(mode) {
+  if (mode === "none") return "No transport";
   return TRANSPORT_MODES.find((m) => m.id === mode)?.label ?? "Travel";
 }
 
@@ -70,6 +80,20 @@ export const DOC_SLOTS = ["travelDocs", "sleepingDocs"];
 
 /** An empty station: a name the user typed, optionally geocoded. */
 const emptyStation = () => ({ name: "", lat: 0, lng: 0 });
+
+/**
+ * Keep only the fields a station actually declares.
+ *
+ * The place picker is shared with the accommodation card and hands back an
+ * `address` too; a station has no use for one, and a blind spread would
+ * persist it into every saved trip. Narrowing here keeps the stored shape the
+ * one `emptyStation` describes, whatever a caller passes.
+ */
+const pickStation = (station) =>
+  Object.keys(emptyStation()).reduce(
+    (out, k) => (station?.[k] === undefined ? out : { ...out, [k]: station[k] }),
+    emptyStation(),
+  );
 
 /**
  * One hop of a journey between two destinations. A leg is an array of these,
@@ -110,12 +134,21 @@ function makeDestination(partial = {}) {
   return {
     id: uid(),
     name: "New destination",
+    // Per-language names, keyed by language code, filled from the geocoder or
+    // by the user renaming the stop. `name` stays the fallback for whichever
+    // language has no entry — see `destName`.
+    names: {},
     country: "",
+    // ISO 3166-1 alpha-2. The country *label* is never stored: `Intl`
+    // localises it offline and completely, unlike place names.
+    countryCode: "",
     lat: 0,
     lng: 0,
     nights: 2,
-    sleeping: { name: "", cost: 0 },
+    sleeping: { name: "", cost: 0, address: "" },
     notes: "",
+    // A Pexels photo of the destination, filled in lazily after it's placed.
+    photoUrl: "",
     travelDocs: [],
     sleepingDocs: [],
     // Segments leaving THIS destination for the next one. Empty on the last.
@@ -225,6 +258,21 @@ export function makeReservation(partial = {}) {
   };
 }
 
+/**
+ * A trip-wide cost with no home in any single destination — insurance, visas,
+ * an international driving licence. It rolls into the trip total and can carry
+ * its own paperwork, just like any other expense.
+ */
+export function makeGeneralExpense(partial = {}) {
+  return {
+    id: uid(),
+    name: "",
+    cost: 0,
+    documents: [],
+    ...partial,
+  };
+}
+
 export function getDay(trip, key) {
   const day = trip.days?.[key];
   if (!day) return EMPTY_DAY;
@@ -311,11 +359,19 @@ function tripDefaults() {
     id: newId(),
     title: "New trip",
     emoji: "🌍",
+    // A Pexels photo of the first destination's country; empty means the
+    // emoji still stands in for it.
+    photoUrl: "",
+    // An uploaded cover photo (a doc reference into IndexedDB/Storage). When
+    // set it supersedes photoUrl and the emoji.
+    coverDoc: null,
     startDate: format(today, "yyyy-MM-dd"),
     endDate: format(addDays(today, 1), "yyyy-MM-dd"),
     currency: "EUR",
     days: {},
     destinations: [],
+    // Trip-wide costs (insurance, visas, licences) with no single destination.
+    generalExpenses: [],
     // Absent for almost every trip — only set once the user opts in.
     origin: null,
     lastStop: null,
@@ -352,7 +408,9 @@ export function normalize(trip) {
     destinations: (trip.destinations ?? []).map((d) => ({
       ...makeDestination(),
       ...d,
-      sleeping: { name: "", cost: 0, ...d.sleeping },
+      // Saves from before per-language naming have no `names` at all.
+      names: d.names ?? {},
+      sleeping: { name: "", cost: 0, address: "", ...d.sleeping },
       travelDocs: d.travelDocs ?? [],
       sleepingDocs: d.sleepingDocs ?? [],
       transportOut: normalizeLeg(d.transportOut),
@@ -365,6 +423,9 @@ export function normalize(trip) {
         }
       : null,
     lastStop: trip.lastStop ? { ...makeLastStop(), ...trip.lastStop } : null,
+    generalExpenses: (trip.generalExpenses ?? []).map((e) =>
+      makeGeneralExpense(e),
+    ),
   };
 }
 
@@ -649,6 +710,8 @@ async function enterCloudMode(previousMode) {
       id: row.id,
       title: t.title,
       emoji: t.emoji,
+      photoUrl: t.photoUrl,
+      coverDoc: t.coverDoc,
       startDate: t.startDate,
       endDate: t.endDate,
       stops: routeStops(t),
@@ -834,7 +897,7 @@ let state;
 let tripRoles = new Map();
 // Shared trips not yet accepted or declined — kept separate from `trips`/
 // `order` so they never show as editable until the user actually accepts.
-// `{ id, title, emoji, startDate, endDate, stops }[]`, cloud mode only.
+// `{ id, title, emoji, photoUrl, startDate, endDate, stops }[]`, cloud mode only.
 let invitations = [];
 const invitationListeners = new Set();
 function notifyInvitations() {
@@ -935,6 +998,8 @@ function computeRegistry() {
         id,
         title: trip.title,
         emoji: trip.emoji,
+        photoUrl: trip.photoUrl,
+        coverDoc: trip.coverDoc,
         startDate: trip.startDate,
         endDate: trip.endDate,
         stops: routeStops(trip),
@@ -1195,6 +1260,7 @@ function mapDestinations(fn) {
 }
 
 export function addDestination(partial) {
+  const wasFirst = state.destinations.length === 0;
   mapDestinations((list) => {
     const next = [...list];
     // The stop that used to be last now needs a leg out to the newcomer.
@@ -1202,24 +1268,218 @@ export function addDestination(partial) {
       const prev = next[next.length - 1];
       next[next.length - 1] = {
         ...prev,
-        transportOut: legOf(prev).length ? prev.transportOut : [makeSegment()],
+        transportOut: legOf(prev).length
+          ? prev.transportOut
+          : [makeSegment({ mode: "none" })],
       };
     }
     next.push(
       makeDestination({
         ...partial,
         // If a last stop is waiting, this newcomer needs a leg out to it too.
-        transportOut: state.lastStop ? [makeSegment()] : [],
+        transportOut: state.lastStop ? [makeSegment({ mode: "none" })] : [],
       }),
     );
     return next;
   });
+  if (wasFirst) maybeAutoTripPhoto();
+}
+
+/**
+ * A Pexels photo of a trip's first stop's country — the source for the auto
+ * trip cover. Returns "" when there's no stop to key off or nothing is found.
+ */
+async function fetchCountryPhotoFor(trip) {
+  const first = trip.destinations?.[0];
+  const query = first?.country || first?.name;
+  if (!query) return "";
+  const [url] = await fetchPexelsPhotos(query, { perPage: 1 });
+  return url || "";
+}
+
+/**
+ * Give a brand-new trip a picture once it has a first stop: a Places photo of
+ * that stop's country. Skipped when the trip already has a picture (so a manual
+ * choice is never overwritten) or when there's no Google key. Best-effort — a
+ * failure just leaves the emoji in place.
+ */
+async function maybeAutoTripPhoto() {
+  if (state.photoUrl || state.coverDoc || !hasPexelsKey()) return;
+  const tripId = state.id;
+  try {
+    const url = await fetchCountryPhotoFor(state);
+    // The user may have switched trips or set a picture while this was in
+    // flight — only apply if the same trip is still bare.
+    if (url && state.id === tripId && !state.photoUrl)
+      updateTrip({ photoUrl: url });
+  } catch {
+    /* leave the emoji */
+  }
 }
 
 export function updateDestination(id, patch) {
   mapDestinations((list) =>
     list.map((d) => (d.id === id ? { ...d, ...patch } : d)),
   );
+}
+
+// Destinations we've already tried to fetch a photo for this session, so a
+// failed lookup isn't retried on every re-render of its row.
+const destPhotoTried = new Set();
+
+/**
+ * Give a placed destination a Places photo of its landmarks, once. Best-effort
+ * and idempotent: no-ops without a key, when the stop already has a photo or
+ * isn't placed, and never retries the same stop within a session. Called lazily
+ * from the row so both new and pre-existing stops get filled in.
+ */
+export async function ensureDestinationPhoto(destId) {
+  if (!hasPexelsKey()) return;
+  const dest = state.destinations.find((d) => d.id === destId);
+  if (!dest || dest.photoUrl || !isPlaced(dest)) return;
+
+  const query = dest.name || dest.country;
+  if (!query) return;
+  const tried = `${state.id}:${destId}`;
+  if (destPhotoTried.has(tried)) return;
+  destPhotoTried.add(tried);
+
+  const tripId = state.id;
+  try {
+    const [url] = await fetchPexelsPhotos(query, { perPage: 1 });
+    if (url && state.id === tripId) {
+      // The stop may have been removed or filled meanwhile — re-check before write.
+      const current = state.destinations.find((d) => d.id === destId);
+      if (current && !current.photoUrl)
+        updateDestination(destId, { photoUrl: url });
+    } else if (!url) {
+      // Nothing found this time — let a later attempt retry rather than
+      // permanently giving up on this stop.
+      destPhotoTried.delete(tried);
+    }
+  } catch {
+    // Transient (cold SDK, network) — clear the flag so a re-render retries.
+    destPhotoTried.delete(tried);
+  }
+}
+
+/**
+ * The destination's name in the language on screen.
+ *
+ * Falls back to the name as it was picked, so a stop whose Hebrew name nobody
+ * has recorded still reads correctly rather than going blank. Renaming a stop
+ * writes the language currently in use, which is how a gap gets filled: type
+ * "קו סמוי" in Hebrew and the English name is left alone.
+ */
+export function destName(dest) {
+  const localized = dest?.names?.[currentLang()];
+  // Presence, not truthiness: an empty string means the user cleared the field
+  // to retype it, so falling back to the old name here would type it straight
+  // back in as they delete the last character. Only a language with no entry
+  // at all falls back.
+  return localized === undefined ? dest?.name || "" : localized;
+}
+
+/**
+ * The destination's country in the language on screen.
+ *
+ * Derived from the ISO code rather than stored twice: `Intl.DisplayNames`
+ * covers every country in both languages, offline, with no lookup to miss.
+ */
+export function destCountry(dest) {
+  if (dest?.countryCode) {
+    try {
+      const label = new Intl.DisplayNames([currentLang()], {
+        type: "region",
+      }).of(dest.countryCode);
+      if (label && label !== dest.countryCode) return label;
+    } catch {
+      // Unknown code or no ICU data — fall through to what was stored.
+    }
+  }
+  return dest?.country || "";
+}
+
+const LANGUAGE_CODES = LANGUAGES.map((l) => l.code);
+
+// Stops whose names we've already looked up this session, so a place with no
+// translation isn't re-fetched on every render.
+const destNamesTried = new Set();
+
+/**
+ * Fill in a stop's per-language names and country code, once.
+ *
+ * Mirrors `ensureDestinationPhoto`: best-effort, idempotent, and called
+ * lazily from the row, so trips saved before this existed get backfilled by
+ * simply being looked at. Never overwrites a name the user typed themselves.
+ */
+export async function ensureDestinationNames(destId) {
+  const dest = state.destinations.find((d) => d.id === destId);
+  if (!dest || !dest.name) return;
+  // Nothing to gain once both languages are known and the country is coded.
+  // Presence again: a name cleared to "" was cleared on purpose, so there is
+  // nothing to look up for that language.
+  const missing = LANGUAGE_CODES.filter(
+    (c) => dest.names?.[c] === undefined,
+  );
+  if (missing.length === 0 && dest.countryCode) return;
+
+  const tried = `${state.id}:${destId}`;
+  if (destNamesTried.has(tried)) return;
+  destNamesTried.add(tried);
+
+  const tripId = state.id;
+  try {
+    const found = await fetchPlaceNames(dest);
+    if (!found) return;
+    if (state.id !== tripId) return;
+
+    const current = state.destinations.find((d) => d.id === destId);
+    if (!current) return;
+
+    // A name the user already set outranks anything the geocoder returns.
+    const names = { ...found.names, ...current.names };
+    const patch = {};
+    if (JSON.stringify(names) !== JSON.stringify(current.names ?? {}))
+      patch.names = names;
+    if (found.countryCode && !current.countryCode)
+      patch.countryCode = found.countryCode;
+    if (Object.keys(patch).length > 0) updateDestination(destId, patch);
+  } catch {
+    // Offline or rate-limited — let a later render try again.
+    destNamesTried.delete(tried);
+  }
+}
+
+/** Full trip object for an id (any trip, not just the active one). */
+export function getTripById(id) {
+  return trips.get(id);
+}
+
+/**
+ * Set (or clear, with `null`) a trip's uploaded cover photo, by id — so the
+ * picker can change a trip that isn't the active one. The blob lives in
+ * IndexedDB (and, signed in, Storage); this only records the reference and
+ * clears any remote photo it supersedes.
+ */
+export function setTripCover(tripId, coverDoc) {
+  if (cloudModeActive && !isOnline()) return;
+  const trip = trips.get(tripId);
+  if (!trip) return;
+  const next = {
+    ...trip,
+    coverDoc: coverDoc || null,
+    photoUrl: "",
+    updatedAt: new Date().toISOString(),
+  };
+  trips.set(tripId, next);
+  if (tripId === activeId) {
+    state = next;
+    listeners.forEach((l) => l());
+  }
+  persistTrip(next);
+  pushTrip(next);
+  refreshRegistry();
 }
 
 export function removeDestination(id) {
@@ -1233,7 +1493,7 @@ export function removeDestination(id) {
       transportOut: state.lastStop
         ? legOf(last).length
           ? last.transportOut
-          : [makeSegment()]
+          : [makeSegment({ mode: "none" })]
         : [],
     };
   }
@@ -1279,7 +1539,9 @@ export function reorderDestinations(from, to) {
       const existing = legs[i] ?? [];
       return {
         ...d,
-        transportOut: existing.length ? existing : [makeSegment()],
+        transportOut: existing.length
+          ? existing
+          : [makeSegment({ mode: "none" })],
       };
     });
   });
@@ -1323,7 +1585,9 @@ export function addLastStop(partial = {}) {
     lastStop: makeLastStop(partial),
     destinations: needsSegment
       ? dests.map((d, i) =>
-          i === dests.length - 1 ? { ...d, transportOut: [makeSegment()] } : d,
+          i === dests.length - 1
+            ? { ...d, transportOut: [makeSegment({ mode: "none" })] }
+            : d,
         )
       : dests,
   });
@@ -1402,7 +1666,7 @@ export function setSegmentStation(destId, segmentId, end, station) {
   mapLeg(destId, (segments) =>
     segments.map((s) =>
       s.id === segmentId
-        ? { ...s, [end]: { ...emptyStation(), ...station } }
+        ? { ...s, [end]: pickStation(station) }
         : s,
     ),
   );
@@ -1482,6 +1746,7 @@ function mutateDay(key, fn) {
 }
 
 export function addAttraction(key, partial = {}) {
+  const created = makeAttraction({ ...partial, legOut: null });
   mutateDay(key, (day) => {
     const next = [...day.attractions];
     // The one that used to be last now needs a leg on to the newcomer.
@@ -1489,10 +1754,10 @@ export function addAttraction(key, partial = {}) {
       const prev = next[next.length - 1];
       next[next.length - 1] = {
         ...prev,
-        legOut: prev.legOut ?? { mode: "walk", durationMin: 0, distanceKm: 0 },
+        legOut: prev.legOut ?? { mode: "none", durationMin: 0, distanceKm: 0 },
       };
     }
-    next.push(makeAttraction({ ...partial, legOut: null }));
+    next.push(created);
     return { ...day, attractions: next };
   });
 }
@@ -1546,7 +1811,7 @@ export function setAttractionLeg(key, attractionId, patch) {
         ? {
             ...a,
             legOut: {
-              mode: "walk",
+              mode: "none",
               durationMin: 0,
               distanceKm: 0,
               ...a.legOut,
@@ -1662,6 +1927,53 @@ export function removeDayAccommodationDoc(key, docId) {
   });
 }
 
+/* --- general trip expenses ------------------------------------------------- */
+
+export function addGeneralExpense(partial = {}) {
+  const expense = makeGeneralExpense(partial);
+  commit({
+    ...state,
+    generalExpenses: [...(state.generalExpenses ?? []), expense],
+  });
+  return expense.id;
+}
+
+export function updateGeneralExpense(id, patch) {
+  commit({
+    ...state,
+    generalExpenses: (state.generalExpenses ?? []).map((e) =>
+      e.id === id ? { ...e, ...patch } : e,
+    ),
+  });
+}
+
+export function removeGeneralExpense(id) {
+  commit({
+    ...state,
+    generalExpenses: (state.generalExpenses ?? []).filter((e) => e.id !== id),
+  });
+}
+
+export function addGeneralExpenseDoc(id, meta) {
+  commit({
+    ...state,
+    generalExpenses: (state.generalExpenses ?? []).map((e) =>
+      e.id === id ? { ...e, documents: [...e.documents, meta] } : e,
+    ),
+  });
+}
+
+export function removeGeneralExpenseDoc(id, docId) {
+  commit({
+    ...state,
+    generalExpenses: (state.generalExpenses ?? []).map((e) =>
+      e.id === id
+        ? { ...e, documents: e.documents.filter((d) => d.id !== docId) }
+        : e,
+    ),
+  });
+}
+
 /**
  * Every document attached to a destination, from every place one can live —
  * its own travel/sleeping docs, plus any of its nights' own accommodation or
@@ -1767,7 +2079,7 @@ function liveDayEntries(trip) {
  * rather than adding to it — you only sleep in one bed a night, so counting
  * both would inflate the budget.
  */
-function sleepingCost(trip, dest) {
+export function sleepingCost(trip, dest) {
   const nightly = num(dest.sleeping?.cost);
   return Array.from({ length: dest.nights }, (_, n) => {
     const override = getDay(trip, dayKey(dest.id, n)).accommodation;
@@ -1800,6 +2112,11 @@ export function tripStats(trip) {
     0,
   );
 
+  const general = (trip.generalExpenses ?? []).reduce(
+    (sum, e) => sum + num(e.cost),
+    0,
+  );
+
   const done = entries.reduce(
     (sum, day) =>
       sum +
@@ -1821,9 +2138,10 @@ export function tripStats(trip) {
     transport,
     attractions,
     reservations,
+    general,
     itemsDone: done,
     itemsPlanned: planned,
-    total: sleeping + transport + attractions + reservations,
+    total: sleeping + transport + attractions + reservations + general,
   };
 }
 
