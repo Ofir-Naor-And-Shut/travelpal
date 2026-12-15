@@ -83,19 +83,19 @@ export default function TransportLeg({ from, to, currency, suggestedKm }) {
           title={segments.map((s) => t(`mode.${s.mode}`)).join(" → ")}
         >
           {segments.length === 0 ? (
-            <Plus size={13} style={{ color: leadColor }} strokeWidth={2.4} />
+            <Plus size={14} style={{ color: leadColor }} strokeWidth={2} />
           ) : (
             segments.map((s, i) => (
               <span key={s.id} className="flex items-center gap-0.5">
                 {i > 0 && (
-                  <span aria-hidden className="text-[9px] text-subtle">
+                  <span aria-hidden className="text-2xs text-subtle">
                     ›
                   </span>
                 )}
                 <TransportIcon
                   mode={s.mode}
-                  size={13}
-                  strokeWidth={2.4}
+                  size={14}
+                  strokeWidth={2}
                   style={{ color: modeColor(s.mode) }}
                 />
               </span>
@@ -112,7 +112,7 @@ export default function TransportLeg({ from, to, currency, suggestedKm }) {
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           className="inline-flex items-center gap-2 rounded-full border bg-surface px-3 py-1
-                     text-xs font-medium transition hover:shadow-sm
+                     text-xs font-medium transition-colors hover:bg-raised
                      focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           style={{ borderColor: `${leadColor}66`, color: leadColor }}
         >
@@ -124,7 +124,7 @@ export default function TransportLeg({ from, to, currency, suggestedKm }) {
                 : t("transport.add")}
           </span>
           {segments.length > 1 && (
-            <span className="tabular rounded-full bg-accent-soft px-1.5 text-[10px] font-bold text-accent">
+            <span className="tabular rounded border border-line px-1 text-2xs text-muted">
               {segments.length === 2
                 ? t("transport.change")
                 : t("transport.changes", { n: segments.length - 1 })}
@@ -171,7 +171,7 @@ export default function TransportLeg({ from, to, currency, suggestedKm }) {
           {segments.length === 1 && suggestedKm > 0 && (
             <button
               type="button"
-              className="ms-2 text-[11px] font-medium text-muted underline underline-offset-2 hover:text-fg"
+              className="ms-2 text-xs text-muted underline underline-offset-2 transition-colors hover:text-fg"
               onClick={() =>
                 updateSegment(from.id, segments[0].id, {
                   distanceKm: suggestedKm,
@@ -241,13 +241,13 @@ function SegmentRow({
           {...gripProps}
           title={t("transport.dragHint")}
           aria-hidden
-          className="cursor-grab text-subtle transition hover:text-fg active:cursor-grabbing"
+          className="cursor-grab text-subtle transition-colors hover:text-fg active:cursor-grabbing"
         >
           <GripVertical size={14} />
         </span>
         <span
           aria-hidden
-          className="tabular grid size-5 shrink-0 place-items-center rounded-full text-[10px] font-bold"
+          className="tabular grid size-5 shrink-0 place-items-center rounded-full text-2xs font-medium"
           style={{ background: `${color}22`, color }}
         >
           {index + 1}
@@ -276,18 +276,18 @@ function SegmentRow({
           aria-expanded={showDocs}
           aria-label={t("transport.docs", { n: index + 1 })}
           title={t("transport.docLabel")}
-          className={`relative grid size-7 shrink-0 place-items-center rounded-full border transition
+          className={`relative grid size-7 shrink-0 place-items-center rounded-full border transition-colors
             focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
               showDocs
-                ? "border-accent bg-accent text-on-accent"
+                ? "border-line-strong bg-raised text-fg"
                 : segment.documents.length > 0
-                  ? "border-line-strong bg-accent-soft text-fg"
-                  : "border-line-strong bg-surface text-subtle hover:border-accent"
+                  ? "border-line-strong bg-surface text-fg"
+                  : "border-line-strong bg-surface text-subtle hover:text-fg"
             }`}
         >
-          <Paperclip size={13} />
+          <Paperclip size={14} />
           {segment.documents.length > 0 && (
-            <span className="tabular absolute -end-1 -top-1 grid size-4 place-items-center rounded-full bg-accent text-[9px] font-bold text-on-accent ring-2 ring-surface">
+            <span className="tabular absolute -end-1 -top-1 grid size-4 place-items-center rounded-full bg-fg text-2xs font-medium text-surface ring-2 ring-surface">
               {segment.documents.length}
             </span>
           )}
@@ -304,7 +304,7 @@ function SegmentRow({
       </div>
 
       <div className="grid gap-2 sm:grid-cols-2">
-        <label className="text-[11px] font-medium text-muted">
+        <label className="text-xs text-muted">
           {t("transport.originStation")}
           <PlaceSearchInput
             value={segment.origin}
@@ -318,7 +318,7 @@ function SegmentRow({
           />
         </label>
 
-        <label className="text-[11px] font-medium text-muted">
+        <label className="text-xs text-muted">
           {t("transport.destinationStation")}
           <PlaceSearchInput
             value={segment.destination}
@@ -416,7 +416,7 @@ function ExtraFields({ destId, segment, currency }) {
             return (
               <label
                 key={field.key}
-                className="text-[11px] font-medium text-muted"
+                className="text-xs text-muted"
               >
                 <span className="flex items-center justify-between gap-1">
                   {t(field.labelKey)}
@@ -426,9 +426,9 @@ function ExtraFields({ destId, segment, currency }) {
                     aria-label={t("transport.removeField", {
                       field: t(field.labelKey),
                     })}
-                    className="rounded-full p-0.5 text-subtle transition hover:bg-raised hover:text-fg"
+                    className="rounded p-0.5 text-subtle transition-colors hover:bg-raised hover:text-fg"
                   >
-                    <X size={11} />
+                    <X size={12} />
                   </button>
                 </span>
                 <input
@@ -461,11 +461,11 @@ function ExtraFields({ destId, segment, currency }) {
                 key={field.key}
                 type="button"
                 onClick={() => show(field.key)}
-                className="inline-flex items-center gap-1 rounded-full border border-line-strong px-2 py-0.5
-                           text-[11px] font-medium text-muted transition hover:border-accent hover:text-fg"
+                className="inline-flex h-6 items-center gap-1 rounded-md border border-dashed border-line-strong px-2
+                           text-xs text-muted transition-colors hover:bg-surface hover:text-fg"
               >
-                <Plus size={11} />
-                <Icon size={11} />
+                <Plus size={12} />
+                <Icon size={12} />
                 {t(field.chipKey)}
               </button>
             );

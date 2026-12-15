@@ -157,7 +157,7 @@ export default function ShareModal({ trip, onClose }) {
       >
         <div className="flex items-center justify-between gap-4 border-b border-line px-4 py-3">
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-fg">
+            <p className="truncate text-sm font-medium text-fg">
               {t("nav.share")}
             </p>
             <p className="truncate text-xs text-muted">{t("share.subtitle")}</p>
@@ -174,19 +174,19 @@ export default function ShareModal({ trip, onClose }) {
 
         <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-4">
           {loadError && (
-            <p role="alert" className="text-sm text-accent">
+            <p role="alert" className="text-sm text-danger">
               {t("share.loadError")}
             </p>
           )}
           {actionError && (
-            <p role="alert" className="text-sm text-accent">
+            <p role="alert" className="text-sm text-danger">
               {t("share.actionError")}
             </p>
           )}
 
           {/* Editor invites */}
           <section>
-            <h3 className="mb-2 text-sm font-semibold text-fg">
+            <h3 className="mb-2 text-sm font-medium text-fg">
               {t("share.inviteLabel")}
             </h3>
             <form onSubmit={submitInvite} noValidate className="flex gap-2">
@@ -215,17 +215,17 @@ export default function ShareModal({ trip, onClose }) {
               </button>
             </form>
             {inviteState === "error" && (
-              <p role="alert" className="mt-1.5 text-xs text-accent">
+              <p role="alert" className="mt-2 text-xs text-danger">
                 {looksLikeEmail(email)
                   ? t("share.inviteError")
                   : t("auth.invalidEmail")}
               </p>
             )}
             {inviteState === "added" && (
-              <p className="mt-1.5 text-xs text-accent">{t("share.invited")}</p>
+              <p className="mt-2 text-xs text-positive">{t("share.invited")}</p>
             )}
             {inviteState === "pending" && (
-              <p className="mt-1.5 text-xs text-accent">
+              <p className="mt-2 text-xs text-muted">
                 {t(
                   emailSent
                     ? "share.invitePending"
@@ -248,7 +248,7 @@ export default function ShareModal({ trip, onClose }) {
                   <span className="min-w-0 truncate text-fg">
                     {c.email}
                     {c.status !== "accepted" && (
-                      <span className="ms-2 rounded-full bg-accent-soft px-2 py-0.5 text-[0.65rem] font-medium text-fg">
+                      <span className="ms-2 rounded border border-line px-1 text-2xs text-muted">
                         {t("share.awaitingAccept")}
                       </span>
                     )}
@@ -272,7 +272,7 @@ export default function ShareModal({ trip, onClose }) {
                 >
                   <span className="min-w-0 truncate text-fg">
                     {p.email}
-                    <span className="ms-2 rounded-full bg-accent-soft px-2 py-0.5 text-[0.65rem] font-medium text-fg">
+                    <span className="ms-2 rounded border border-line px-1 text-2xs text-muted">
                       {t("share.pendingInvites")}
                     </span>
                   </span>
@@ -293,7 +293,7 @@ export default function ShareModal({ trip, onClose }) {
 
           {/* View-only links */}
           <section>
-            <h3 className="mb-1 text-sm font-semibold text-fg">
+            <h3 className="mb-1 text-sm font-medium text-fg">
               {t("share.linkTitle")}
             </h3>
             <p className="mb-2 text-xs text-muted">{t("share.linkHint")}</p>
@@ -335,7 +335,7 @@ export default function ShareModal({ trip, onClose }) {
                       aria-label={t("share.copyLink")}
                     >
                       {copiedToken === l.token ? (
-                        <Check size={13} className="text-accent" />
+                        <Check size={14} className="text-positive" />
                       ) : (
                         <Copy size={13} />
                       )}

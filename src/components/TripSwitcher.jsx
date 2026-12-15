@@ -53,21 +53,19 @@ export default function TripSwitcher() {
         aria-expanded={open}
         aria-haspopup="listbox"
         aria-label={t('trips.switch')}
-        className="inline-flex max-w-[12rem] items-center gap-1.5 rounded-full border border-line-strong
-                   bg-surface px-2.5 py-2 text-xs font-semibold text-fg transition hover:border-accent lg:py-1.5
+        className="inline-flex h-9 w-full items-center gap-1.5 rounded-lg border border-line bg-surface px-3
+                   text-xs font-medium text-fg transition-colors hover:bg-raised lg:h-8 lg:w-auto lg:max-w-56
                    focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
-        <span aria-hidden>{active?.emoji}</span>
         <span className="truncate">{active?.title}</span>
-        <ChevronDown size={14} className="shrink-0 text-muted" />
+        <ChevronDown size={14} className="ms-auto shrink-0 text-muted" />
       </button>
 
       {open && (
         <ul
           role="listbox"
           aria-label={t('trips.label')}
-          className="absolute top-full z-50 mt-1 max-h-[70vh] min-w-[15rem] overflow-y-auto rounded-xl
-                     border border-line bg-surface shadow-lg shadow-brand-950/20 end-0"
+          className="popover absolute top-full z-50 mt-1 max-h-[70vh] min-w-60 overflow-y-auto p-1 end-0"
         >
           {trips.map((trip) => {
             const current = trip.id === activeId
@@ -84,13 +82,12 @@ export default function TripSwitcher() {
                     switchTrip(trip.id)
                     setOpen(false)
                   }}
-                  className={`flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-start text-sm transition ${
+                  className={`flex min-w-0 flex-1 items-center gap-2 rounded-lg px-3 py-2 text-start text-sm transition-colors ${
                     current
-                      ? 'bg-accent-soft font-semibold text-fg'
+                      ? 'bg-raised font-medium text-fg'
                       : 'text-muted hover:bg-raised hover:text-fg'
                   }`}
                 >
-                  <span aria-hidden>{trip.emoji}</span>
                   <span className="truncate">{trip.title}</span>
                   {current && <Check size={14} className="ms-auto shrink-0" />}
                 </button>
@@ -101,7 +98,7 @@ export default function TripSwitcher() {
                     type="button"
                     onClick={() => handleDelete(trip)}
                     aria-label={t('trips.delete', { name: trip.title })}
-                    className="grid w-9 shrink-0 place-items-center text-subtle transition
+                    className="grid w-9 shrink-0 place-items-center rounded-lg text-subtle transition-colors
                                hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2
                                focus-visible:outline-accent"
                   >
@@ -112,17 +109,17 @@ export default function TripSwitcher() {
             )
           })}
 
-          <li className="border-t border-line">
+          <li className="-mx-1 mt-1 border-t border-line px-1 pt-1">
             <button
               type="button"
               onClick={() => {
                 createTrip({ title: t('trips.newTitle') })
                 setOpen(false)
               }}
-              className="flex w-full items-center gap-2 px-3 py-2 text-start text-sm font-medium text-accent
-                         transition hover:bg-raised"
+              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm font-medium text-fg
+                         transition-colors hover:bg-raised"
             >
-              <Plus size={15} className="shrink-0" />
+              <Plus size={16} className="shrink-0 text-muted" />
               {t('trips.new')}
             </button>
           </li>

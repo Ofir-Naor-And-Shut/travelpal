@@ -192,8 +192,8 @@ export default function AttractionSearch({ center, onSelect }) {
 
   return (
     <div ref={boxRef} className="relative">
-      <div className="flex items-center gap-2 rounded-lg border border-line-strong bg-surface px-3 py-2 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20">
-        <Search size={15} className="shrink-0 text-subtle" />
+      <div className="flex h-10 items-center gap-2 rounded-lg border border-line-strong bg-surface px-3 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20">
+        <Search size={16} className="shrink-0 text-subtle" />
         <input
           value={query}
           onChange={(e) => {
@@ -210,12 +210,12 @@ export default function AttractionSearch({ center, onSelect }) {
           className="w-full bg-transparent text-sm text-fg placeholder:text-subtle focus:outline-none"
         />
         {loading && (
-          <Loader2 size={14} className="shrink-0 animate-spin text-subtle" />
+          <Loader2 size={16} className="shrink-0 animate-spin text-subtle" />
         )}
       </div>
 
       {/* Category chips browse BizData for this destination. */}
-      <div className="mt-1.5 flex flex-wrap items-center gap-1">
+      <div className="mt-2 flex flex-wrap items-center gap-1">
         {BIZ_CATEGORIES.map((c) => {
           const on = category === c.id;
           return (
@@ -224,34 +224,34 @@ export default function AttractionSearch({ center, onSelect }) {
               type="button"
               onClick={() => setCategory(on ? null : c.id)}
               aria-pressed={on}
-              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+              className={`inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-xs transition-colors ${
                 on
-                  ? "border-accent bg-accent text-on-accent"
-                  : "border-line-strong text-muted hover:border-accent hover:text-fg"
+                  ? "border-fg bg-fg text-surface"
+                  : "border-line-strong bg-surface text-muted hover:text-fg"
               }`}
             >
               {t(c.key)}
-              {on && <X size={11} />}
+              {on && <X size={12} />}
             </button>
           );
         })}
       </div>
 
       {loadingBiz && (
-        <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-muted">
-          <Loader2 size={11} className="animate-spin" />
+        <p className="mt-2 flex items-center gap-1.5 text-xs text-muted">
+          <Loader2 size={12} className="animate-spin" />
           {t("biz.loading")}
         </p>
       )}
       {bizError && (
-        <p className="mt-1.5 text-[11px] text-muted">{t("biz.error")}</p>
+        <p className="mt-2 text-xs text-muted">{t("biz.error")}</p>
       )}
 
       {open && results.length > 0 && (
         <ul
           id="attraction-results"
           role="listbox"
-          className="absolute inset-x-0 top-full z-30 mt-1 max-h-80 overflow-y-auto rounded-xl border border-line bg-surface shadow-lg shadow-brand-950/20"
+          className="popover absolute inset-x-0 top-full z-30 mt-1 max-h-80 overflow-y-auto p-1"
         >
           {results.map((place, i) => {
             const isBiz = place.source === "bizdata";
@@ -266,14 +266,14 @@ export default function AttractionSearch({ center, onSelect }) {
                   type="button"
                   onMouseEnter={() => setHighlight(i)}
                   onClick={() => choose(place)}
-                  className={`flex w-full items-start gap-2.5 px-3 py-2 text-start text-sm transition ${
-                    i === highlight ? "bg-accent-soft" : "hover:bg-raised"
+                  className={`flex w-full items-start gap-2.5 rounded-lg px-3 py-2 text-start text-sm transition-colors ${
+                    i === highlight ? "bg-raised" : "hover:bg-raised"
                   }`}
                 >
                   {isBiz ? (
-                    <Store size={15} className="mt-0.5 shrink-0 text-accent" />
+                    <Store size={16} className="mt-0.5 shrink-0 text-subtle" />
                   ) : (
-                    <MapPin size={15} className="mt-0.5 shrink-0 text-accent" />
+                    <MapPin size={16} className="mt-0.5 shrink-0 text-subtle" />
                   )}
 
                   <span className="min-w-0 flex-1">
@@ -282,14 +282,14 @@ export default function AttractionSearch({ center, onSelect }) {
                         {place.name}
                       </span>
                       {place.source && (
-                        <span className="shrink-0 rounded-full bg-accent-soft px-1.5 text-[9px] font-bold uppercase tracking-wide text-accent">
+                        <span className="shrink-0 rounded border border-line px-1 text-2xs text-subtle">
                           {t(sourceKey)}
                         </span>
                       )}
                     </span>
 
                     {(place.address || place.category) && (
-                      <span className="block truncate text-[11px] text-muted">
+                      <span className="block truncate text-xs text-muted">
                         {[place.category, place.address]
                           .filter(Boolean)
                           .join(" · ")}
@@ -299,18 +299,18 @@ export default function AttractionSearch({ center, onSelect }) {
                     {/* Contact details from BizData, or from Google when the
                         category search asked for them. */}
                     {hasContactInfo && (
-                      <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] text-subtle">
+                      <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs text-subtle">
                         {place.openingHours && (
                           <span className="inline-flex items-center gap-1">
-                            <Clock size={10} /> {place.openingHours}
+                            <Clock size={12} /> {place.openingHours}
                           </span>
                         )}
                         {place.phone && (
                           <span className="inline-flex items-center gap-1">
-                            <Phone size={10} /> {place.phone}
+                            <Phone size={12} /> {place.phone}
                           </span>
                         )}
-                        {place.website && <Globe size={10} />}
+                        {place.website && <Globe size={12} />}
                       </span>
                     )}
                   </span>

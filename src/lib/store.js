@@ -241,6 +241,23 @@ export const isPlaced = (p) =>
   Number.isFinite(p?.lng) &&
   !(p.lat === 0 && p.lng === 0);
 
+/**
+ * The placed stops of a trip, slimmed to what a list-level route sketch needs:
+ * name, coordinates, and the main mode of the hop leaving each stop (its
+ * longest segment), so the picker can draw a trip without its full contents.
+ */
+function routeStops(trip) {
+  return (trip.destinations ?? []).filter(isPlaced).map((d) => {
+    const leg = legOf(d);
+    const main = leg.reduce(
+      (best, s) =>
+        !best || num(s.durationMin) > num(best.durationMin) ? s : best,
+      null,
+    );
+    return { name: d.name, lat: d.lat, lng: d.lng, mode: main?.mode ?? null };
+  });
+}
+
 function seedTrip() {
   const dest = (name, country, lat, lng, nights, transportOut) =>
     makeDestination({ name, country, lat, lng, nights, transportOut });
@@ -634,6 +651,7 @@ async function enterCloudMode(previousMode) {
       emoji: t.emoji,
       startDate: t.startDate,
       endDate: t.endDate,
+      stops: routeStops(t),
     };
   });
 
@@ -816,7 +834,7 @@ let state;
 let tripRoles = new Map();
 // Shared trips not yet accepted or declined — kept separate from `trips`/
 // `order` so they never show as editable until the user actually accepts.
-// `{ id, title, emoji, startDate, endDate }[]`, cloud mode only.
+// `{ id, title, emoji, startDate, endDate, stops }[]`, cloud mode only.
 let invitations = [];
 const invitationListeners = new Set();
 function notifyInvitations() {
@@ -919,6 +937,7 @@ function computeRegistry() {
         emoji: trip.emoji,
         startDate: trip.startDate,
         endDate: trip.endDate,
+        stops: routeStops(trip),
         // 'owner' everywhere in local-only mode (no ownership concept there);
         // defaults to the more restrictive 'editor' if cloud mode somehow
         // hasn't recorded a role yet, rather than assuming 'owner'.

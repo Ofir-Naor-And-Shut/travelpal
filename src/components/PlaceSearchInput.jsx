@@ -145,7 +145,7 @@ export default function PlaceSearchInput({
           ) : (
             // A tick, not a pin: the station is a recognised place, but it
             // does not appear on the map or affect the route line.
-            located && <Check size={12} className="text-accent" />
+            located && <Check size={12} className="text-positive" />
           )}
         </span>
       </div>
@@ -153,7 +153,7 @@ export default function PlaceSearchInput({
       {open && results.length > 0 && (
         <ul
           role="listbox"
-          className="absolute inset-x-0 top-full z-40 mt-1 max-h-56 overflow-y-auto rounded-lg border border-line bg-surface shadow-lg shadow-brand-950/20"
+          className="popover absolute inset-x-0 top-full z-40 mt-1 max-h-56 overflow-y-auto p-1"
         >
           {results.map((place, i) => (
             <li key={place.id} role="option" aria-selected={i === highlight}>
@@ -166,17 +166,17 @@ export default function PlaceSearchInput({
                   e.preventDefault();
                   choose(place);
                 }}
-                className={`flex w-full items-start gap-2 px-2.5 py-1.5 text-start text-xs transition ${
-                  i === highlight ? "bg-accent-soft" : "hover:bg-raised"
+                className={`flex w-full items-start gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs transition-colors ${
+                  i === highlight ? "bg-raised" : "hover:bg-raised"
                 }`}
               >
-                <MapPin size={12} className="mt-0.5 shrink-0 text-accent" />
+                <MapPin size={12} className="mt-0.5 shrink-0 text-subtle" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium text-fg">
                     {place.name}
                   </span>
                   {place.address && (
-                    <span className="block truncate text-[10px] text-muted">
+                    <span className="block truncate text-2xs text-muted">
                       {place.address}
                     </span>
                   )}

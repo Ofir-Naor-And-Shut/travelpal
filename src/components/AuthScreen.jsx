@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
 import { Check, LogIn, MailCheck, RefreshCw, Send } from "lucide-react";
 import AppControls from "./AppControls.jsx";
+import RouteSketch from "./RouteSketch.jsx";
+import { TransportIcon } from "./TransportLeg.jsx";
+import Wordmark from "./Wordmark.jsx";
+import { modeColor } from "../lib/store.js";
+import { formatDuration } from "../lib/money.js";
 import {
   sendMagicLink,
   setLocalOnly,
@@ -11,6 +16,15 @@ import { useI18n } from "../lib/i18n.js";
 // Deliberately forgiving — the real check is Supabase sending the mail. This
 // just catches an obviously empty or malformed entry before a round-trip.
 const looksLikeEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+
+// The sample trip the app seeds new users with, so the sign-in screen shows
+// what a planned route actually looks like. Names come from i18n.
+const DEMO_ROUTE = [
+  { lat: 45.4642, lng: 9.19, mode: "train", nights: 2, legMin: 147 },
+  { lat: 45.4408, lng: 12.3155, mode: "train", nights: 3, legMin: 133 },
+  { lat: 43.7696, lng: 11.2558, mode: "car", nights: 3, legMin: 180 },
+  { lat: 41.9028, lng: 12.4964, mode: null, nights: 4, legMin: 0 },
+];
 
 /**
  * Passwordless sign-in / sign-up. One email field: the first link for an
@@ -83,187 +97,243 @@ export default function AuthScreen() {
     }
   };
 
+  const demoNames = t("auth.demoTrip").split(" · ");
+  const demoStops = DEMO_ROUTE.map((s, i) => ({ ...s, name: demoNames[i] }));
+
   return (
-    <div className="relative flex min-h-full flex-col items-center justify-center bg-canvas px-5 py-12">
-      <div className="absolute inset-x-0 top-0 flex justify-center p-4">
+    <div className="flex min-h-full flex-col bg-canvas">
+      <header className="flex h-14 shrink-0 items-center justify-between gap-3 px-5 md:px-8">
+        <Wordmark />
         <AppControls />
-      </div>
+      </header>
 
-      <div className="card w-full max-w-sm p-7 shadow-xl shadow-brand-950/10">
-        <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 grid size-12 place-items-center rounded-2xl bg-accent-soft text-2xl">
-            🌍
-          </div>
-          <h1 className="text-xl font-semibold tracking-tight text-fg">
-            {t("app.name")}
+      {/* Phones read top to bottom: the promise, the form, then the sample
+          route. From lg the route moves under the headline and the form takes
+          its own column. */}
+      <main
+        className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 content-center gap-8 px-5 pb-16 pt-8
+                   md:px-8 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-x-16 lg:gap-y-10 lg:pb-24"
+      >
+        <div className="lg:col-start-1 lg:row-start-1">
+          <h1 className="text-3xl font-medium leading-tight text-fg md:text-4xl lg:text-5xl lg:leading-[1.08] lg:rtl:leading-tight">
+            {t("auth.headline")}
           </h1>
-          <p className="mt-1 text-sm text-muted">{t("auth.tagline")}</p>
+          <p className="mt-4 max-w-xl text-base text-muted lg:text-lg">
+            {t("auth.tagline")}
+          </p>
         </div>
 
-        {sent ? (
-          <div className="rounded-xl border border-line bg-raised px-4 py-5 text-center">
-            <MailCheck size={22} className="mx-auto mb-2 text-accent" />
-            <p className="font-medium text-fg">{t("auth.sentTitle")}</p>
-            <p className="mt-1 text-sm text-muted">
-              {t("auth.sentBody", { email: email.trim() })}
-            </p>
-            <div className="mt-4 flex flex-col items-center gap-1.5">
-              <button
-                type="button"
-                className="btn-soft !py-1.5 text-xs"
-                onClick={resendLink}
-                disabled={resend === "sending"}
-              >
-                {resend === "sent" ? (
-                  <Check size={14} className="text-accent" />
-                ) : (
-                  <RefreshCw
-                    size={14}
-                    className={resend === "sending" ? "animate-spin" : ""}
-                  />
-                )}
-                {resend === "sending"
-                  ? t("auth.resending")
-                  : resend === "sent"
-                    ? t("auth.resent")
-                    : t("auth.resend")}
-              </button>
-              {resend === "error" && (
-                <p role="alert" className="text-xs text-accent">
-                  {t("auth.error")}
-                </p>
-              )}
-              <button
-                type="button"
-                className="btn-ghost !py-1 text-xs"
-                onClick={() => {
-                  setStatus("idle");
-                  setResend("idle");
-                  setEmail("");
-                }}
-              >
-                {t("auth.differentEmail")}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <form onSubmit={submit} noValidate>
-            <label
-              htmlFor="auth-email"
-              className="mb-1.5 block text-sm font-medium text-fg"
-            >
-              {t("auth.emailLabel")}
-            </label>
-            <input
-              id="auth-email"
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              autoFocus
-              className="field"
-              placeholder={t("auth.emailPlaceholder")}
-              value={email}
-              onChange={(e) => {
-                setEmail(e.target.value);
-                if (status === "error") setStatus("idle");
-              }}
-              aria-invalid={status === "error"}
+        <figure className="card p-2 lg:col-start-1 lg:row-start-2">
+          <div className="grid items-center gap-2 rounded-md bg-raised p-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <RouteSketch
+              stops={demoStops}
+              width={320}
+              height={280}
+              labels
+              className="h-auto"
             />
-            {status === "error" && (
-              <p role="alert" className="mt-1.5 text-sm text-accent">
-                {looksLikeEmail(email)
-                  ? t("auth.error")
-                  : t("auth.invalidEmail")}
+            <ol className="rounded border border-line bg-surface p-4">
+              {demoStops.map((stop, i) => (
+                <li key={i}>
+                  <div className="flex items-center gap-3">
+                    <span className="tabular grid size-6 shrink-0 place-items-center rounded-full border border-line-strong text-xs font-medium text-fg">
+                      {i + 1}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium text-fg">
+                      {stop.name}
+                    </span>
+                    <span className="tabular shrink-0 text-xs text-subtle">
+                      {t("picker.nights", { count: stop.nights })}
+                    </span>
+                  </div>
+                  {stop.mode && (
+                    <div className="ms-3 flex items-center gap-2 border-s border-line py-2 ps-5 text-xs text-muted">
+                      <TransportIcon
+                        mode={stop.mode}
+                        size={14}
+                        style={{ color: modeColor(stop.mode) }}
+                      />
+                      <span className="tabular">
+                        {t(`mode.${stop.mode}`)} · {formatDuration(stop.legMin)}
+                      </span>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </div>
+        </figure>
+
+        <section className="card w-full self-center p-6 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          {sent ? (
+            <div className="text-center">
+              <MailCheck size={20} className="mx-auto mb-3 text-muted" />
+              <p className="font-medium text-fg">{t("auth.sentTitle")}</p>
+              <p className="mt-1 text-sm text-muted">
+                {t("auth.sentBody", { email: email.trim() })}
               </p>
-            )}
-
-            <button
-              type="submit"
-              className="btn-primary mt-4 w-full"
-              disabled={status === "sending"}
-            >
-              <Send size={15} />
-              {status === "sending" ? t("auth.sending") : t("auth.send")}
-            </button>
-          </form>
-        )}
-
-        <div className="mt-5 border-t border-line pt-4 text-center">
-          <button
-            type="button"
-            className="text-sm font-medium text-muted underline-offset-2 hover:text-fg hover:underline"
-            onClick={() => setLocalOnly(true)}
-          >
-            {t("auth.localOnly")}
-          </button>
-          <p className="mt-1 text-xs text-subtle">{t("auth.localOnlyHint")}</p>
-        </div>
-
-        <div className="mt-4 text-center">
-          {showPassword ? (
-            <form onSubmit={submitPassword} className="text-start">
+              <div className="mt-5 flex flex-col items-center gap-2">
+                <button
+                  type="button"
+                  className="btn-soft !py-1.5 text-xs"
+                  onClick={resendLink}
+                  disabled={resend === "sending"}
+                >
+                  {resend === "sent" ? (
+                    <Check size={14} className="text-positive" />
+                  ) : (
+                    <RefreshCw
+                      size={14}
+                      className={resend === "sending" ? "animate-spin" : ""}
+                    />
+                  )}
+                  {resend === "sending"
+                    ? t("auth.resending")
+                    : resend === "sent"
+                      ? t("auth.resent")
+                      : t("auth.resend")}
+                </button>
+                {resend === "error" && (
+                  <p role="alert" className="text-xs text-danger">
+                    {t("auth.error")}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  className="btn-ghost !py-1 text-xs"
+                  onClick={() => {
+                    setStatus("idle");
+                    setResend("idle");
+                    setEmail("");
+                  }}
+                >
+                  {t("auth.differentEmail")}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <form onSubmit={submit} noValidate>
+              <label
+                htmlFor="auth-email"
+                className="mb-2 block text-sm font-medium text-fg"
+              >
+                {t("auth.emailLabel")}
+              </label>
               <input
+                id="auth-email"
                 type="email"
                 inputMode="email"
                 autoComplete="email"
-                className="field"
+                autoFocus
+                dir="ltr"
+                className="field h-11 text-start"
                 placeholder={t("auth.emailPlaceholder")}
-                value={pwEmail}
+                value={email}
                 onChange={(e) => {
-                  setPwEmail(e.target.value);
-                  if (pwStatus === "error") setPwStatus("idle");
+                  setEmail(e.target.value);
+                  if (status === "error") setStatus("idle");
                 }}
+                aria-invalid={status === "error"}
               />
-              <input
-                type="password"
-                autoComplete="current-password"
-                className="field mt-2"
-                placeholder={t("auth.passwordLabel")}
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  if (pwStatus === "error") setPwStatus("idle");
-                }}
-                aria-invalid={pwStatus === "error"}
-              />
-              {pwStatus === "error" && (
-                <p role="alert" className="mt-1.5 text-sm text-accent">
-                  {t("auth.passwordError")}
+              {status === "error" && (
+                <p role="alert" className="mt-2 text-sm text-danger">
+                  {looksLikeEmail(email)
+                    ? t("auth.error")
+                    : t("auth.invalidEmail")}
                 </p>
               )}
+
               <button
                 type="submit"
-                className="btn-soft mt-3 w-full !py-1.5 text-sm"
-                disabled={pwStatus === "sending"}
+                className="btn-primary mt-4 h-11 w-full"
+                disabled={status === "sending"}
               >
-                <LogIn size={14} />
-                {pwStatus === "sending"
-                  ? t("auth.passwordSigningIn")
-                  : t("auth.passwordSignIn")}
-              </button>
-              <button
-                type="button"
-                className="btn-ghost mt-1.5 w-full !py-1 text-xs"
-                onClick={() => {
-                  setShowPassword(false);
-                  setPwStatus("idle");
-                  setPassword("");
-                }}
-              >
-                {t("auth.backToMagicLink")}
+                <Send size={16} className="rtl:-scale-x-100" />
+                {status === "sending" ? t("auth.sending") : t("auth.send")}
               </button>
             </form>
-          ) : (
+          )}
+
+          <div className="mt-6 border-t border-line pt-5">
             <button
               type="button"
-              className="text-xs text-subtle underline-offset-2 hover:text-muted hover:underline"
-              onClick={() => setShowPassword(true)}
+              className="btn-soft h-11 w-full"
+              onClick={() => setLocalOnly(true)}
             >
-              {t("auth.passwordToggle")}
+              {t("auth.localOnly")}
             </button>
-          )}
-        </div>
-      </div>
+            <p className="mt-2 text-center text-xs text-subtle">
+              {t("auth.localOnlyHint")}
+            </p>
+          </div>
+
+          <div className="mt-4 text-center">
+            {showPassword ? (
+              <form onSubmit={submitPassword} className="text-start">
+                <input
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  dir="ltr"
+                  className="field text-start"
+                  placeholder={t("auth.emailPlaceholder")}
+                  value={pwEmail}
+                  onChange={(e) => {
+                    setPwEmail(e.target.value);
+                    if (pwStatus === "error") setPwStatus("idle");
+                  }}
+                />
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  className="field mt-2"
+                  placeholder={t("auth.passwordLabel")}
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (pwStatus === "error") setPwStatus("idle");
+                  }}
+                  aria-invalid={pwStatus === "error"}
+                />
+                {pwStatus === "error" && (
+                  <p role="alert" className="mt-2 text-sm text-danger">
+                    {t("auth.passwordError")}
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  className="btn-soft mt-3 w-full !py-1.5"
+                  disabled={pwStatus === "sending"}
+                >
+                  <LogIn size={16} className="rtl:-scale-x-100" />
+                  {pwStatus === "sending"
+                    ? t("auth.passwordSigningIn")
+                    : t("auth.passwordSignIn")}
+                </button>
+                <button
+                  type="button"
+                  className="btn-ghost mt-2 w-full !py-1 text-xs"
+                  onClick={() => {
+                    setShowPassword(false);
+                    setPwStatus("idle");
+                    setPassword("");
+                  }}
+                >
+                  {t("auth.backToMagicLink")}
+                </button>
+              </form>
+            ) : (
+              <button
+                type="button"
+                className="text-xs text-subtle underline-offset-2 transition-colors hover:text-muted hover:underline"
+                onClick={() => setShowPassword(true)}
+              >
+                {t("auth.passwordToggle")}
+              </button>
+            )}
+          </div>
+        </section>
+      </main>
     </div>
   );
 }

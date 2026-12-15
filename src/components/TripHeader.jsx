@@ -17,13 +17,15 @@ export default function TripHeader({
   onBackToTrips,
 }) {
   const [editing, setEditing] = useState(false);
-  const { t } = useI18n();
+  const { t, dateLocale } = useI18n();
 
-  // Fixed dd/MM/yy on purpose — the trip range reads the same in both
-  // languages (the digits carry it), so it isn't run through dateLocale.
-  const range = `${format(parseISO(trip.startDate), "dd/MM/yy")} – ${format(
+  // One date style across the app (picker, rows, header): day and short month,
+  // with the year once at the end of the range.
+  const opts = { locale: dateLocale };
+  const range = `${format(parseISO(trip.startDate), "d MMM", opts)} – ${format(
     parseISO(trip.endDate),
-    "dd/MM/yy",
+    "d MMM yyyy",
+    opts,
   )}`;
 
   return (
@@ -53,7 +55,7 @@ export default function TripHeader({
           {editing ? (
             <div className="flex flex-wrap items-end gap-2">
               <input
-                className="field !w-auto max-w-[16rem] text-lg font-semibold"
+                className="field !w-auto max-w-64 text-lg font-medium"
                 value={trip.title}
                 autoFocus
                 onChange={(e) => updateTrip({ title: e.target.value })}
@@ -98,26 +100,25 @@ export default function TripHeader({
             </div>
           ) : (
             <>
-              <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight text-fg md:text-2xl">
+              <h1 className="flex items-center gap-1 text-xl font-medium text-fg md:text-2xl">
                 <span className="truncate">{trip.title}</span>
-                <span aria-hidden>{trip.emoji}</span>
                 <button
                   type="button"
-                  className="btn-ghost !px-2 !py-1"
+                  className="btn-ghost !px-2 !py-1 text-subtle"
                   onClick={() => setEditing(true)}
                   aria-label={t("header.editTrip")}
                 >
-                  <Pencil size={15} />
+                  <Pencil size={16} />
                 </button>
               </h1>
-              <p className="tabular mt-0.5 text-sm text-muted">{range}</p>
+              <p className="tabular mt-1 text-sm text-muted">{range}</p>
             </>
           )}
         </div>
 
         <div className="flex items-center gap-6">
           <div className="text-end">
-            <p className="tabular text-xl font-semibold text-fg">
+            <p className="tabular text-xl font-medium text-fg">
               {formatMoney(stats.total, trip.currency)}
             </p>
             <label className="mt-0.5 flex items-center justify-end gap-1 text-xs text-muted">
@@ -155,7 +156,7 @@ export default function TripHeader({
               })}
             />
             <div className="text-sm leading-tight">
-              <p className="font-semibold text-fg">{t("header.nights")}</p>
+              <p className="font-medium text-fg">{t("header.nights")}</p>
               <p className="text-muted">{t("header.planned")}</p>
             </div>
           </div>
@@ -163,7 +164,7 @@ export default function TripHeader({
       </div>
 
       {stats.overplanned && (
-        <p className="mt-3 rounded-lg bg-accent-soft px-3 py-2 text-xs text-fg">
+        <p className="mt-3 rounded-lg border border-line bg-raised px-3 py-2 text-xs text-fg">
           {t("header.overplanned", {
             planned: stats.plannedNights,
             total: stats.totalNights,

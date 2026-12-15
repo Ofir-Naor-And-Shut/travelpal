@@ -116,8 +116,8 @@ export default function DestinationSearch({ onSelect, placeholder, label }) {
 
   return (
     <div ref={boxRef} className="relative">
-      <div className="flex items-center gap-2 rounded-xl border border-line-strong bg-surface px-3 py-2.5 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20">
-        <Search size={17} className="shrink-0 text-subtle" />
+      <div className="flex h-11 items-center gap-2 rounded-lg border border-line-strong bg-surface px-3 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20">
+        <Search size={16} className="shrink-0 text-subtle" />
         <input
           value={query}
           onChange={(e) => {
@@ -134,7 +134,7 @@ export default function DestinationSearch({ onSelect, placeholder, label }) {
           className="w-full bg-transparent text-sm text-fg placeholder:text-subtle focus:outline-none"
         />
         {loading && (
-          <Loader2 size={15} className="shrink-0 animate-spin text-subtle" />
+          <Loader2 size={16} className="shrink-0 animate-spin text-subtle" />
         )}
       </div>
 
@@ -142,7 +142,7 @@ export default function DestinationSearch({ onSelect, placeholder, label }) {
         <ul
           id="destination-results"
           role="listbox"
-          className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-xl border border-line bg-surface shadow-lg shadow-brand-950/20"
+          className="popover absolute inset-x-0 top-full z-30 mt-1 overflow-hidden p-1"
         >
           {results.map((place, i) => (
             <li key={place.id} role="option" aria-selected={i === highlight}>
@@ -150,15 +150,15 @@ export default function DestinationSearch({ onSelect, placeholder, label }) {
                 type="button"
                 onMouseEnter={() => setHighlight(i)}
                 onClick={() => choose(place)}
-                className={`flex w-full items-center gap-2.5 px-3 py-2 text-start text-sm transition ${
-                  i === highlight ? "bg-accent-soft" : "hover:bg-raised"
+                className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-sm transition-colors ${
+                  i === highlight ? "bg-raised" : "hover:bg-raised"
                 }`}
               >
-                <MapPin size={15} className="shrink-0 text-muted" />
+                <MapPin size={16} className="shrink-0 text-subtle" />
                 <span className="flex min-w-0 flex-1 items-baseline gap-1.5 truncate">
                   <span className="font-medium text-fg">{place.name}</span>
                   {(place.country || place.address) && (
-                    <span className="truncate text-xs text-accent">
+                    <span className="truncate text-xs text-subtle">
                       {place.country || place.address}
                     </span>
                   )}

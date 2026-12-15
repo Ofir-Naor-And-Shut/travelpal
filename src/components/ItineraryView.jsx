@@ -5,7 +5,6 @@ import {
   CalendarCheck,
   ChevronDown,
   GripVertical,
-  Landmark,
   MapPin,
   Paperclip,
   Plus,
@@ -120,13 +119,13 @@ export default function ItineraryView({
                 {day.leg.map((segment, s) => (
                   <span key={segment.id} className="flex items-center gap-1">
                     {s > 0 && (
-                      <span aria-hidden className="text-[9px] text-subtle">
+                      <span aria-hidden className="text-2xs text-subtle">
                         ›
                       </span>
                     )}
                     <TransportIcon
                       mode={segment.mode}
-                      size={13}
+                      size={14}
                       style={{ color: modeColor(segment.mode) }}
                     />
                   </span>
@@ -191,31 +190,31 @@ function DayCard({
     >
       <div className="flex items-start gap-4 p-4">
         <div className="tabular w-12 shrink-0 text-center">
-          <p className="text-[11px] font-medium uppercase text-muted">
+          <p className="text-xs text-muted">
             {format(day.date, "EEE", { locale: dateLocale })}
           </p>
-          <p className="text-xl font-semibold leading-tight">
+          <p className="text-xl font-medium leading-tight">
             {format(day.date, "d", { locale: dateLocale })}
           </p>
-          <p className="text-[11px] text-muted">
+          <p className="text-xs text-muted">
             {format(day.date, "MMM", { locale: dateLocale })}
           </p>
         </div>
 
         <div className="min-w-0 flex-1 border-s border-line ps-4">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-muted">
+          <p className="tabular text-xs text-subtle">
             {t("day.number", { n: dayNumber })}
           </p>
-          <p className="truncate text-[15px] font-semibold">{day.dest.name}</p>
+          <p className="truncate text-base font-medium">{day.dest.name}</p>
 
-          <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
             {/* The night's own accommodation wins over the destination's. */}
             {(accommodation?.name || day.dest.sleeping?.name) && (
               <span className="inline-flex items-center gap-1.5">
-                <Bed size={13} />
+                <Bed size={14} className="text-subtle" />
                 {accommodation?.name || day.dest.sleeping.name}
                 {accommodation?.name && (
-                  <span className="rounded-full bg-accent-soft px-1.5 text-[9px] font-bold uppercase text-accent">
+                  <span className="rounded border border-line px-1 text-2xs text-muted">
                     {t("dayStay.badge")}
                   </span>
                 )}
@@ -223,12 +222,12 @@ function DayCard({
             )}
             {accommodation?.documents.length > 0 && (
               <span className="tabular inline-flex items-center gap-1.5">
-                <Paperclip size={13} /> {accommodation.documents.length}
+                <Paperclip size={14} className="text-subtle" /> {accommodation.documents.length}
               </span>
             )}
             {totalItems > 0 && (
               <span className="tabular inline-flex items-center gap-1.5">
-                <CalendarCheck size={13} />{" "}
+                <CalendarCheck size={14} className="text-subtle" />{" "}
                 {t("day.done", { done: doneItems, total: totalItems })}
               </span>
             )}
@@ -304,11 +303,9 @@ function AccommodationSection({
 
   if (!accommodation) {
     return (
-      <section className="rounded-xl border border-line bg-raised p-3">
+      <section className="rounded-lg border border-line bg-raised p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h4 className="col-head">
-            <Bed size={13} /> {t("dayStay.title")}
-          </h4>
+          <h4 className="col-head">{t("dayStay.title")}</h4>
           <button
             type="button"
             className="btn-soft !py-1 !text-xs"
@@ -317,7 +314,7 @@ function AccommodationSection({
             <Plus size={14} /> {t("dayStay.add")}
           </button>
         </div>
-        <p className="mt-1.5 text-[11px] text-subtle">
+        <p className="mt-2 text-xs text-subtle">
           {inherited?.name
             ? t("dayStay.inherited", { name: inherited.name })
             : t("dayStay.inheritedNone")}
@@ -327,11 +324,9 @@ function AccommodationSection({
   }
 
   return (
-    <section className="rounded-xl border border-line bg-raised p-3">
+    <section className="rounded-lg border border-line bg-raised p-3">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <h4 className="col-head">
-          <Bed size={13} /> {t("dayStay.title")}
-        </h4>
+        <h4 className="col-head">{t("dayStay.title")}</h4>
         <button
           type="button"
           className="btn-ghost !px-2 !py-0.5"
@@ -344,7 +339,7 @@ function AccommodationSection({
       </div>
 
       <div className="grid gap-2 sm:grid-cols-[2fr_1fr]">
-        <label className="text-[11px] font-medium text-muted">
+        <label className="text-xs text-muted">
           {t("dayStay.name")}
           <input
             className="field mt-1 !py-1 !text-xs"
@@ -355,7 +350,7 @@ function AccommodationSection({
             }
           />
         </label>
-        <label className="text-[11px] font-medium text-muted">
+        <label className="text-xs text-muted">
           {t("dayStay.cost")} ({currency})
           <input
             type="number"
@@ -371,7 +366,7 @@ function AccommodationSection({
         </label>
       </div>
 
-      <label className="mt-2 block text-[11px] font-medium text-muted">
+      <label className="mt-2 block text-xs text-muted">
         {t("dayStay.address")}
         <input
           className="field mt-1 !py-1 !text-xs"
@@ -390,7 +385,6 @@ function AccommodationSection({
           onRemove={handleRemove}
           label={t("dayStay.docs")}
           hint={t("dayStay.docsHint")}
-          icon={Bed}
           compact
         />
       </div>
@@ -409,13 +403,11 @@ function AttractionsSection({ dayKeyValue, attractions, currency, center }) {
   const drag = useDragReorder(reorder);
 
   return (
-    <section className="rounded-xl border border-line bg-raised p-3">
+    <section className="rounded-lg border border-line bg-raised p-3">
       <div className="mb-2 flex items-center justify-between">
-        <h4 className="col-head">
-          <Landmark size={13} /> {t("attractions.title")}
-        </h4>
+        <h4 className="col-head">{t("attractions.title")}</h4>
         {total > 0 && (
-          <span className="tabular text-xs font-semibold text-fg">
+          <span className="tabular text-xs font-medium text-fg">
             {formatMoney(total, currency)}
           </span>
         )}
@@ -448,14 +440,14 @@ function AttractionsSection({ dayKeyValue, attractions, currency, center }) {
                     {...drag.gripProps()}
                     title={t("attractions.dragHint")}
                     aria-hidden
-                    className="cursor-grab text-subtle transition hover:text-fg active:cursor-grabbing"
+                    className="cursor-grab text-subtle transition-colors hover:text-fg active:cursor-grabbing"
                   >
-                    <GripVertical size={14} />
+                    <GripVertical size={16} />
                   </span>
 
                   <span
                     aria-hidden
-                    className="tabular grid size-6 shrink-0 place-items-center rounded-full border border-line-strong bg-surface text-[11px] font-semibold text-fg"
+                    className="tabular grid size-6 shrink-0 place-items-center rounded-full border border-line-strong bg-surface text-2xs font-medium text-fg"
                   >
                     {i + 1}
                   </span>
@@ -486,7 +478,7 @@ function AttractionsSection({ dayKeyValue, attractions, currency, center }) {
                       name: a.name || t("attractions.fallback"),
                     })}
                   >
-                    <Trash2 size={15} />
+                    <Trash2 size={16} />
                   </button>
                   {/* Time + cost drop to their own full-width row on phones, so
                       neither is squeezed; on desktop they sit inline as before. */}
@@ -517,8 +509,8 @@ function AttractionsSection({ dayKeyValue, attractions, currency, center }) {
                 </div>
 
                 {a.address && (
-                  <p className="ms-14 mt-0.5 flex items-center gap-1 truncate text-[11px] text-muted">
-                    <MapPin size={11} className="shrink-0" />
+                  <p className="ms-14 mt-1 flex items-center gap-1 truncate text-xs text-muted">
+                    <MapPin size={12} className="shrink-0 text-subtle" />
                     {a.address}
                   </p>
                 )}
@@ -554,7 +546,7 @@ function AttractionsSection({ dayKeyValue, attractions, currency, center }) {
         className="btn-soft mt-2"
         onClick={() => addAttraction(dayKeyValue)}
       >
-        <Plus size={15} /> {t("attractions.addBlank")}
+        <Plus size={16} /> {t("attractions.addBlank")}
       </button>
     </section>
   );
@@ -565,13 +557,11 @@ function ReservationsSection({ dayKeyValue, reservations, currency }) {
   const total = reservations.reduce((s, r) => s + num(r.cost), 0);
 
   return (
-    <section className="rounded-xl border border-line bg-raised p-3">
+    <section className="rounded-lg border border-line bg-raised p-3">
       <div className="mb-2 flex items-center justify-between">
-        <h4 className="col-head">
-          <CalendarCheck size={13} /> {t("reserved.title")}
-        </h4>
+        <h4 className="col-head">{t("reserved.title")}</h4>
         {total > 0 && (
-          <span className="tabular text-xs font-semibold text-fg">
+          <span className="tabular text-xs font-medium text-fg">
             {formatMoney(total, currency)}
           </span>
         )}
@@ -592,7 +582,7 @@ function ReservationsSection({ dayKeyValue, reservations, currency }) {
         className="btn-soft mt-2"
         onClick={() => addReservation(dayKeyValue)}
       >
-        <Plus size={15} /> {t("reserved.add")}
+        <Plus size={16} /> {t("reserved.add")}
       </button>
     </section>
   );
@@ -656,18 +646,18 @@ function ReservationRow({ dayKeyValue, reservation: r }) {
           aria-expanded={showDocs}
           aria-label={t("reserved.docs", { name })}
           title={t("reserved.docLabel")}
-          className={`relative order-2 grid size-8 shrink-0 place-items-center rounded-full border transition lg:order-none
+          className={`relative order-2 grid size-8 shrink-0 place-items-center rounded-full border transition-colors lg:order-none
             focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
               showDocs
-                ? "border-accent bg-accent text-on-accent"
+                ? "border-line-strong bg-raised text-fg"
                 : r.documents.length > 0
-                  ? "border-line-strong bg-accent-soft text-fg"
-                  : "border-line-strong bg-surface text-subtle hover:border-accent"
+                  ? "border-line-strong bg-surface text-fg"
+                  : "border-line-strong bg-surface text-subtle hover:text-fg"
             }`}
         >
           <Paperclip size={14} />
           {r.documents.length > 0 && (
-            <span className="tabular absolute -end-1 -top-1 grid size-4 place-items-center rounded-full bg-accent text-[9px] font-bold text-on-accent ring-2 ring-surface">
+            <span className="tabular absolute -end-1 -top-1 grid size-4 place-items-center rounded-full bg-fg text-2xs font-medium text-surface ring-2 ring-surface">
               {r.documents.length}
             </span>
           )}
@@ -678,7 +668,7 @@ function ReservationRow({ dayKeyValue, reservation: r }) {
           onClick={() => removeReservation(dayKeyValue, r.id)}
           aria-label={t("reserved.remove", { name })}
         >
-          <Trash2 size={15} />
+          <Trash2 size={16} />
         </button>
       </div>
 

@@ -1,12 +1,4 @@
-import {
-  Bed,
-  CalendarCheck,
-  Flag,
-  Home,
-  Landmark,
-  Route,
-  Wallet,
-} from "lucide-react";
+import { Flag, Home } from "lucide-react";
 import {
   destinationCost,
   effectiveLastStop,
@@ -16,33 +8,16 @@ import {
 import { formatMoney } from "../lib/money.js";
 import { useI18n } from "../lib/i18n.js";
 
-/* The category swatches walk down the single brand ramp, so the chart reads as
-   one sequential family rather than four unrelated hues. */
+/* The share bar has to tell four series apart, so each gets its own hue:
+   sleeping (usually the biggest slice) carries the brand accent, transport
+   borrows the map's rail teal, and the two smaller categories take quieter
+   ochre and clay so they never outshout it. Mid-tones that hold on both the
+   light and dark surfaces. */
 const CATEGORIES = [
-  {
-    id: "sleeping",
-    key: "budget.sleeping",
-    icon: Bed,
-    color: "var(--color-brand-600)",
-  },
-  {
-    id: "transport",
-    key: "budget.transport",
-    icon: Route,
-    color: "var(--color-brand-500)",
-  },
-  {
-    id: "attractions",
-    key: "budget.attractions",
-    icon: Landmark,
-    color: "var(--color-brand-400)",
-  },
-  {
-    id: "reservations",
-    key: "budget.reserved",
-    icon: CalendarCheck,
-    color: "var(--color-brand-300)",
-  },
+  { id: "sleeping", key: "budget.sleeping", color: "var(--c-accent)" },
+  { id: "transport", key: "budget.transport", color: "#17858F" },
+  { id: "attractions", key: "budget.attractions", color: "#C98B2B" },
+  { id: "reservations", key: "budget.reserved", color: "#B5654A" },
 ];
 
 export default function BudgetView({ trip, destinations, stats }) {
@@ -55,29 +30,32 @@ export default function BudgetView({ trip, destinations, stats }) {
     reservations: stats.reservations,
   };
   const perNight = stats.plannedNights ? stats.total / stats.plannedNights : 0;
+  const maxDestCost = Math.max(
+    0,
+    ...destinations.map((d) => destinationCost(trip, d)),
+  );
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5 px-5 py-5 md:px-8">
-      <section className="card p-5">
+    <div className="mx-auto max-w-3xl space-y-4 px-5 py-6 md:px-8">
+      <section className="card p-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h2 className="col-head">
-              <Wallet size={13} /> {t("budget.total")}
-            </h2>
-            <p className="tabular mt-1 text-3xl font-semibold tracking-tight">
+            <h2 className="col-head">{t("budget.total")}</h2>
+            <p className="tabular mt-2 text-4xl font-medium leading-none">
               {formatMoney(stats.total, currency)}
             </p>
           </div>
           <p className="tabular text-end text-sm text-muted">
-            <span className="block font-semibold text-fg">
+            <span className="block text-base font-medium text-fg">
               {formatMoney(perNight, currency)}
             </span>
             {t("budget.perNight")}
           </p>
         </div>
 
-        {/* Share-of-total bar */}
-        <div className="mt-4 flex h-2.5 overflow-hidden rounded-full bg-accent-soft">
+        {/* Share-of-total bar: the one chart on this screen. A hairline gap
+            between slices keeps adjacent colours from bleeding together. */}
+        <div className="mt-6 flex h-3 gap-0.5 overflow-hidden rounded-full bg-raised">
           {CATEGORIES.map((cat) => {
             const share = stats.total
               ? (totals[cat.id] / stats.total) * 100
@@ -93,7 +71,7 @@ export default function BudgetView({ trip, destinations, stats }) {
           })}
         </div>
 
-        <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <ul className="mt-6 grid gap-x-8 sm:grid-cols-2">
           {CATEGORIES.map((cat) => {
             const share = stats.total
               ? Math.round((totals[cat.id] / stats.total) * 100)
@@ -101,22 +79,22 @@ export default function BudgetView({ trip, destinations, stats }) {
             return (
               <li
                 key={cat.id}
-                className="rounded-xl border border-line bg-raised p-3"
+                className="flex h-10 items-center gap-3 border-b border-line text-sm"
               >
-                <span className="col-head">
-                  <span
-                    aria-hidden
-                    className="size-2.5 rounded-full"
-                    style={{ background: cat.color }}
-                  />
+                <span
+                  aria-hidden
+                  className="size-2.5 shrink-0 rounded-full"
+                  style={{ background: cat.color }}
+                />
+                <span className="min-w-0 flex-1 truncate text-muted">
                   {t(cat.key)}
                 </span>
-                <p className="tabular mt-1 text-lg font-semibold">
-                  {formatMoney(totals[cat.id], currency)}
-                </p>
-                <p className="tabular text-xs text-muted">
+                <span className="tabular shrink-0 text-xs text-subtle">
                   {t("budget.shareOfTotal", { n: share })}
-                </p>
+                </span>
+                <span className="tabular w-20 shrink-0 text-end font-medium text-fg">
+                  {formatMoney(totals[cat.id], currency)}
+                </span>
               </li>
             );
           })}
@@ -124,18 +102,18 @@ export default function BudgetView({ trip, destinations, stats }) {
       </section>
 
       <section className="card overflow-hidden">
-        <h2 className="col-head border-b border-line px-5 py-3">
+        <h2 className="col-head border-b border-line px-6 py-3">
           {t("budget.byDestination")}
         </h2>
 
         {destinations.length === 0 ? (
-          <p className="px-5 py-8 text-center text-sm text-muted">
+          <p className="px-6 py-8 text-center text-sm text-muted">
             {t("budget.empty")}
           </p>
         ) : (
           <ul className="divide-y divide-line">
             {trip.origin && (
-              <li className="px-5 py-3">
+              <li className="px-6 py-3">
                 <div className="flex items-center gap-3">
                   <span
                     aria-hidden
@@ -144,14 +122,14 @@ export default function BudgetView({ trip, destinations, stats }) {
                     <Home size={12} />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-muted">
+                    <span className="block truncate text-sm font-medium text-muted">
                       {trip.origin.name || t("budget.origin")}
                     </span>
-                    <span className="tabular block text-xs text-muted">
+                    <span className="tabular block text-xs text-subtle">
                       {t("budget.originTransport")}
                     </span>
                   </span>
-                  <span className="tabular shrink-0 text-sm font-semibold">
+                  <span className="tabular shrink-0 text-sm font-medium">
                     {formatMoney(legTotals(trip.origin).cost, currency)}
                   </span>
                 </div>
@@ -159,18 +137,20 @@ export default function BudgetView({ trip, destinations, stats }) {
             )}
             {destinations.map((dest, i) => {
               const cost = destinationCost(trip, dest);
-              const share = stats.total ? (cost / stats.total) * 100 : 0;
+              // Ranked against the priciest stop, not the trip total, so the
+              // bars use the full width and differences between stops show.
+              const share = maxDestCost ? (cost / maxDestCost) * 100 : 0;
               return (
-                <li key={dest.id} className="px-5 py-3">
+                <li key={dest.id} className="px-6 py-3">
                   <div className="flex items-center gap-3">
-                    <span className="tabular grid size-6 shrink-0 place-items-center rounded-full border border-line-strong text-[11px] font-semibold">
+                    <span className="tabular grid size-6 shrink-0 place-items-center rounded-full border border-line-strong text-2xs font-medium">
                       {i + 1}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold">
+                      <span className="block truncate text-sm font-medium">
                         {dest.name}
                       </span>
-                      <span className="tabular block text-xs text-muted">
+                      <span className="tabular block text-xs text-subtle">
                         {dest.nights}{" "}
                         {dest.nights === 1
                           ? t("plan.night")
@@ -184,13 +164,13 @@ export default function BudgetView({ trip, destinations, stats }) {
                           })}`}
                       </span>
                     </span>
-                    <span className="tabular shrink-0 text-sm font-semibold">
+                    <span className="tabular shrink-0 text-sm font-medium">
                       {formatMoney(cost, currency)}
                     </span>
                   </div>
-                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-accent-soft">
+                  <div className="ms-9 mt-2 h-1 overflow-hidden rounded-full bg-raised">
                     <span
-                      className="block h-full rounded-full bg-accent transition-[width] duration-300"
+                      className="block h-full rounded-full bg-muted/50"
                       style={{ width: `${share}%` }}
                     />
                   </div>
@@ -198,7 +178,7 @@ export default function BudgetView({ trip, destinations, stats }) {
               );
             })}
             {trip.lastStop && (
-              <li className="px-5 py-3">
+              <li className="px-6 py-3">
                 <div className="flex items-center gap-3">
                   <span
                     aria-hidden
@@ -207,14 +187,14 @@ export default function BudgetView({ trip, destinations, stats }) {
                     <Flag size={12} />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-muted">
+                    <span className="block truncate text-sm font-medium text-muted">
                       {effectiveLastStop(trip)?.name || t("budget.lastStop")}
                     </span>
-                    <span className="tabular block text-xs text-muted">
+                    <span className="tabular block text-xs text-subtle">
                       {t("budget.lastStopNote")}
                     </span>
                   </span>
-                  <span className="tabular shrink-0 text-sm font-semibold text-muted">
+                  <span className="tabular shrink-0 text-sm text-subtle">
                     –
                   </span>
                 </div>

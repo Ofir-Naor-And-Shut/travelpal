@@ -59,13 +59,13 @@ export default function DestinationRow({
             {...gripProps}
             title={t('plan.dragHint')}
             aria-hidden
-            className="-ms-1 cursor-grab text-subtle transition hover:text-fg active:cursor-grabbing"
+            className="-ms-1 cursor-grab text-subtle transition-colors hover:text-fg active:cursor-grabbing"
           >
-            <GripVertical size={15} />
+            <GripVertical size={16} />
           </span>
           <span
             aria-hidden
-            className={`tabular grid size-7 shrink-0 place-items-center rounded-full border text-xs font-semibold transition ${
+            className={`tabular grid size-7 shrink-0 place-items-center rounded-full border text-xs font-medium transition-colors ${
               active
                 ? 'border-accent bg-accent text-on-accent'
                 : 'border-line-strong bg-surface text-fg'
@@ -87,7 +87,7 @@ export default function DestinationRow({
               }}
               aria-label={t('plan.nameLabel', { n: index + 1 })}
               title={t('plan.openDayHint')}
-              className="w-full truncate rounded border-none bg-transparent p-0 text-[15px] font-semibold text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/30"
+              className="w-full truncate rounded border-none bg-transparent p-0 text-base font-medium text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/30"
             />
             <p className="tabular truncate text-xs text-muted">
               {formatDay(dest.startDate)} – {formatDay(dest.endDate)}
@@ -99,7 +99,7 @@ export default function DestinationRow({
         {/* Nights stepper. The fixed width only applies once the pane is wide
             enough to show the column header, where alignment matters; below
             that the row wraps and natural sizing keeps it compact. */}
-        <div className="flex shrink-0 items-center justify-center gap-2 @[700px]:w-[116px]">
+        <div className="flex shrink-0 items-center justify-center gap-2 @[700px]:w-29">
           <button
             type="button"
             className="stepper-btn"
@@ -109,9 +109,9 @@ export default function DestinationRow({
           >
             <Minus size={14} />
           </button>
-          <span className="tabular w-10 text-center text-sm font-semibold">
+          <span className="tabular w-10 text-center text-sm font-medium">
             {dest.nights}
-            <span className="block text-[10px] font-normal text-muted">
+            <span className="block text-2xs font-normal text-subtle">
               {nightWord}
             </span>
           </span>
@@ -126,7 +126,7 @@ export default function DestinationRow({
         </div>
 
         {/* Reorder + delete */}
-        <div className="flex shrink-0 items-center justify-end gap-0.5 border-s border-line ps-2 @[700px]:w-[104px]">
+        <div className="flex shrink-0 items-center justify-end gap-0.5 border-s border-line ps-2 @[700px]:w-26">
           <button
             type="button"
             className="btn-ghost !px-1.5 !py-1"

@@ -1,13 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import {
-  Bed,
-  Download,
-  Eye,
-  Files,
-  NotebookPen,
-  Ticket,
-  Trash2,
-} from "lucide-react";
+import { Download, Eye, Trash2 } from "lucide-react";
 import DocumentsPanel, { PreviewModal } from "./DocumentsPanel.jsx";
 import {
   addDestDoc,
@@ -85,26 +77,26 @@ export default function DetailsView({
               type="button"
               aria-selected={selected}
               onClick={() => setSelectedId(d.id)}
-              className={`flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium transition
+              className={`flex h-9 shrink-0 items-center gap-2 rounded-lg border ps-1.5 pe-3 text-sm transition-colors
                 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
                   selected
-                    ? "border-accent bg-accent text-on-accent"
-                    : "border-line-strong bg-surface text-fg hover:border-accent"
+                    ? "border-line-strong bg-raised font-medium text-fg"
+                    : "border-line bg-surface text-muted hover:text-fg"
                 }`}
             >
               <span
-                className={`tabular grid size-5 place-items-center rounded-full text-[10px] font-bold ${
-                  selected ? "bg-surface/20" : "bg-accent-soft text-fg"
+                className={`tabular grid size-6 place-items-center rounded-full border text-2xs font-medium ${
+                  selected
+                    ? "border-accent bg-accent text-on-accent"
+                    : "border-line-strong bg-surface text-fg"
                 }`}
               >
                 {i + 1}
               </span>
-              <span className="max-w-[10rem] truncate">{d.name}</span>
+              <span className="max-w-40 truncate">{d.name}</span>
               {count > 0 && (
                 <span
-                  className={`tabular rounded-full px-1.5 text-[10px] font-bold ${
-                    selected ? "bg-surface/20" : "bg-accent-soft text-fg"
-                  }`}
+                  className="tabular text-xs text-subtle"
                 >
                   {count}
                 </span>
@@ -116,8 +108,8 @@ export default function DetailsView({
 
       <div role="tabpanel" className="space-y-4">
         <div>
-          <h2 className="text-lg font-semibold tracking-tight">{dest.name}</h2>
-          <p className="tabular text-xs text-muted">
+          <h2 className="text-xl font-medium">{dest.name}</h2>
+          <p className="tabular mt-1 text-sm text-muted">
             {t("details.stop", { n: index + 1 })} · {formatDay(dest.startDate)}{" "}
             – {formatDay(dest.endDate)} · {dest.nights}{" "}
             {dest.nights === 1 ? t("plan.night") : t("plan.nightsPlural")}
@@ -125,9 +117,7 @@ export default function DetailsView({
         </div>
 
         <section className="card p-4">
-          <h3 className="col-head mb-2">
-            <NotebookPen size={13} /> {t("details.notes")}
-          </h3>
+          <h3 className="col-head mb-2">{t("details.notes")}</h3>
           <textarea
             rows={4}
             className="field resize-y"
@@ -143,7 +133,6 @@ export default function DetailsView({
           destId={dest.id}
           slot="travelDocs"
           docs={dest.travelDocs}
-          icon={Ticket}
           label={t("details.travelDocs")}
           hint={t("details.travelHint")}
         />
@@ -152,7 +141,6 @@ export default function DetailsView({
           destId={dest.id}
           slot="sleepingDocs"
           docs={dest.sleepingDocs}
-          icon={Bed}
           label={t("details.sleepingDocs")}
           hint={t("details.sleepingHint")}
         />
@@ -208,10 +196,8 @@ function AllDocumentsSection({ trip, dest }) {
   return (
     <section className="card p-4">
       <div className="mb-2 flex items-center justify-between">
-        <h3 className="col-head">
-          <Files size={13} /> {t("details.allDocuments")}
-        </h3>
-        <span className="text-xs text-muted">
+        <h3 className="col-head">{t("details.allDocuments")}</h3>
+        <span className="tabular text-xs text-subtle">
           {items.length || t("docs.none")}{" "}
           {items.length === 1 ? t("docs.file") : t("docs.files")}
         </span>
@@ -230,8 +216,8 @@ function AllDocumentsSection({ trip, dest }) {
                 key={doc.id}
                 className="flex items-center gap-3 px-3 py-2 text-sm"
               >
-                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-fg">
-                  <Icon size={15} />
+                <span className="grid size-8 shrink-0 place-items-center rounded-md bg-raised text-muted">
+                  <Icon size={16} />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium text-fg">
@@ -240,7 +226,7 @@ function AllDocumentsSection({ trip, dest }) {
                   <span className="flex flex-wrap items-center gap-1 text-xs text-muted">
                     <span className="tabular">{formatBytes(doc.size)}</span>
                     <span aria-hidden>·</span>
-                    <span className="rounded-full bg-accent-soft px-1.5 text-[10px] font-semibold text-fg">
+                    <span className="rounded border border-line px-1 text-2xs text-muted">
                       {tagFor(item)}
                     </span>
                   </span>
@@ -253,7 +239,7 @@ function AllDocumentsSection({ trip, dest }) {
                     onClick={() => setPreview(doc)}
                     aria-label={t("docs.preview", { name: doc.name })}
                   >
-                    <Eye size={15} />
+                    <Eye size={16} />
                   </button>
                 )}
                 <button
@@ -262,15 +248,15 @@ function AllDocumentsSection({ trip, dest }) {
                   onClick={() => downloadDoc(doc.id, doc.name, doc.storagePath)}
                   aria-label={t("docs.download", { name: doc.name })}
                 >
-                  <Download size={15} />
+                  <Download size={16} />
                 </button>
                 <button
                   type="button"
-                  className="btn-ghost !px-2 !py-1 hover:!bg-accent-soft"
+                  className="btn-ghost !px-2 !py-1"
                   onClick={() => remove(item)}
                   aria-label={t("docs.delete", { name: doc.name })}
                 >
-                  <Trash2 size={15} />
+                  <Trash2 size={16} />
                 </button>
               </li>
             );
@@ -285,7 +271,7 @@ function AllDocumentsSection({ trip, dest }) {
   );
 }
 
-function DocSection({ destId, slot, docs, icon: Icon, label, hint }) {
+function DocSection({ destId, slot, docs, label, hint }) {
   // Stable callbacks so the uploader doesn't re-run its effect on every render.
   const handleAdd = useCallback(
     (meta) => addDestDoc(destId, slot, meta),
@@ -304,7 +290,6 @@ function DocSection({ destId, slot, docs, icon: Icon, label, hint }) {
         onRemove={handleRemove}
         label={label}
         hint={hint}
-        icon={Icon}
       />
     </section>
   );

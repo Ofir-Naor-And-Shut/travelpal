@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { Map as MapIcon } from "lucide-react";
+import Wordmark from "./components/Wordmark.jsx";
 import BottomNav from "./components/BottomNav.jsx";
 import TripHeader from "./components/TripHeader.jsx";
 import PlanView from "./components/PlanView.jsx";
@@ -123,9 +124,7 @@ export default function App() {
   if (showSplash) {
     return (
       <div className="grid min-h-full place-items-center bg-canvas">
-        <span className="animate-pulse text-3xl" aria-hidden>
-          🌍
-        </span>
+        <Wordmark className="opacity-60" />
       </div>
     );
   }
@@ -318,7 +317,7 @@ function TripEditor({ onBackToTrips }) {
   return (
     <div className="flex h-full flex-col">
       {readOnly && (
-        <p className="shrink-0 bg-accent-soft px-4 py-2 text-center text-xs font-medium text-fg">
+        <p className="shrink-0 border-b border-line bg-raised px-4 py-2 text-center text-xs font-medium text-fg">
           {t("offline.banner")}
         </p>
       )}
@@ -349,7 +348,7 @@ function TripEditor({ onBackToTrips }) {
                 type="button"
                 onClick={() => setView(tab.id)}
                 aria-current={view === tab.id ? "true" : undefined}
-                className={`-mb-px border-b-2 px-3 py-3 text-sm font-medium transition ${
+                className={`-mb-px border-b-2 px-3 py-3 text-sm font-medium transition-colors ${
                   view === tab.id
                     ? "border-accent text-fg"
                     : "border-transparent text-muted hover:text-fg"
@@ -454,9 +453,9 @@ function Placeholder() {
   const { t } = useI18n();
   return (
     <div className="mx-auto max-w-md px-8 py-20 text-center">
-      <h2 className="text-lg font-semibold">{t("nav.discover")}</h2>
+      <h2 className="text-lg font-medium">{t("nav.discover")}</h2>
       <p className="mt-1 text-sm text-muted">{t("discover.body")}</p>
-      <p className="mt-4 inline-block rounded-full bg-accent-soft px-3 py-1 text-xs font-medium text-fg">
+      <p className="mt-4 inline-block rounded-md border border-line px-2 py-0.5 text-xs text-muted">
         {t("misc.comingNext")}
       </p>
     </div>

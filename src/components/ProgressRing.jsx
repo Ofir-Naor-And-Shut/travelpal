@@ -36,10 +36,10 @@ export default function ProgressRing({
           strokeDasharray={circumference}
           strokeDashoffset={circumference * (1 - ratio)}
           className={over ? 'stroke-subtle' : 'stroke-accent'}
-          style={{ transition: 'stroke-dashoffset .35s ease' }}
+          style={{ transition: 'stroke-dashoffset .35s var(--ease-out)' }}
         />
       </svg>
-      <span className="tabular absolute inset-0 grid place-items-center text-[11px] font-semibold text-fg">
+      <span className="tabular absolute inset-0 grid place-items-center text-2xs font-medium text-fg">
         {value}/{total}
       </span>
     </div>

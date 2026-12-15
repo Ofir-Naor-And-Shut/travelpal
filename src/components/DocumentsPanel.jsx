@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Download, Eye, Paperclip, Trash2, Upload, X } from "lucide-react";
+import { Download, Eye, Trash2, Upload, X } from "lucide-react";
 import {
   ICON_FOR,
   MAX_FILE_BYTES,
@@ -33,7 +33,6 @@ export default function DocumentsPanel({
   onRemove,
   label,
   hint,
-  icon: HeadingIcon = Paperclip,
   compact = false,
 }) {
   const { t } = useI18n();
@@ -108,10 +107,8 @@ export default function DocumentsPanel({
   return (
     <div>
       <div className="mb-2 flex items-center justify-between">
-        <h4 className="col-head">
-          <HeadingIcon size={13} /> {heading}
-        </h4>
-        <span className="text-xs text-muted">
+        <h4 className="col-head">{heading}</h4>
+        <span className="tabular text-xs text-subtle">
           {docs.length || t("docs.none")}{" "}
           {docs.length === 1 ? t("docs.file") : t("docs.files")}
         </span>
@@ -128,11 +125,11 @@ export default function DocumentsPanel({
           setDragging(false);
           ingest(e.dataTransfer.files);
         }}
-        className={`flex flex-col items-center justify-center gap-1 rounded-lg border border-dashed text-center transition ${
+        className={`flex flex-col items-center justify-center gap-1 rounded-lg border border-dashed text-center transition-colors ${
           compact ? "px-3 py-3" : "px-4 py-5"
-        } ${dragging ? "border-accent bg-accent-soft" : "border-line-strong bg-surface"}`}
+        } ${dragging ? "border-accent bg-accent-soft" : "border-line-strong bg-raised/50"}`}
       >
-        {!compact && <Upload size={18} className="text-subtle" />}
+        {!compact && <Upload size={16} className="mb-1 text-subtle" />}
         <p className="text-xs text-muted">
           {dropHint}{" "}
           <button
@@ -144,12 +141,12 @@ export default function DocumentsPanel({
           </button>
         </p>
         {!compact && (
-          <p className="text-[11px] text-subtle">
+          <p className="text-xs text-subtle">
             {t("docs.privacy", { size: formatBytes(MAX_FILE_BYTES) })}
           </p>
         )}
         {hasSupabase && !cloudMode && (
-          <p className="text-[11px] text-subtle">
+          <p className="text-xs text-subtle">
             {t("docs.localOnlyNote")}{" "}
             <button
               type="button"
@@ -173,7 +170,7 @@ export default function DocumentsPanel({
       </div>
 
       {error && (
-        <p role="alert" className="mt-2 text-xs font-medium text-fg">
+        <p role="alert" className="mt-2 text-xs font-medium text-danger">
           {error}
         </p>
       )}
@@ -188,8 +185,8 @@ export default function DocumentsPanel({
                 key={doc.id}
                 className="flex items-center gap-3 px-3 py-2 text-sm"
               >
-                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-fg">
-                  <Icon size={15} />
+                <span className="grid size-8 shrink-0 place-items-center rounded-md bg-raised text-muted">
+                  <Icon size={16} />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium text-fg">
@@ -207,7 +204,7 @@ export default function DocumentsPanel({
                     onClick={() => setPreview(doc)}
                     aria-label={t("docs.preview", { name: doc.name })}
                   >
-                    <Eye size={15} />
+                    <Eye size={16} />
                   </button>
                 )}
                 <button
@@ -216,15 +213,15 @@ export default function DocumentsPanel({
                   onClick={() => downloadDoc(doc.id, doc.name, doc.storagePath)}
                   aria-label={t("docs.download", { name: doc.name })}
                 >
-                  <Download size={15} />
+                  <Download size={16} />
                 </button>
                 <button
                   type="button"
-                  className="btn-ghost !px-2 !py-1 hover:!bg-accent-soft"
+                  className="btn-ghost !px-2 !py-1"
                   onClick={() => handleDelete(doc)}
                   aria-label={t("docs.delete", { name: doc.name })}
                 >
-                  <Trash2 size={15} />
+                  <Trash2 size={16} />
                 </button>
               </li>
             );
@@ -284,7 +281,7 @@ export function PreviewModal({ doc, onClose }) {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-4 border-b border-line px-4 py-3">
-          <p className="truncate text-sm font-semibold">{doc.name}</p>
+          <p className="truncate text-sm font-medium">{doc.name}</p>
           <button
             type="button"
             className="btn-ghost !px-2"

@@ -39,11 +39,13 @@ const STRINGS = {
       "Delete “{name}” and everything in it? This can’t be undone.",
 
     // auth (magic-link sign in / sign up)
+    "auth.headline": "Plan a trip city by city",
     "auth.tagline":
-      "Plan trips that live in your browser — and in your account.",
+      "Stops, nights, transport legs, daily plans and budget in one place. Works offline, syncs when you sign in.",
+    "auth.demoTrip": "Milano · Venice · Florence · Rome",
     "auth.emailLabel": "Email address",
     "auth.emailPlaceholder": "you@example.com",
-    "auth.send": "Send magic link",
+    "auth.send": "Email me a sign-in link",
     "auth.sending": "Sending…",
     "auth.sentTitle": "Check your inbox",
     "auth.sentBody":
@@ -65,7 +67,9 @@ const STRINGS = {
 
     // trip picker (the landing screen after signing in)
     "picker.title": "Your trips",
-    "picker.subtitle": "Pick a trip to open, or start a new one.",
+    "picker.subtitle": "Open a trip to keep planning, or start a new one",
+    "picker.stops": "{count} stops",
+    "picker.noStops": "No stops yet",
     "picker.new": "New trip",
     "picker.open": "Open {name}",
     "picker.nights": "{count} nights",
@@ -432,7 +436,10 @@ const STRINGS = {
     "trips.confirmDelete": "למחוק את „{name}“ ואת כל התוכן שלו? לא ניתן לבטל.",
 
     // auth (magic-link sign in / sign up)
-    "auth.tagline": "לתכנן טיולים שנשמרים בדפדפן — ועכשיו גם בחשבון שלך.",
+    "auth.headline": "תכנון טיול, עיר אחרי עיר",
+    "auth.tagline":
+      "עצירות, לילות, קטעי נסיעה, תכנון יומי ותקציב במקום אחד. עובד גם בלי חיבור, ומסתנכרן כשמתחברים.",
+    "auth.demoTrip": "מילאנו · ונציה · פירנצה · רומא",
     "auth.emailLabel": "כתובת אימייל",
     "auth.emailPlaceholder": "you@example.com",
     "auth.send": "שליחת קישור כניסה",
@@ -457,7 +464,9 @@ const STRINGS = {
 
     // trip picker (the landing screen after signing in)
     "picker.title": "הטיולים שלך",
-    "picker.subtitle": "בחרו טיול לפתיחה, או התחילו טיול חדש.",
+    "picker.subtitle": "פתיחת טיול להמשך התכנון, או התחלה של טיול חדש",
+    "picker.stops": "{count} עצירות",
+    "picker.noStops": "עוד אין עצירות",
     "picker.new": "טיול חדש",
     "picker.open": "פתיחת {name}",
     "picker.nights": "{count} לילות",

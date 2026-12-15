@@ -7,8 +7,9 @@
      brand-500  #6260FF   primary / accent
      brand-100  #E4E4FF   soft fills
 
-   The remaining steps are interpolated between and beyond them so every
-   surface, border and state comes from one hue family.
+   The brand lives in the accent only — the selected stop, the primary action,
+   the active tab. Surfaces, lines and text come from a neutral graphite ramp
+   below so the route, its transport colours and the one accent read first.
    --------------------------------------------------------------------------- */
 @theme {
   --color-brand-50: #f4f4ff;
@@ -23,10 +24,21 @@
   --color-brand-900: #26246f;
   --color-brand-950: #16154a;
 
+  /* Plex has drawn Hebrew to match its Latin, so mixed lines keep one texture.
+     The Latin family is listed first and has no Hebrew glyphs, so Hebrew
+     characters fall through to the Hebrew design automatically. */
   --font-sans:
-    "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    "IBM Plex Sans", "IBM Plex Sans Hebrew", ui-sans-serif, system-ui,
+    -apple-system, "Segoe UI", sans-serif;
+  --font-mono:
+    "IBM Plex Mono", "IBM Plex Sans Hebrew", ui-monospace, "Cascadia Mono",
+    monospace;
 
-  --radius-card: 1rem;
+  /* The one size below text-xs: counts, units and meta inside tight chips. */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+
+  --radius-card: 0.875rem;
 }
 
 /* ---------------------------------------------------------------------------
@@ -37,51 +49,55 @@
 :root {
   /* Floating bottom bar. Kept separate from the surface tokens because it sits
      over arbitrary content (the map especially) and needs its own contrast. */
-  --c-nav-bg: rgb(255 255 255 / 0.82);
-  --c-nav-border: rgb(38 36 111 / 0.1);
-  --c-nav-idle: #5d5b8c;
-  --c-nav-hover: #1b1a3d;
-  --c-nav-shadow: rgb(38 36 111 / 0.18);
+  --c-nav-bg: rgb(255 255 255 / 0.92);
+  --c-nav-border: rgb(24 24 27 / 0.08);
+  --c-nav-idle: #57575d;
+  --c-nav-hover: #18181b;
+  --c-nav-shadow: rgb(0 0 0 / 0.08);
 
-  --c-canvas: #f4f4ff;
+  --c-canvas: #f6f6f5;
   --c-surface: #ffffff;
-  --c-raised: #f4f4ff;
-  --c-fg: #1b1a3d;
-  --c-muted: #5d5b8c;
-  --c-subtle: #908fb8;
-  --c-line: #e4e4ff;
-  --c-line-strong: #cdccff;
+  --c-raised: #f2f2f1;
+  --c-fg: #18181b;
+  --c-muted: #55555b;
+  --c-subtle: #737379;
+  --c-line: #e9e9e7;
+  --c-line-strong: #d7d7d4;
   --c-accent: #6260ff;
   --c-accent-hover: #4b48ec;
-  --c-accent-soft: #e4e4ff;
+  --c-accent-soft: #eeeeff;
   --c-on-accent: #ffffff;
-  --c-scrim: rgb(22 21 74 / 0.55);
-  --c-shadow: rgb(38 36 111 / 0.14);
+  --c-danger: #c9332f;
+  --c-positive: #16a34a;
+  --c-scrim: rgb(10 10 12 / 0.5);
+  --c-shadow: rgb(0 0 0 / 0.1);
 
   color-scheme: light;
 }
 
 [data-theme="dark"] {
-  --c-nav-bg: rgb(38 37 68 / 0.72);
-  --c-nav-border: rgb(255 255 255 / 0.09);
-  --c-nav-idle: #cfcef0;
-  --c-nav-hover: #ffffff;
-  --c-nav-shadow: rgb(0 0 0 / 0.55);
+  --c-nav-bg: rgb(30 30 33 / 0.9);
+  --c-nav-border: rgb(255 255 255 / 0.08);
+  --c-nav-idle: #a1a1a6;
+  --c-nav-hover: #ededed;
+  --c-nav-shadow: rgb(0 0 0 / 0.5);
 
-  --c-canvas: #0d0c1a;
-  --c-surface: #16152b;
-  --c-raised: #1e1d3a;
-  --c-fg: #ececff;
-  --c-muted: #a9a8d4;
-  --c-subtle: #7b7aa8;
-  --c-line: #29284d;
-  --c-line-strong: #3a3868;
+  --c-canvas: #111112;
+  --c-surface: #18181a;
+  --c-raised: #222224;
+  --c-fg: #ededed;
+  --c-muted: #a8a8ad;
+  --c-subtle: #8a8a90;
+  --c-line: #29292c;
+  --c-line-strong: #3a3a3e;
   /* Lifted off #6260FF so it keeps contrast against a dark surface. */
   --c-accent: #8a88ff;
   --c-accent-hover: #adacff;
-  --c-accent-soft: #262551;
-  --c-on-accent: #0d0c1a;
-  --c-scrim: rgb(5 5 15 / 0.7);
+  --c-accent-soft: #25243d;
+  --c-on-accent: #111112;
+  --c-danger: #ec5b56;
+  --c-positive: #4cc38a;
+  --c-scrim: rgb(0 0 0 / 0.65);
   --c-shadow: rgb(0 0 0 / 0.5);
 
   color-scheme: dark;
@@ -102,7 +118,15 @@
   --color-accent-hover: var(--c-accent-hover);
   --color-accent-soft: var(--c-accent-soft);
   --color-on-accent: var(--c-on-accent);
+  --color-danger: var(--c-danger);
+  --color-positive: var(--c-positive);
   --color-scrim: var(--c-scrim);
+  --color-shadow: var(--c-shadow);
+
+  /* One curve for every transition in the app. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  --default-transition-duration: 160ms;
 }
 
 @layer base {
@@ -117,6 +141,11 @@
     margin: 0;
   }
 
+  /* Hebrew final letters drop below the baseline; give headings room. */
+  [dir="rtl"] :is(h1, h2, h3) {
+    line-height: 1.25;
+  }
+
   /* Numbers in steppers/dates shouldn't jitter as they change width. */
   .tabular {
     font-variant-numeric: tabular-nums;
@@ -129,28 +158,32 @@
   }
 
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-full bg-accent px-4 py-2
-           text-sm font-medium text-on-accent transition hover:bg-accent-hover
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2
+           text-sm font-medium text-on-accent transition-colors hover:bg-accent-hover
+           active:scale-[0.98]
            focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent
            disabled:opacity-40;
   }
 
+  /* Secondary action: a neutral surface with a hairline, so only the primary
+     carries colour. Surface rather than raised, so it still stands off the
+     grey section panels it often sits in. */
   .btn-soft {
-    @apply inline-flex items-center justify-center gap-2 rounded-full bg-accent-soft px-4 py-2
-           text-sm font-medium text-accent transition hover:bg-line-strong
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-line-strong bg-surface px-4 py-2
+           text-sm font-medium text-fg transition-colors hover:bg-raised
            focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
   }
 
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 rounded-full px-3 py-2 text-sm
-           font-medium text-muted transition hover:bg-raised hover:text-fg
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm
+           font-medium text-muted transition-colors hover:bg-raised hover:text-fg
            focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
   }
 
   /* Circular -/+ control used by the nights stepper. */
   .stepper-btn {
     @apply flex size-7 shrink-0 items-center justify-center rounded-full border border-line-strong
-           text-muted transition hover:border-accent hover:bg-raised hover:text-fg
+           text-muted transition-colors hover:bg-raised hover:text-fg
            focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent
            disabled:cursor-not-allowed disabled:opacity-30;
   }
@@ -158,22 +191,27 @@
   .field {
     @apply w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-fg
            placeholder:text-subtle focus:border-accent focus:outline-none
-           focus:ring-2 focus:ring-accent/25;
+           focus:ring-2 focus:ring-accent/20;
   }
 
+  /* Section and column labels: sentence case, quiet, no tracking — hierarchy
+     comes from size and colour, not shouting. */
   .col-head {
-    @apply flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted;
+    @apply flex items-center gap-1.5 text-xs font-medium text-subtle;
+  }
+
+  /* Floating menus and popovers. A neutral shadow: depth, not a glow. */
+  .popover {
+    @apply rounded-xl border border-line bg-surface shadow-[0_8px_24px_var(--c-shadow)];
   }
 
   /* --- Floating bottom navigation ---------------------------------------- */
   .nav-bar {
     background: var(--c-nav-bg);
     border: 1px solid var(--c-nav-border);
-    box-shadow:
-      0 8px 32px var(--c-nav-shadow),
-      inset 0 1px 0 rgb(255 255 255 / 0.06);
-    backdrop-filter: blur(20px) saturate(1.4);
-    -webkit-backdrop-filter: blur(20px) saturate(1.4);
+    box-shadow: 0 8px 24px var(--c-nav-shadow);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
   }
 
   .nav-item-idle {
@@ -184,17 +222,12 @@
     color: var(--c-nav-hover);
   }
 
-  /* Pinned to the base brand purple in both themes rather than the themed
-     accent: white-on-purple is the look, and dark mode's lifted accent would
-     otherwise pair with dark text. White on #6260FF is 4.57:1, which clears
-     AA for normal text. */
+  /* Ink on the paper: the primary text colour as a fill. It is on every screen,
+     so it stays out of the brand accent, which is kept for the selected stop
+     and the primary action. Flips to off-white on dark automatically. */
   .nav-pill-active {
-    background: var(--color-brand-500);
-    color: #ffffff;
-    /* The glow is what makes the active pill read as lit rather than filled. */
-    box-shadow:
-      0 2px 14px color-mix(in srgb, var(--color-brand-500) 60%, transparent),
-      0 0 0 1px color-mix(in srgb, var(--color-brand-500) 45%, transparent);
+    background: var(--c-fg);
+    color: var(--c-surface);
   }
 }
 
@@ -242,34 +275,32 @@
   border-radius: 9999px;
   background: var(--c-surface);
   color: var(--c-fg);
-  border: 2.5px solid var(--c-accent);
+  border: 2px solid var(--c-accent);
   font-size: 13px;
-  font-weight: 700;
-  box-shadow: 0 2px 10px var(--c-shadow);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 4px var(--c-shadow);
   transition:
-    transform 0.18s ease,
-    background 0.18s ease,
-    color 0.18s ease,
-    box-shadow 0.18s ease;
+    transform 0.18s var(--ease-out),
+    background-color 0.18s var(--ease-out),
+    color 0.18s var(--ease-out);
 }
 
+/* The selected stop is the one place the brand fills a pin. */
 .pin-active {
   background: var(--c-accent);
   color: var(--c-on-accent);
-  transform: scale(1.25);
+  transform: scale(1.2);
 }
 
-/* Destination pins open their Details tab, so they read as buttons. */
+/* Destination pins open their Details tab, so they read as buttons — a
+   surface step on hover rather than growing under the cursor. */
 .pin-clickable {
   cursor: pointer;
 }
 
-.pin-clickable:hover {
-  transform: scale(1.15);
-}
-
-.pin-clickable.pin-active:hover {
-  transform: scale(1.3);
+.pin-clickable:hover:not(.pin-active) {
+  background: var(--c-accent-soft);
 }
 
 /* The trip's optional starting point: dashed and toneless, since it isn't a
@@ -295,12 +326,7 @@
   background: var(--c-surface);
   /* `color` is set inline per mode; the ring follows it. */
   border: 2px solid currentColor;
-  box-shadow: 0 1px 6px var(--c-shadow);
-  transition: transform 0.15s ease;
-}
-
-.leg-badge:hover {
-  transform: scale(1.15);
+  box-shadow: 0 1px 4px var(--c-shadow);
 }
 
 /* Attraction pins on a day route sit closer together than city pins. */

@@ -97,14 +97,14 @@ export default function ResizeHandle({
       onKeyDown={handleKeyDown}
       className={`group relative hidden w-1.5 shrink-0 cursor-col-resize touch-none lg:block
         focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent
-        ${dragging ? 'bg-accent' : 'bg-accent-soft hover:bg-line-strong'}`}
+        ${dragging ? 'bg-accent' : 'bg-line hover:bg-line-strong'}`}
     >
       {/* Widen the grab area beyond the visible 6px without shifting layout. */}
       <span aria-hidden className="absolute inset-y-0 -left-1.5 -right-1.5" />
       <span
         aria-hidden
         className={`absolute left-1/2 top-1/2 grid h-9 w-4 -translate-x-1/2 -translate-y-1/2 place-items-center
-          rounded-full border border-line-strong bg-surface shadow-sm transition
+          rounded-full border border-line-strong bg-surface shadow-sm transition-colors
           ${dragging ? 'text-fg' : 'text-subtle group-hover:text-fg'}`}
       >
         <GripVertical size={12} />

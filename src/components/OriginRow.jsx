@@ -19,14 +19,14 @@ export default function OriginRow({ origin }) {
         aria-hidden
         className="grid size-7 shrink-0 place-items-center rounded-full border border-line bg-surface text-subtle"
       >
-        <Home size={14} />
+        <Home size={16} />
       </span>
       <div className="min-w-0 flex-1">
         <input
           value={origin.name}
           onChange={(e) => updateOrigin({ name: e.target.value })}
           aria-label={t("plan.originNameLabel")}
-          className="w-full truncate rounded border-none bg-transparent p-0 text-[15px] font-medium text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/30"
+          className="w-full truncate rounded border-none bg-transparent p-0 text-base text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/30"
         />
         {origin.country && (
           <p className="truncate text-xs text-subtle">{origin.country}</p>
@@ -43,7 +43,7 @@ export default function OriginRow({ origin }) {
           origin.showOnMap && placed ? "text-accent" : ""
         }`}
       >
-        <MapIcon size={15} />
+        <MapIcon size={16} />
       </button>
       <button
         type="button"
@@ -51,7 +51,7 @@ export default function OriginRow({ origin }) {
         onClick={removeOrigin}
         aria-label={t("plan.removeOrigin")}
       >
-        <Trash2 size={15} />
+        <Trash2 size={16} />
       </button>
     </div>
   );

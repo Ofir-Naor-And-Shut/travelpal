@@ -38,16 +38,16 @@ export default function BottomNav({ active, onChange }) {
                 onClick={() => onChange(id)}
                 aria-current={isActive ? 'page' : undefined}
                 title={label}
-                className={`flex items-center rounded-full text-sm font-semibold transition-all duration-300
+                className={`flex items-center rounded-full text-sm font-medium transition-[color,background-color,padding] duration-300
                   focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
                     isActive
                       ? 'nav-pill-active gap-2 px-4 py-2.5'
                       : 'nav-item-idle gap-0 px-3 py-2.5'
                   }`}
               >
-                <Icon size={20} strokeWidth={2.1} className="shrink-0" />
+                <Icon size={20} strokeWidth={1.75} className="shrink-0" />
                 <span
-                  className={`grid transition-all duration-300 ${
+                  className={`grid transition-[grid-template-columns,opacity] duration-300 ${
                     isActive
                       ? 'grid-cols-[1fr] opacity-100'
                       : 'grid-cols-[0fr] opacity-0'

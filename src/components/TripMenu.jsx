@@ -94,7 +94,7 @@ export default function TripMenu({ trip, view, onChangeView, onBackToTrips }) {
   };
 
   const itemClass =
-    "flex w-full items-center gap-2.5 px-3 py-2.5 text-start text-sm transition " +
+    "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-sm transition-colors " +
     "text-muted hover:bg-raised hover:text-fg disabled:opacity-60";
 
   return (
@@ -105,7 +105,7 @@ export default function TripMenu({ trip, view, onChangeView, onBackToTrips }) {
         aria-expanded={open}
         aria-haspopup="menu"
         aria-label={t("header.menu")}
-        className="btn-ghost !px-2.5 !py-2 text-xs lg:!py-1.5"
+        className="btn-ghost h-9 !px-2.5 !py-0 text-xs lg:h-8"
       >
         <LayoutGrid size={14} />
         <span className="hidden lg:inline">{t("header.menu")}</span>
@@ -115,10 +115,9 @@ export default function TripMenu({ trip, view, onChangeView, onBackToTrips }) {
         <div
           role="menu"
           aria-label={t("header.menu")}
-          className="absolute top-full z-50 mt-1 min-w-[13rem] overflow-hidden rounded-xl
-                     border border-line bg-surface shadow-lg shadow-brand-950/20 start-0"
+          className="popover absolute top-full z-50 mt-1 min-w-52 overflow-hidden p-1 start-0"
         >
-          <p className="px-3 pb-1 pt-2.5 text-[0.7rem] font-semibold uppercase tracking-wide text-subtle">
+          <p className="px-3 pb-1 pt-2 text-xs text-subtle">
             {t("header.goTo")}
           </p>
           {SECTIONS.map(({ id, key, icon: Icon }) => {
@@ -134,9 +133,9 @@ export default function TripMenu({ trip, view, onChangeView, onBackToTrips }) {
                 }}
                 aria-current={current ? "page" : undefined}
                 className={
-                  "flex w-full items-center gap-2.5 px-3 py-2.5 text-start text-sm transition " +
+                  "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-sm transition-colors " +
                   (current
-                    ? "bg-accent-soft font-semibold text-fg"
+                    ? "bg-raised font-medium text-fg"
                     : "text-muted hover:bg-raised hover:text-fg")
                 }
               >
@@ -147,7 +146,7 @@ export default function TripMenu({ trip, view, onChangeView, onBackToTrips }) {
             );
           })}
 
-          <div className="my-1 border-t border-line" />
+          <div className="-mx-1 my-1 border-t border-line" />
 
           {onBackToTrips && (
             <button
@@ -201,7 +200,7 @@ export default function TripMenu({ trip, view, onChangeView, onBackToTrips }) {
               className={itemClass}
             >
               {downloaded ? (
-                <Check size={16} className="shrink-0 text-accent" />
+                <Check size={16} className="shrink-0 text-positive" />
               ) : (
                 <Download size={16} className="shrink-0" />
               )}

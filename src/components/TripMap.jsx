@@ -137,7 +137,7 @@ function LegSummary({ leg, t }) {
 
   return (
     <>
-      <p className="text-sm font-semibold">
+      <p className="text-sm font-medium">
         {leg.from.name} → {leg.to.name}
       </p>
       <p className="text-xs" style={{ color: leg.color }}>
@@ -542,7 +542,7 @@ export default function TripMap({
                 zIndexOffset={-200}
               >
                 <Tooltip direction="top" offset={[0, -10]}>
-                  <span className="text-xs font-semibold">
+                  <span className="text-xs font-medium">
                     {t(`mode.${leg.mode}`)}
                   </span>
                 </Tooltip>
@@ -592,7 +592,7 @@ export default function TripMap({
               >
                 {inDayMode ? (
                   <Popup>
-                    <p className="text-sm font-semibold">
+                    <p className="text-sm font-medium">
                       {stop.name || t("attractions.fallback")}
                     </p>
                     {stop.time && (
@@ -604,13 +604,13 @@ export default function TripMap({
                   </Popup>
                 ) : isOrigin || isLastStop ? (
                   <Tooltip direction="top" offset={[0, -16]}>
-                    <span className="text-sm font-semibold">{stop.name}</span>
+                    <span className="text-sm font-medium">{stop.name}</span>
                   </Tooltip>
                 ) : (
                   /* Hover rather than a popup, so the click stays free to
                    navigate while the same information is still reachable. */
                   <Tooltip direction="top" offset={[0, -18]}>
-                    <span className="text-sm font-semibold">{stop.name}</span>
+                    <span className="text-sm font-medium">{stop.name}</span>
                     <span className="block text-xs text-muted">
                       {formatDay(stop.startDate)} – {formatDay(stop.endDate)}
                     </span>
@@ -620,7 +620,7 @@ export default function TripMap({
                         ? t("plan.night")
                         : t("plan.nightsPlural")}
                     </span>
-                    <span className="mt-1 block text-[11px] font-medium text-accent">
+                    <span className="mt-1 block text-xs text-accent">
                       {t("map.openDetails")}
                     </span>
                   </Tooltip>
@@ -655,7 +655,7 @@ export default function TripMap({
             type="button"
             onClick={onClose}
             aria-label={t("map.close")}
-            className="grid size-9 place-items-center rounded-full bg-surface/95 text-fg shadow-md backdrop-blur transition hover:bg-surface lg:hidden"
+            className="grid size-9 place-items-center rounded-lg border border-line bg-surface text-fg shadow-sm transition-colors hover:bg-raised lg:hidden"
           >
             <X size={18} />
           </button>
@@ -664,9 +664,9 @@ export default function TripMap({
           type="button"
           onClick={() => setPickerOpen((v) => !v)}
           aria-expanded={pickerOpen}
-          className="inline-flex items-center gap-2 rounded-full bg-surface/95 px-3 py-2 text-xs font-semibold text-fg shadow-md backdrop-blur transition hover:bg-surface"
+          className="inline-flex h-9 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-xs font-medium text-fg shadow-sm transition-colors hover:bg-raised lg:h-8"
         >
-          <Layers size={15} />
+          <Layers size={14} className="text-muted" />
           {t(basemap.key)}
         </button>
 
@@ -674,7 +674,7 @@ export default function TripMap({
           <div
             role="radiogroup"
             aria-label={t("map.style")}
-            className="overflow-hidden rounded-xl bg-surface/95 shadow-lg backdrop-blur"
+            className="popover min-w-32 overflow-hidden p-1"
           >
             {availableBasemaps.map((b) => (
               <button
@@ -683,10 +683,10 @@ export default function TripMap({
                 role="radio"
                 aria-checked={b.id === basemap.id}
                 onClick={() => chooseStyle(b.id)}
-                className={`block w-full px-4 py-2 text-start text-xs font-medium transition ${
+                className={`block w-full rounded-lg px-3 py-2 text-start text-xs transition-colors ${
                   b.id === basemap.id
-                    ? "bg-accent text-on-accent"
-                    : "text-fg hover:bg-raised"
+                    ? "bg-raised font-medium text-fg"
+                    : "text-muted hover:bg-raised hover:text-fg"
                 }`}
               >
                 {t(b.key)}
@@ -698,11 +698,11 @@ export default function TripMap({
 
       {/* --- Legend, only for modes actually on the route ------------------- */}
       {usedModes.length > 0 && (
-        <ul className="absolute bottom-20 start-3 z-[600] flex flex-wrap gap-x-3 gap-y-1 rounded-xl bg-surface/90 px-3 py-2 shadow-md backdrop-blur">
+        <ul className="absolute bottom-20 start-3 z-[600] flex flex-wrap gap-x-3 gap-y-1 rounded-lg border border-line bg-surface/95 px-3 py-2 shadow-sm">
           {usedModes.map((mode) => (
             <li
               key={mode}
-              className="flex items-center gap-1.5 text-[11px] font-medium text-fg"
+              className="flex items-center gap-1.5 text-xs text-fg"
             >
               <span
                 aria-hidden
@@ -719,24 +719,23 @@ export default function TripMap({
           a second attribution line would be redundant and, for the other
           basemaps, wrong. */}
       {!basemap.google && (
-        <p
-          dir="ltr"
-          className="pointer-events-none absolute bottom-20 end-1 z-[600] rounded bg-surface/80 px-1.5 py-0.5 text-[10px] text-muted"
-        >
-          {basemap.attribution}
+        // dir sits on the inner span: on the <p> it would also flip `end-1`
+        // to the right in Hebrew, stacking it on top of the legend.
+        <p className="pointer-events-none absolute bottom-20 end-1 z-[600] rounded bg-surface/80 px-1.5 py-0.5 text-2xs text-muted">
+          <span dir="ltr">{basemap.attribution}</span>
         </p>
       )}
 
       {/* Badge naming the day being shown, so the narrowed view is obvious. */}
       {inDayMode && (
-        <p className="absolute start-3 top-3 z-[600] rounded-full bg-accent px-3 py-1.5 text-[11px] font-semibold text-on-accent shadow-md">
+        <p className="absolute start-3 top-3 z-[600] rounded-lg bg-fg px-3 py-2 text-xs font-medium text-surface shadow-sm">
           {t("map.dayRoute", { name: dayRoute.label })}
         </p>
       )}
 
       {stops.length === 0 && (
         <div className="pointer-events-none absolute inset-0 z-[500] grid place-items-center">
-          <p className="rounded-full bg-surface/90 px-4 py-2 text-xs font-medium text-muted">
+          <p className="rounded-lg border border-line bg-surface/95 px-4 py-2 text-xs text-muted">
             {inDayMode ? t("map.dayEmpty") : t("map.empty")}
           </p>
         </div>

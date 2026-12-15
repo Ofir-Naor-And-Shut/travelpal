@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { format, parseISO } from "date-fns";
 import AppControls from "./AppControls.jsx";
+import Wordmark from "./Wordmark.jsx";
 import { fetchSharedTrip } from "../lib/sharing.js";
 import {
   formatDay,
@@ -19,7 +20,7 @@ import { useI18n } from "../lib/i18n.js";
  * store and its mutation functions.
  */
 export default function SharedTripView({ token }) {
-  const { t } = useI18n();
+  const { t, dateLocale } = useI18n();
   const [state, setState] = useState({ status: "loading", trip: null });
 
   useEffect(() => {
@@ -44,9 +45,7 @@ export default function SharedTripView({ token }) {
   if (state.status === "loading") {
     return (
       <div className="grid min-h-full place-items-center bg-canvas">
-        <span className="animate-pulse text-3xl" aria-hidden>
-          🌍
-        </span>
+        <Wordmark className="opacity-60" />
       </div>
     );
   }
@@ -54,7 +53,7 @@ export default function SharedTripView({ token }) {
   if (state.status !== "ready") {
     return (
       <div className="flex min-h-full flex-col items-center justify-center gap-3 bg-canvas px-5 text-center">
-        <p className="text-lg font-semibold text-fg">
+        <p className="text-lg font-medium text-fg">
           {t(
             state.status === "notfound"
               ? "shared.notFoundTitle"
@@ -81,26 +80,31 @@ export default function SharedTripView({ token }) {
   return (
     <div className="min-h-full bg-canvas">
       <div className="mx-auto max-w-3xl px-5 py-8 md:px-8">
-        <div className="mb-6 flex items-center justify-between gap-3">
-          <span className="rounded-full bg-accent-soft px-3 py-1 text-xs font-medium text-fg">
-            {t("shared.badge")}
+        <div className="mb-8 flex items-center justify-between gap-3">
+          <span className="flex items-center gap-3">
+            <Wordmark />
+            <span className="rounded-md border border-line px-2 py-0.5 text-xs text-muted">
+              {t("shared.badge")}
+            </span>
           </span>
           <AppControls />
         </div>
 
         <header className="mb-8">
-          <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-fg">
-            <span className="truncate">{trip.title}</span>
-            <span aria-hidden>{trip.emoji}</span>
+          <h1 className="truncate text-2xl font-medium text-fg md:text-3xl">
+            {trip.title}
           </h1>
           <p className="tabular mt-1 text-sm text-muted">
-            {format(parseISO(trip.startDate), "dd/MM/yy")} –{" "}
-            {format(parseISO(trip.endDate), "dd/MM/yy")}
+            {format(parseISO(trip.startDate), "d MMM", { locale: dateLocale })}{" "}
+            –{" "}
+            {format(parseISO(trip.endDate), "d MMM yyyy", {
+              locale: dateLocale,
+            })}
           </p>
         </header>
 
         <section className="mb-8">
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-subtle">
+          <h2 className="col-head mb-3">
             {t("tab.destinations")}
           </h2>
           <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -119,7 +123,7 @@ export default function SharedTripView({ token }) {
         </section>
 
         <section className="mb-8">
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-subtle">
+          <h2 className="col-head mb-3">
             {t("tab.dayByDay")}
           </h2>
           <ul className="space-y-3">
@@ -130,7 +134,7 @@ export default function SharedTripView({ token }) {
               ];
               return (
                 <li key={day.key} className="card p-4">
-                  <p className="mb-2 text-sm font-semibold text-fg">
+                  <p className="mb-2 text-sm font-medium text-fg">
                     {day.dest.name} · {formatDay(day.date)}
                   </p>
                   {items.length === 0 ? (
@@ -166,10 +170,10 @@ export default function SharedTripView({ token }) {
         </section>
 
         <section>
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-subtle">
+          <h2 className="col-head mb-3">
             {t("tab.budget")}
           </h2>
-          <p className="tabular text-xl font-semibold text-fg">
+          <p className="tabular text-xl font-medium text-fg">
             {formatMoney(stats.total, trip.currency)}
           </p>
         </section>

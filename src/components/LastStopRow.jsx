@@ -23,7 +23,7 @@ export default function LastStopRow({ lastStop, effective, hasOrigin }) {
         aria-hidden
         className="grid size-7 shrink-0 place-items-center rounded-full border border-line bg-surface text-subtle"
       >
-        <Flag size={14} />
+        <Flag size={16} />
       </span>
       <div className="min-w-0 flex-1">
         <input
@@ -31,7 +31,7 @@ export default function LastStopRow({ lastStop, effective, hasOrigin }) {
           onChange={(e) => updateLastStop({ name: e.target.value })}
           disabled={locked}
           aria-label={t("plan.lastStopNameLabel")}
-          className="w-full truncate rounded border-none bg-transparent p-0 text-[15px] font-medium text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/30 disabled:cursor-not-allowed"
+          className="w-full truncate rounded border-none bg-transparent p-0 text-base text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/30 disabled:cursor-not-allowed"
         />
         {effective?.country && (
           <p className="truncate text-xs text-subtle">{effective.country}</p>
@@ -43,7 +43,7 @@ export default function LastStopRow({ lastStop, effective, hasOrigin }) {
           onClick={() => setLastStopSameAsOrigin(!lastStop.sameAsOrigin)}
           aria-pressed={lastStop.sameAsOrigin}
           title={t("plan.sameAsOrigin")}
-          className={`btn-ghost !px-2 !py-1 text-[11px] font-semibold ${
+          className={`btn-ghost !px-2 !py-1 text-xs ${
             lastStop.sameAsOrigin ? "text-accent" : ""
           }`}
         >
@@ -61,7 +61,7 @@ export default function LastStopRow({ lastStop, effective, hasOrigin }) {
           lastStop.showOnMap && placed ? "text-accent" : ""
         }`}
       >
-        <MapIcon size={15} />
+        <MapIcon size={16} />
       </button>
       <button
         type="button"
@@ -69,7 +69,7 @@ export default function LastStopRow({ lastStop, effective, hasOrigin }) {
         onClick={removeLastStop}
         aria-label={t("plan.removeLastStop")}
       >
-        <Trash2 size={15} />
+        <Trash2 size={16} />
       </button>
     </div>
   );
