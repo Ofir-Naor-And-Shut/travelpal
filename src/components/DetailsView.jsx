@@ -129,7 +129,7 @@ export default function DetailsView({
                 className={`flex h-9 shrink-0 items-center gap-2 rounded-lg border ps-1.5 pe-3 text-sm transition-colors
                   focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
                     selected
-                      ? "border-line-strong bg-raised font-medium text-fg"
+                      ? "border-accent/25 is-selected font-medium"
                       : "border-line bg-surface text-muted hover:text-fg"
                   }`}
               >
@@ -161,7 +161,7 @@ export default function DetailsView({
           className={`flex h-9 shrink-0 items-center gap-2 rounded-lg border ps-1.5 pe-3 text-sm transition-colors
             focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
               isGeneral
-                ? "border-line-strong bg-raised font-medium text-fg"
+                ? "border-accent/25 is-selected font-medium"
                 : "border-line bg-surface text-muted hover:text-fg"
             }`}
         >
@@ -498,7 +498,7 @@ function GeneralExpenseRow({ expense, currency }) {
         </label>
         <button
           type="button"
-          className="btn-ghost !px-2 !py-1.5"
+          className="icon-btn"
           onClick={remove}
           aria-label={t("details.generalRemove")}
           title={t("details.generalRemove")}
@@ -606,7 +606,7 @@ function AllDocumentsSection({ trip, dest }) {
                 {kind !== "file" && (
                   <button
                     type="button"
-                    className="btn-ghost !px-2 !py-1 opacity-0 group-hover:opacity-100"
+                    className="icon-btn transition-[opacity,background-color,color] lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100"
                     onClick={() => setPreview(doc)}
                     aria-label={t("docs.preview", { name: doc.name })}
                   >
@@ -615,7 +615,7 @@ function AllDocumentsSection({ trip, dest }) {
                 )}
                 <button
                   type="button"
-                  className="btn-ghost !px-2 !py-1 opacity-0 group-hover:opacity-100"
+                  className="icon-btn transition-[opacity,background-color,color] lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100"
                   onClick={() => downloadDoc(doc.id, doc.name, doc.storagePath)}
                   aria-label={t("docs.download", { name: doc.name })}
                 >
@@ -623,7 +623,7 @@ function AllDocumentsSection({ trip, dest }) {
                 </button>
                 <button
                   type="button"
-                  className="btn-ghost !px-2 !py-1 opacity-0 group-hover:opacity-100"
+                  className="icon-btn transition-[opacity,background-color,color] lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100"
                   onClick={() => remove(item)}
                   aria-label={t("docs.delete", { name: doc.name })}
                 >
@@ -694,7 +694,7 @@ function PerNightAccommodationDocs({ trip, dest }) {
               {kind !== "file" && (
                 <button
                   type="button"
-                  className="btn-ghost !px-2 !py-1"
+                  className="icon-btn"
                   onClick={() => setPreview(doc)}
                   aria-label={t("docs.preview", { name: doc.name })}
                 >
@@ -703,7 +703,7 @@ function PerNightAccommodationDocs({ trip, dest }) {
               )}
               <button
                 type="button"
-                className="btn-ghost !px-2 !py-1"
+                className="icon-btn"
                 onClick={() => downloadDoc(doc.id, doc.name, doc.storagePath)}
                 aria-label={t("docs.download", { name: doc.name })}
               >
@@ -711,7 +711,7 @@ function PerNightAccommodationDocs({ trip, dest }) {
               </button>
               <button
                 type="button"
-                className="btn-ghost !px-2 !py-1"
+                className="icon-btn"
                 onClick={() => remove(item)}
                 aria-label={t("docs.delete", { name: doc.name })}
               >

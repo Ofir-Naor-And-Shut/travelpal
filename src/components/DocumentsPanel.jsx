@@ -200,7 +200,7 @@ export default function DocumentsPanel({
                 {kind !== "file" && (
                   <button
                     type="button"
-                    className="btn-ghost !px-2 !py-1"
+                    className="icon-btn"
                     onClick={() => setPreview(doc)}
                     aria-label={t("docs.preview", { name: doc.name })}
                   >
@@ -209,7 +209,7 @@ export default function DocumentsPanel({
                 )}
                 <button
                   type="button"
-                  className="btn-ghost !px-2 !py-1"
+                  className="icon-btn"
                   onClick={() => downloadDoc(doc.id, doc.name, doc.storagePath)}
                   aria-label={t("docs.download", { name: doc.name })}
                 >
@@ -217,7 +217,7 @@ export default function DocumentsPanel({
                 </button>
                 <button
                   type="button"
-                  className="btn-ghost !px-2 !py-1"
+                  className="icon-btn"
                   onClick={() => handleDelete(doc)}
                   aria-label={t("docs.delete", { name: doc.name })}
                 >

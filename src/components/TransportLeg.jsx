@@ -304,7 +304,7 @@ function SegmentRow({
 
         <button
           type="button"
-          className="btn-ghost !px-1.5 !py-0.5"
+          className="icon-btn"
           onClick={() => removeSegment(destId, segment.id)}
           aria-label={t("transport.removeSegment", { n: index + 1 })}
         >

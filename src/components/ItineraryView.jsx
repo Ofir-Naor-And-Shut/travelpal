@@ -359,7 +359,7 @@ function AccommodationSection({
         <h4 className="col-head">{t("dayStay.title")}</h4>
         <button
           type="button"
-          className="btn-ghost !px-2 !py-0.5"
+          className="icon-btn"
           onClick={() => removeDayAccommodation(dayKeyValue)}
           aria-label={t("dayStay.remove")}
           title={t("dayStay.remove")}

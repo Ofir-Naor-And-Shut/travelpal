@@ -350,7 +350,7 @@ function TripEditor({ onBackToTrips }) {
           dragging ? "cursor-col-resize select-none" : ""
         } ${readOnly ? "pointer-events-none select-none opacity-90" : ""}`}
       >
-        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface">
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-canvas">
           <TripHeader trip={trip} stats={stats} onBackToTrips={onBackToTrips} />
 
           {!mapOpen && <TabNav active={view} onChange={setView} />}

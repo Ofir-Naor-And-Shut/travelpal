@@ -724,7 +724,7 @@ export default function TripMap({
               onClick={() => chooseStyle(b.id)}
               className={`shrink-0 rounded-lg px-3 py-2 text-xs transition-colors ${
                 b.id === basemap.id
-                  ? "bg-raised font-medium text-fg"
+                  ? "is-selected font-medium"
                   : "text-muted hover:bg-raised hover:text-fg"
               }`}
             >

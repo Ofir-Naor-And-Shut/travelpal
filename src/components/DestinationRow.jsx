@@ -205,7 +205,7 @@ export default function DestinationRow({
         <div className="flex shrink-0 items-center justify-end gap-0.5 border-s border-line ps-2 @[700px]:w-26">
           <button
             type="button"
-            className="btn-ghost !px-1.5 !py-1"
+            className="icon-btn"
             disabled={isFirst}
             onClick={() => moveDestination(dest.id, -1)}
             aria-label={t("plan.moveEarlier", { name: dest.name })}
@@ -214,7 +214,7 @@ export default function DestinationRow({
           </button>
           <button
             type="button"
-            className="btn-ghost !px-1.5 !py-1"
+            className="icon-btn"
             disabled={isLast}
             onClick={() => moveDestination(dest.id, 1)}
             aria-label={t("plan.moveLater", { name: dest.name })}
@@ -223,7 +223,7 @@ export default function DestinationRow({
           </button>
           <button
             type="button"
-            className="btn-ghost !px-1.5 !py-1"
+            className="icon-btn"
             onClick={() => removeDestination(dest.id)}
             aria-label={t("plan.remove", { name: dest.name })}
           >

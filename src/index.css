@@ -38,7 +38,15 @@
   --text-2xs: 0.6875rem;
   --text-2xs--line-height: 1rem;
 
-  --radius-card: 0.875rem;
+  /* Rounder, softer shapes across the board. Overriding Tailwind's own radius
+     steps (rather than adding new names) softens every rounded-* already in
+     the components in one place, and keeps nested radii in proportion. */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1.125rem;
+  --radius-card: 1rem;
 
   /* Category colours, constant across themes: budget slices and anything else
      that has to tell sleeping / transport / attractions / reservations apart.
@@ -56,58 +64,68 @@
    `dark:` twin.
    --------------------------------------------------------------------------- */
 :root {
-  /* Floating bottom bar. Kept separate from the surface tokens because it sits
-     over arbitrary content (the map especially) and needs its own contrast. */
-  --c-nav-bg: rgb(255 255 255 / 0.92);
-  --c-nav-border: rgb(24 24 27 / 0.08);
-  --c-nav-idle: #57575d;
-  --c-nav-hover: #18181b;
-  --c-nav-shadow: rgb(0 0 0 / 0.08);
-
-  --c-canvas: #f6f6f5;
+  /* A warm off-white page — paper rather than screen grey — with pure white
+     cards lifted off it by soft, layered shadows. Every text pair here is
+     measured at 4.5:1 or better against the surfaces it sits on. */
+  --c-canvas: #f7f6f3;
   --c-surface: #ffffff;
-  --c-raised: #f2f2f1;
-  --c-fg: #18181b;
-  --c-muted: #55555b;
-  --c-subtle: #737379;
-  --c-line: #e9e9e7;
-  --c-line-strong: #d7d7d4;
+  --c-raised: #f1f0ec;
+  --c-fg: #1c1b22;
+  --c-muted: #56545e;
+  --c-subtle: #696772;
+  --c-line: #ebe9e4;
+  --c-line-strong: #dcd9d2;
   --c-accent: #6260ff;
-  --c-accent-hover: #4b48ec;
-  --c-accent-soft: #eeeeff;
+  --c-accent-hover: #4d4ae6;
+  --c-accent-soft: #efeeff;
+  --c-accent-ink: #4d4ae6;
   --c-on-accent: #ffffff;
   --c-danger: #c9332f;
   --c-positive: #16a34a;
-  --c-scrim: rgb(10 10 12 / 0.5);
-  --c-shadow: rgb(0 0 0 / 0.1);
+  --c-scrim: rgb(20 18 30 / 0.45);
+  --c-shadow: rgb(28 26 40 / 0.1);
+
+  /* Layered shadows: a tight contact shadow plus a wide, faint ambient one,
+     tinted toward the ink so they read as soft depth, not grey smudges. */
+  --elev-xs: 0 1px 2px rgb(28 26 40 / 0.05);
+  --elev-sm: 0 1px 2px rgb(28 26 40 / 0.04), 0 2px 6px rgb(28 26 40 / 0.04);
+  --elev-md: 0 1px 2px rgb(28 26 40 / 0.04), 0 6px 16px rgb(28 26 40 / 0.06);
+  --elev-lg: 0 2px 6px rgb(28 26 40 / 0.05), 0 16px 40px rgb(28 26 40 / 0.1);
+  --elev-primary: 0 1px 2px rgb(77 74 230 / 0.25), 0 4px 12px rgb(98 96 255 / 0.22);
+  --highlight: inset 0 1px 0 rgb(255 255 255 / 0.18);
 
   color-scheme: light;
 }
 
 [data-theme="dark"] {
-  --c-nav-bg: rgb(30 30 33 / 0.9);
-  --c-nav-border: rgb(255 255 255 / 0.08);
-  --c-nav-idle: #a1a1a6;
-  --c-nav-hover: #ededed;
-  --c-nav-shadow: rgb(0 0 0 / 0.5);
-
-  --c-canvas: #111112;
-  --c-surface: #18181a;
-  --c-raised: #222224;
-  --c-fg: #ededed;
-  --c-muted: #a8a8ad;
-  --c-subtle: #8a8a90;
-  --c-line: #29292c;
-  --c-line-strong: #3a3a3e;
+  /* Dark keeps a faint violet undertone so it feels like the same product at
+     night, not a different grey app. Depth comes from surface steps; shadows
+     are deeper and carry a hairline top highlight. */
+  --c-canvas: #121116;
+  --c-surface: #1a191f;
+  --c-raised: #23222a;
+  --c-fg: #edecf1;
+  --c-muted: #a9a7b2;
+  --c-subtle: #8e8c97;
+  --c-line: #2a2931;
+  --c-line-strong: #3a3942;
   /* Lifted off #6260FF so it keeps contrast against a dark surface. */
   --c-accent: #8a88ff;
   --c-accent-hover: #adacff;
   --c-accent-soft: #25243d;
-  --c-on-accent: #111112;
+  --c-accent-ink: #b3b2ff;
+  --c-on-accent: #121116;
   --c-danger: #ec5b56;
   --c-positive: #4cc38a;
-  --c-scrim: rgb(0 0 0 / 0.65);
+  --c-scrim: rgb(0 0 0 / 0.6);
   --c-shadow: rgb(0 0 0 / 0.5);
+
+  --elev-xs: 0 1px 2px rgb(0 0 0 / 0.3);
+  --elev-sm: 0 1px 2px rgb(0 0 0 / 0.3), 0 2px 8px rgb(0 0 0 / 0.2);
+  --elev-md: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 20px rgb(0 0 0 / 0.3);
+  --elev-lg: 0 2px 6px rgb(0 0 0 / 0.35), 0 20px 48px rgb(0 0 0 / 0.45);
+  --elev-primary: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 14px rgb(138 136 255 / 0.18);
+  --highlight: inset 0 1px 0 rgb(255 255 255 / 0.06);
 
   color-scheme: dark;
 }
@@ -126,16 +144,25 @@
   --color-accent: var(--c-accent);
   --color-accent-hover: var(--c-accent-hover);
   --color-accent-soft: var(--c-accent-soft);
+  --color-accent-ink: var(--c-accent-ink);
   --color-on-accent: var(--c-on-accent);
   --color-danger: var(--c-danger);
   --color-positive: var(--c-positive);
   --color-scrim: var(--c-scrim);
   --color-shadow: var(--c-shadow);
 
-  /* One curve for every transition in the app. */
+  /* Tailwind's shadow-* utilities now draw the soft, themed elevation scale,
+     so every existing shadow-sm/md/lg in the components follows the theme. */
+  --shadow-xs: var(--elev-xs);
+  --shadow-sm: var(--elev-sm);
+  --shadow-md: var(--elev-md);
+  --shadow-lg: var(--elev-lg);
+
+  /* One curve for every transition in the app; 200ms reads as smooth
+     without feeling slow. */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-  --default-transition-duration: 160ms;
+  --default-transition-duration: 200ms;
 }
 
 @layer base {
@@ -148,6 +175,25 @@
   body {
     @apply bg-canvas text-fg antialiased;
     margin: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Tailwind v4 resets buttons to the default arrow cursor; things you can
+     click should say so. */
+  button:not(:disabled),
+  [role="button"],
+  [role="tab"],
+  [role="option"],
+  [role="menuitem"],
+  summary,
+  select,
+  label:has(> input[type="checkbox"]),
+  input[type="file"] {
+    cursor: pointer;
+  }
+
+  :disabled {
+    cursor: not-allowed;
   }
 
   /* Hebrew final letters drop below the baseline; give headings room. */
@@ -159,28 +205,51 @@
   .tabular {
     font-variant-numeric: tabular-nums;
   }
+
+  /* People who ask the OS for less motion get instant state changes. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
 }
 
 @layer components {
+  /* The basic container: white on the warm canvas, a hairline, and a soft
+     ambient shadow so it floats rather than being boxed in. */
   .card {
-    @apply rounded-card border border-line bg-surface;
+    @apply rounded-card border border-line bg-surface shadow-sm;
   }
 
+  /* Cards you can open: they rise a touch on hover (shadow only — no
+     movement, so nothing under the cursor shifts). */
+  .card-interactive {
+    @apply transition-[box-shadow,border-color] duration-200 hover:border-line-strong hover:shadow-md;
+  }
+
+  /* Primary action: the brand fill with a faint top highlight and a soft
+     brand-tinted lift. Presses sink slightly instead of jumping. */
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2
-           text-sm font-medium text-on-accent transition-colors hover:bg-accent-hover
-           active:scale-[0.98]
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2
+           text-sm font-medium text-on-accent transition-[background-color,box-shadow,transform]
+           hover:bg-accent-hover active:scale-[0.98]
            focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent
-           disabled:opacity-40;
+           disabled:opacity-40 disabled:shadow-none lg:min-h-9;
+    box-shadow: var(--highlight), var(--elev-primary);
   }
 
-  /* Secondary action: a neutral surface with a hairline, so only the primary
-     carries colour. Surface rather than raised, so it still stands off the
-     grey section panels it often sits in. */
+  /* Secondary action: white with a hairline and the lightest shadow, so only
+     the primary carries colour but this still reads as a button. */
   .btn-soft {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-line-strong bg-surface px-4 py-2
-           text-sm font-medium text-fg transition-colors hover:bg-raised
-           focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-4 py-2
+           text-sm font-medium text-fg shadow-xs transition-[background-color,border-color,box-shadow]
+           hover:border-line-strong hover:bg-raised active:scale-[0.98]
+           focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent lg:min-h-9;
   }
 
   .btn-ghost {
@@ -189,18 +258,30 @@
            focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
   }
 
-  /* Circular -/+ control used by the nights stepper. */
-  .stepper-btn {
-    @apply flex size-7 shrink-0 items-center justify-center rounded-full border border-line-strong
-           text-muted transition-colors hover:bg-raised hover:text-fg
+  /* Square icon-only button. 40px on touch screens (comfortable thumb
+     target), back to a compact 32px from lg where a mouse is the norm. */
+  .icon-btn {
+    @apply inline-grid size-10 shrink-0 place-items-center rounded-lg text-subtle transition-colors
+           hover:bg-raised hover:text-fg
            focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent
-           disabled:cursor-not-allowed disabled:opacity-30;
+           disabled:opacity-30 disabled:hover:bg-transparent lg:size-8;
   }
 
+  /* Circular -/+ control used by the nights stepper; the same touch sizing. */
+  .stepper-btn {
+    @apply flex size-9 shrink-0 items-center justify-center rounded-full border border-line bg-surface
+           text-muted shadow-xs transition-[background-color,color,border-color]
+           hover:border-line-strong hover:bg-raised hover:text-fg active:scale-95
+           focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent
+           disabled:opacity-30 disabled:shadow-none lg:size-7;
+  }
+
+  /* Inputs: soft fill at rest, white with a gentle brand halo on focus. */
   .field {
-    @apply w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-fg
-           placeholder:text-subtle focus:border-accent focus:outline-none
-           focus:ring-2 focus:ring-accent/20;
+    @apply w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-fg shadow-xs
+           transition-[border-color,box-shadow] placeholder:text-subtle
+           hover:border-line-strong focus:border-accent focus:outline-none
+           focus:ring-4 focus:ring-accent/15;
   }
 
   /* Section and column labels: sentence case, quiet, no tracking — hierarchy
@@ -209,52 +290,42 @@
     @apply flex items-center gap-1.5 text-xs font-medium text-subtle;
   }
 
-  /* Floating menus and popovers. A neutral shadow: depth, not a glow. */
+  /* Floating menus and popovers: the most lifted surface in the app. */
   .popover {
-    @apply rounded-xl border border-line bg-surface shadow-[0_8px_24px_var(--c-shadow)];
+    @apply rounded-xl border border-line bg-surface shadow-lg;
+    animation: pop-in 0.16s var(--ease-out) both;
   }
 
-  /* Kept as names because components use them, but drawn as plain cards: a
-     hairline and the surface, no gradient wash or coloured glow. The active
-     state (selected / hovered on the map) is the one accent border. */
+  /* Kept as names because components use them. A soft card; the active state
+     (selected / hovered on the map) adds the brand ring and a faint tint. */
   .glass-card {
-    @apply rounded-card border border-line bg-surface transition-colors;
+    @apply rounded-card border border-line bg-surface shadow-sm
+           transition-[box-shadow,border-color,background-color] duration-200;
   }
 
   .glass-card-active {
     @apply border-accent;
-    box-shadow: 0 0 0 1px var(--c-accent);
+    box-shadow:
+      0 0 0 1px var(--c-accent),
+      0 0 0 5px color-mix(in srgb, var(--c-accent) 12%, transparent),
+      var(--elev-md);
   }
 
-  /* The open screens (auth, trip picker) sit on the plain canvas; the colour
-     there comes from the route sketches, not from blobs behind the content. */
-  .bg-wander {
-    background-color: var(--c-canvas);
+  /* A selected item in a list or segmented control: the brand, softly. */
+  .is-selected {
+    @apply bg-accent-soft text-accent-ink;
   }
+}
 
-  /* --- Floating bottom navigation ---------------------------------------- */
-  .nav-bar {
-    background: var(--c-nav-bg);
-    border: 1px solid var(--c-nav-border);
-    box-shadow: 0 8px 24px var(--c-nav-shadow);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+/* Menus open with a short fade-and-rise from where they're anchored. */
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
   }
-
-  .nav-item-idle {
-    color: var(--c-nav-idle);
-  }
-
-  .nav-item-idle:hover {
-    color: var(--c-nav-hover);
-  }
-
-  /* Ink on the paper: the primary text colour as a fill. It is on every screen,
-     so it stays out of the brand accent, which is kept for the selected stop
-     and the primary action. Flips to off-white on dark automatically. */
-  .nav-pill-active {
-    background: var(--c-fg);
-    color: var(--c-surface);
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 

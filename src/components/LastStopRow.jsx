@@ -57,7 +57,7 @@ export default function LastStopRow({ lastStop, effective, hasOrigin }) {
         aria-pressed={lastStop.showOnMap}
         aria-label={t("plan.originShowOnMap")}
         title={placed ? t("plan.originShowOnMap") : t("plan.originNotPlaced")}
-        className={`btn-ghost !px-1.5 !py-1 disabled:cursor-not-allowed disabled:opacity-40 ${
+        className={`icon-btn ${
           lastStop.showOnMap && placed ? "text-accent" : ""
         }`}
       >
@@ -65,7 +65,7 @@ export default function LastStopRow({ lastStop, effective, hasOrigin }) {
       </button>
       <button
         type="button"
-        className="btn-ghost !px-1.5 !py-1"
+        className="icon-btn"
         onClick={removeLastStop}
         aria-label={t("plan.removeLastStop")}
       >

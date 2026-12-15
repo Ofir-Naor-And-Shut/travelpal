@@ -101,7 +101,7 @@ export default function TripHeader({ trip, stats, onBackToTrips }) {
                 <TripPhotoControl trip={trip} />
                 <button
                   type="button"
-                  className="btn-ghost !px-2 !py-1 text-subtle"
+                  className="icon-btn"
                   onClick={() => setEditing(true)}
                   aria-label={t("header.editTrip")}
                 >
@@ -120,7 +120,7 @@ export default function TripHeader({ trip, stats, onBackToTrips }) {
             floating corner widget below so it doesn't crowd the title. */}
         <div
           data-tour="budget-card"
-          className="hidden items-center gap-4 rounded-card border border-line px-4 py-2 lg:flex"
+          className="card hidden items-center gap-4 px-4 py-2 lg:flex"
         >
           <BudgetProgressDetails trip={trip} stats={stats} t={t} />
         </div>

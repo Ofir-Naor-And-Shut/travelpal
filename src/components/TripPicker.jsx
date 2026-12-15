@@ -210,7 +210,7 @@ export default function TripPicker({ onSelect }) {
           <div className="flex items-center gap-2">
             <div
               role="group"
-              className="flex items-center rounded-lg border border-line bg-surface p-0.5 text-sm"
+              className="flex items-center rounded-lg bg-raised p-1 text-sm"
             >
               {["upcoming", "past"].map((id) => (
                 <button
@@ -220,7 +220,7 @@ export default function TripPicker({ onSelect }) {
                   aria-pressed={filter === id}
                   className={`h-8 rounded-md px-3 transition-colors ${
                     filter === id
-                      ? "bg-line font-medium text-fg"
+                      ? "bg-surface font-medium text-fg shadow-sm"
                       : "text-muted hover:text-fg"
                   }`}
                 >
@@ -259,7 +259,7 @@ export default function TripPicker({ onSelect }) {
                   type="button"
                   onClick={() => onSelect(trip.id)}
                   aria-label={t("picker.open", { name: trip.title })}
-                  className="card group block h-full w-full p-2 text-start transition-colors hover:border-line-strong
+                  className="card card-interactive group block h-full w-full p-2 text-start
                              focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 >
                   <div className="relative h-32 overflow-hidden rounded-md bg-raised">

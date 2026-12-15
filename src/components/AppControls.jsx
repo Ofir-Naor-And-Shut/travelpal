@@ -85,7 +85,7 @@ export default function AppControls() {
                   dir={l.dir}
                   className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-start text-sm transition-colors ${
                     l.code === lang
-                      ? "bg-raised font-medium text-fg"
+                      ? "is-selected font-medium"
                       : "text-muted hover:bg-raised hover:text-fg"
                   }`}
                 >
@@ -137,7 +137,7 @@ export default function AppControls() {
                     }}
                     className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-sm transition-colors ${
                       selected
-                        ? "bg-raised font-medium text-fg"
+                        ? "is-selected font-medium"
                         : "text-muted hover:bg-raised hover:text-fg"
                     }`}
                   >

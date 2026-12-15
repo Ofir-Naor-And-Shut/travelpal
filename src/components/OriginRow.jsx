@@ -39,7 +39,7 @@ export default function OriginRow({ origin }) {
         aria-pressed={origin.showOnMap}
         aria-label={t("plan.originShowOnMap")}
         title={placed ? t("plan.originShowOnMap") : t("plan.originNotPlaced")}
-        className={`btn-ghost !px-1.5 !py-1 disabled:cursor-not-allowed disabled:opacity-40 ${
+        className={`icon-btn ${
           origin.showOnMap && placed ? "text-accent" : ""
         }`}
       >
@@ -47,7 +47,7 @@ export default function OriginRow({ origin }) {
       </button>
       <button
         type="button"
-        className="btn-ghost !px-1.5 !py-1"
+        className="icon-btn"
         onClick={removeOrigin}
         aria-label={t("plan.removeOrigin")}
       >
