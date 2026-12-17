@@ -120,9 +120,9 @@ export default function TripPhotoControl({ trip }) {
         aria-label={t("header.editPicture")}
         className="group relative grid place-items-center overflow-hidden rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
-        <TripAvatar trip={trip} size={26} onUrl={setDisplayUrl} />
-        <span className="absolute inset-0 grid place-items-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
-          <ImageIcon size={12} className="text-white" />
+        <TripAvatar trip={trip} size={44} onUrl={setDisplayUrl} />
+        <span className="absolute inset-0 grid place-items-center bg-photo-shade/70 opacity-0 transition-opacity group-hover:opacity-100">
+          <ImageIcon size={16} className="text-on-photo" />
         </span>
       </button>
 

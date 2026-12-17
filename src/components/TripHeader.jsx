@@ -25,10 +25,10 @@ export default function TripHeader({ trip, stats, onBackToTrips }) {
   )}`;
 
   return (
-    <header className="border-b border-line bg-surface ps-5 pe-20 pb-4 pt-4 md:ps-8 md:pe-24 lg:px-8">
+    <header className="shrink-0 border-b border-line bg-surface px-3 pb-3 pt-2 lg:border-none lg:px-6 lg:pt-4">
       {/* Language + theme sit at the inline-start of the header; the app menu
           (with the way back to All trips) sits alongside it. */}
-      <div className="mb-4 flex items-center gap-2">
+      <div className="mb-1 flex flex-wrap items-center gap-1 lg:mb-3 lg:gap-2">
         <span data-tour="trip-menu" className="inline-flex">
           <TripMenu trip={trip} onBackToTrips={onBackToTrips} />
         </span>
@@ -44,10 +44,11 @@ export default function TripHeader({ trip, stats, onBackToTrips }) {
         >
           <HelpCircle size={14} />
         </button>
+        <MobileBudgetWidget trip={trip} stats={stats} t={t} />
       </div>
 
-      <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
-        <div className="min-w-0">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0 flex-1">
           {editing ? (
             <div className="flex flex-wrap items-end gap-2">
               <input
@@ -96,9 +97,9 @@ export default function TripHeader({ trip, stats, onBackToTrips }) {
             </div>
           ) : (
             <>
-              <h1 className="flex items-center gap-2 text-xl font-medium text-fg md:text-2xl">
-                <span className="truncate">{trip.title}</span>
+              <h1 className="flex items-center gap-2 text-2xl font-medium text-fg lg:text-3xl">
                 <TripPhotoControl trip={trip} />
+                <span className="truncate" dir="auto">{trip.title}</span>
                 <button
                   type="button"
                   className="icon-btn"
@@ -108,7 +109,7 @@ export default function TripHeader({ trip, stats, onBackToTrips }) {
                   <Pencil size={16} />
                 </button>
               </h1>
-              <p className="tabular mt-1 flex items-center gap-1.5 text-sm text-muted">
+              <p className="tabular ms-[3.25rem] flex items-center gap-1.5 text-xs text-muted lg:text-sm">
                 <CalendarDays size={14} className="text-subtle" />
                 {range}
               </p>
@@ -120,13 +121,12 @@ export default function TripHeader({ trip, stats, onBackToTrips }) {
             floating corner widget below so it doesn't crowd the title. */}
         <div
           data-tour="budget-card"
-          className="card hidden items-center gap-4 px-4 py-2 lg:flex"
+          className="hidden shrink-0 items-center gap-3 rounded-xl bg-accent-soft px-3 py-2 lg:flex"
         >
           <BudgetProgressDetails trip={trip} stats={stats} t={t} />
         </div>
       </div>
 
-      <MobileBudgetWidget trip={trip} stats={stats} t={t} />
 
       {stats.overplanned && (
         <p className="mt-3 rounded-lg border border-line bg-raised px-3 py-2 text-xs text-fg">
@@ -222,14 +222,14 @@ function MobileBudgetWidget({ trip, stats, t }) {
   }, [open]);
 
   return (
-    <div ref={boxRef} className="fixed end-3 top-3 z-40 lg:hidden">
+    <div ref={boxRef} className="relative z-40 ms-auto lg:hidden">
       <button
         type="button"
         data-tour="budget-card"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-label={t("header.budgetSummary")}
-        className="flex items-center gap-2 rounded-full border border-line bg-surface px-2.5 py-1.5 shadow-sm
+        className="flex items-center gap-1 rounded-full bg-accent-soft px-2 py-1.5
                    focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         <span aria-hidden="true">

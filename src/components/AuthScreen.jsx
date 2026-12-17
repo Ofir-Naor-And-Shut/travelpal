@@ -185,7 +185,7 @@ export default function AuthScreen() {
       <main
         className="mx-auto grid w-full max-w-7xl flex-1 grid-cols-1 content-center items-center gap-4 px-gutter pb-6 lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-x-16 lg:pb-12"
       >
-        <div className="photo-panel h-[clamp(9rem,21svh,16rem)] lg:col-start-1 lg:row-span-2 lg:h-full lg:min-h-[38rem]">
+        <div className="photo-panel h-[clamp(8rem,16svh,16rem)] lg:col-start-1 lg:row-span-2 lg:h-full lg:min-h-[38rem]">
           <img src="/venice.jpg" alt="" fetchPriority="high" className="absolute inset-0 size-full object-cover" />
           <div className="photo-caption lg:pb-14 lg:ps-12 lg:pt-52">
           <h1 className="max-w-xl text-3xl font-medium leading-tight lg:text-display">
@@ -242,7 +242,7 @@ export default function AuthScreen() {
         <section className="mx-auto w-full max-w-md self-center py-2 lg:col-start-2 lg:row-start-1 lg:py-8">
           {!sent && <h2 className="display mb-2 text-2xl lg:text-4xl">{t(mode === 'signup' ? 'auth.signUp' : mode === 'forgot' ? 'auth.forgotPassword' : 'auth.passwordSignIn')}</h2>}
           {!sent && (
-            <p className="mb-5 text-sm text-muted">{t("auth.welcomeSubtitle")}</p>
+            <p className="mb-5 hidden text-sm text-muted lg:block">{t("auth.welcomeSubtitle")}</p>
           )}
 
           {sent ? (
