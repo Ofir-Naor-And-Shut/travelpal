@@ -15,7 +15,8 @@ A **local-first, bilingual trip planner** — a single-page React app where a wh
 trip lives in the browser and works offline, instantly, and privately.
 
 **Stack:** React + Vite + Tailwind v4 (`@theme` with a semantic-token layer),
-oxlint, Leaflet for maps. No component library — components are hand-built.
+Framer Motion, Lucide, oxlint, Leaflet for maps. No component library —
+components are hand-built. See `DESIGN.md` for the Grand Tour design system.
 
 **Data model.** The app holds _several_ trips. Each is one serializable object;
 the **active** trip lives in a `useSyncExternalStore` store (`src/lib/store.js`)
@@ -49,16 +50,19 @@ shape factories, and load-time normalization keeps old saves valid.
   BizData (category browsing, returns hours/phone/website). Both persist
   coordinates.
 - **Budget** — rollup across sleeping, transport, attractions, reservations.
-- **Map** — Leaflet with four switchable basemaps, curved route arcs split into a
+- **Map** — Leaflet with four switchable basemaps (Minimal by default, optional
+  Google provider when configured), curved route arcs split into a
   coloured piece per transport segment with a mode badge, zooming to city level
   in day-planner mode. Clicking a destination pin opens its Details.
-- A floating bottom **nav bar**; the active item expands into a pill.
+- **Navigation** — one adaptive tab strip, a floating dock with reserved space
+  on phones and tablets, inline under the trip header on desktop. Map access
+  lives in the dock for Plan and Day by day when the map isn't already docked.
 - **Accounts & trips** — an email + password sign-in/sign-up screen (with a
   "forgot password" flow that also lets an old magic-link account set its
   first password, and a "Continue with Google" option) and a trip-picker
   landing screen let you keep several trips and open one at a time. Inside the
-  editor the header carries a quick trip switcher, an "All trips" button back
-  to the picker, and sign-out. Signing in is optional — a "continue without an
+  editor the trip menu contains All trips, export, and account-dependent
+  sharing and sign-out. Signing in is optional — a "continue without an
   account" escape runs the app fully local-only.
 
 **A Supabase backend** layered _under_ the local-first store for cross-device sync
@@ -117,25 +121,24 @@ but it needs reconciling before real conflict resolution.
 - **Bilingual (English / Hebrew) with full RTL.** All UI text comes from
   `src/lib/i18n.js`; layout uses logical properties (`ms`/`me`, `ps`/`pe`,
   `start`/`end`, `border-s`), not left/right. Dates and money localize.
-- **Theming** — light / dark / system, driven by semantic tokens
-  (`canvas`, `surface`, `fg`, `muted`, `line`, `accent`, …). Brand palette is
-  `#6260FF` / `#E4E4FF` extended into one ramp; components reference tokens, not
-  ramp steps or `dark:` twins.
+- **Grand Tour** — light / dark / system via semantic tokens (`canvas`,
+  `surface`, `fg`, `muted`, `line`, `accent`, …). Evergreen on ivory by day,
+  mint on deep green at night. Use semantic utilities, not ramp steps or
+  `dark:` twins. Self-hosted Fraunces / Frank Ruhl Libre for display and
+  DM Sans / Heebo for UI. Give photos and route geometry priority over chrome;
+  use route sketches and contours when photos are absent. Animate via Framer
+  Motion, honoring reduced motion. Use native modal sheets for stacked dialogs.
 - **Graceful degradation.** Optional services (BizData, Google, Supabase) are
   gated on presence — the app runs fully without any of them.
 - **Responsive — one adaptive layout, not two.** The same layout reshapes from
   phone to desktop; there is no separate mobile build. It is mobile-first
   (Tailwind): the base styles _are_ the phone layout, and desktop is pinned
-  behind `lg:` (matching the two-pane map split boundary). The desktop look is
-  considered good and must not regress — when improving mobile, change the base
-  and restore the current desktop value at `lg:`, never the other way round.
-  Phone specifics: the top tab bar is hidden below `lg` (the floating bottom nav
-  covers those views); header toolbar buttons (including the language switch)
-  collapse to icon-only and the header row wraps so the trip switcher drops to
-  its own full-width line instead of being clipped; day-planner
-  attraction/reservation rows reflow to two lines (name + actions, then a
-  full-width time+cost row) via flex `order`; tap targets are enlarged. Verify
-  both widths (≈375px and ≥1280px) on any layout change.
+  behind `lg:` (the two-pane map split boundary). **The new Grand Tour desktop
+  design must not regress.** Preserve the photographic gallery, inline tabs and
+  resizable route/map split. Use container queries for narrow editor panes on
+  wide displays. Keep mobile tools at least 44px, with time/cost on a separate
+  row and the navigation dock clear of content. Check 375px, 768px, ≥1280px
+  and a narrow resized pane, in both languages and themes, on layout changes.
 
 ## How you work — the principles that have actually held up here
 

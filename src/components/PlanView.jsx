@@ -41,10 +41,10 @@ export default function PlanView({
         <span className="col-head min-w-0 flex-1 basis-48 ps-14">
           {t("plan.destination")}
         </span>
-        <span className="col-head w-29 justify-center">
+        <span className="col-head w-38 justify-center lg:w-29">
           {t("plan.nights")}
         </span>
-        <span className="col-head w-26 justify-end">{t("plan.order")}</span>
+        <span className="col-head w-38 justify-end lg:w-26">{t("plan.order")}</span>
       </div>
 
       {/* Optional and always ahead of the numbered stops: no nights, no

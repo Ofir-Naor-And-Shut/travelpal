@@ -217,7 +217,8 @@ export default function TripPhotoControl({ trip }) {
             ref={inputRef}
             type="file"
             accept="image/*"
-            className="sr-only"
+            hidden
+            aria-label={t('header.uploadPhoto')}
             onChange={(e) => {
               ingest(e.target.files?.[0]);
               e.target.value = "";

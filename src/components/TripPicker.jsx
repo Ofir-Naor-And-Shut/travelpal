@@ -248,7 +248,7 @@ export default function TripPicker({ onSelect }) {
             <div className="photo-caption">
               <p className="display max-w-lg text-2xl lg:text-4xl">{t(filter === "past" ? "picker.emptyPast" : "picker.emptyUpcoming")}</p>
               <button className="btn-soft mt-4" onClick={() => setFilter(filter === 'past' ? 'upcoming' : 'past')}>
-                {t(filter === 'past' ? 'picker.filterUpcoming' : 'picker.filterPast')}
+                {t(filter === 'past' ? 'picker.seeUpcoming' : 'picker.seePast')}
               </button>
             </div>
           </div>
@@ -411,7 +411,8 @@ function CoverUpload({ trip, cloudMode, className }) {
         ref={inputRef}
         type="file"
         accept="image/*"
-        className="sr-only"
+        hidden
+        aria-label={t('cover.change', { name: trip.title })}
         onChange={(e) => {
           ingest(e.target.files?.[0]);
           e.target.value = "";

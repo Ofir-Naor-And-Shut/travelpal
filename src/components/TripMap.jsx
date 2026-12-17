@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import { useReducedMotion } from 'framer-motion';
 import {
   MapContainer,
   Marker,
@@ -285,26 +286,19 @@ function FitBounds({ points, fallback, soloZoom, maxZoom, fitKey }) {
     return () => observer.disconnect();
 
     function frameRoute() {
-    // No geometry yet — frame the city so the search has somewhere to land.
-    if (points.length === 0) {
-      if (fallback) {
-        map.setView([fallback.lat, fallback.lng], fallback.zoom, {
-          animate: false,
-        });
+      if (points.length === 0) {
+        if (fallback) map.setView([fallback.lat, fallback.lng], fallback.zoom, { animate: false });
+        return;
       }
-      return;
-    }
-
-    if (points.length === 1) {
-      map.setView(points[0], soloZoom, { animate: false });
-      return;
-    }
-
-    map.fitBounds(L.latLngBounds(points), {
-      padding: [48, node.clientWidth < 480 ? 112 : 80],
-      maxZoom,
-      animate: false,
-    });
+      if (points.length === 1) {
+        map.setView(points[0], soloZoom, { animate: false });
+        return;
+      }
+      map.fitBounds(L.latLngBounds(points), {
+        padding: [48, node.clientWidth < 480 ? 112 : 80],
+        maxZoom,
+        animate: false,
+      });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, fitKey]);
@@ -332,6 +326,7 @@ export default function TripMap({
 }) {
   const { t } = useI18n();
   const { theme } = useTheme();
+  const reduced = useReducedMotion();
   const [styleId, setStyleId] = useState(
     () => localStorage.getItem(STYLE_KEY) ?? "positron",
   );
@@ -535,6 +530,9 @@ export default function TripMap({
           zoom={5}
           scrollWheelZoom
           zoomControl={false}
+          zoomAnimation={!reduced}
+          fadeAnimation={!reduced}
+          markerZoomAnimation={!reduced}
           className={`h-full w-full ${basemap.id === 'satellite' ? 'map-satellite' : 'map-paper'}`}
           attributionControl={false}
         >
@@ -829,7 +827,7 @@ export default function TripMap({
 
       {/* Badge naming the day being shown, so the narrowed view is obvious. */}
       {inDayMode && (
-        <p className="absolute start-3 top-3 z-[600] rounded-lg bg-fg px-3 py-2 text-xs font-medium text-surface shadow-sm">
+        <p className="absolute start-3 top-3 z-[600] max-w-[65%] truncate rounded-lg bg-fg px-3 py-2 text-xs font-medium text-surface shadow-sm lg:top-28">
           {t("map.dayRoute", { name: dayRoute.label })}
         </p>
       )}

@@ -67,13 +67,17 @@ export default function DestinationRow({
 
   const reduce = useReducedMotion();
   return (
-    <motion.li layout="position"
-      initial={reduce ? false : { opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: isDragging ? -4 : 0, scale: isDragging ? 1.015 : 1 }}
-      transition={{ type: 'spring', stiffness: 490, damping: 38, opacity: {duration: .16, delay: Math.min(index, 5) * .025} }}
+    // Keep native HTML drag handlers on the li. Motion consumes onDragStart
+    // and onDragEnd as gesture callbacks rather than forwarding them.
+    <li
       {...dragProps}
       onMouseEnter={() => onHover?.(dest.id)}
       onMouseLeave={() => onHover?.(null)}
+    >
+    <motion.div layout="position"
+      initial={reduce ? false : { opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: isDragging ? -4 : 0, scale: isDragging ? 1.015 : 1 }}
+      transition={{ type: 'spring', stiffness: 490, damping: 38, opacity: {duration: .16, delay: Math.min(index, 5) * .025} }}
       className={`glass-card relative ${isDragging ? "z-10 shadow-lg" : ""} ${
         active && !isDragging ? "glass-card-active" : ""
       }`}
@@ -182,7 +186,7 @@ export default function DestinationRow({
         {/* Nights stepper. The fixed width only applies once the pane is wide
             enough to show the column header, where alignment matters; below
             that the row wraps and natural sizing keeps it compact. */}
-        <div className="flex shrink-0 items-center justify-center gap-2 @[700px]:w-29">
+        <div className="flex shrink-0 items-center justify-center gap-2 @[700px]:w-38 lg:@[700px]:w-29">
           <div className="flex items-center gap-1 rounded-full bg-raised px-1 py-1">
             <button
               type="button"
@@ -211,7 +215,7 @@ export default function DestinationRow({
         </div>
 
         {/* Reorder + delete */}
-        <div className="flex shrink-0 items-center justify-end gap-0.5 border-s border-line ps-2 @[700px]:w-26">
+        <div className="flex shrink-0 items-center justify-end gap-0.5 border-s border-line ps-2 @[700px]:w-38 lg:@[700px]:w-26">
           <button
             type="button"
             className="icon-btn"
@@ -244,7 +248,8 @@ export default function DestinationRow({
       <Reveal open={accOpen} className="border-t border-line p-4">
           <DestinationAccommodation dest={dest} />
       </Reveal>
-    </motion.li>
+    </motion.div>
+    </li>
   );
 }
 

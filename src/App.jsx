@@ -229,6 +229,7 @@ function TripEditor({ onBackToTrips }) {
   const [detailsDestId, setDetailsDestId] = useState(null);
 
   const openDetailsFor = useCallback((destId) => {
+    setMapOpen(false);
     setDetailsDestId(destId);
     setView("details");
   }, []);

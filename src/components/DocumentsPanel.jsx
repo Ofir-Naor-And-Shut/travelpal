@@ -162,7 +162,8 @@ export default function DocumentsPanel({
           ref={inputRef}
           type="file"
           multiple
-          className="sr-only"
+          hidden
+          aria-label={t('docs.browse')}
           onChange={(e) => {
             ingest(e.target.files);
             e.target.value = "";

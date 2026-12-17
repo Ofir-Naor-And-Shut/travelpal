@@ -23,16 +23,29 @@ function Amount({ value, currency }) {
   const last = useRef(0);
   const formatted = formatMoney(value, currency);
   useEffect(() => {
+    // A tab switch can detach the ref before Motion's final frame runs.
+    const element = output.current;
+    if (!element) return;
+    if (reduced) {
+      element.textContent = formatted;
+      last.current = value;
+      return;
+    }
     const animation = animate(last.current, value, {
-      duration: reduced ? 0 : .32, ease: 'easeOut',
+      duration: .32, ease: 'easeOut',
       onUpdate(amount) {
         last.current = amount;
-        output.current.textContent = formatMoney(amount === value ? value : Math.round(amount), currency);
+        element.textContent = formatMoney(amount === value ? value : Math.round(amount), currency);
       },
     });
     return () => animation.stop();
-  }, [value, currency, lang, reduced]);
-  return <span className="relative inline-block"><span className="opacity-0">{formatted}</span><span aria-hidden ref={output} className="absolute inset-0 whitespace-nowrap">{formatted}</span></span>;
+  }, [value, currency, lang, reduced, formatted]);
+  return (
+    <span className="relative inline-block">
+      <span className="opacity-0">{formatted}</span>
+      <span aria-hidden ref={output} className="absolute inset-0 whitespace-nowrap">{formatted}</span>
+    </span>
+  );
 }
 const CATEGORIES = [
   { id: "sleeping", key: "budget.sleeping", color: "var(--color-cat-sleeping)" },

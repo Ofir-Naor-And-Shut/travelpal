@@ -193,7 +193,7 @@ export default function TourGuide({ name, steps, onNavigate }) {
     const last = index === total - 1;
     // Depart the previous card, or swoop in from off-screen on the first step.
     const from = first
-      ? { x: -60, y: vh + 60 }
+      ? { x: rtl ? vw + 60 : -60, y: vh + 60 }
       : centerRef.current
         ? { ...centerRef.current }
         : null;
@@ -246,7 +246,7 @@ export default function TourGuide({ name, steps, onNavigate }) {
 
     raf = requestAnimationFrame(settle);
     return () => cancelAnimationFrame(raf);
-  }, [on, index, total, vh]);
+  }, [on, index, total, vh, vw, rtl]);
 
   // Fly the plane (and draw its contrail) along the current flight path.
   useEffect(() => {

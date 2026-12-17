@@ -25,7 +25,7 @@ export default function TripHeader({ trip, stats, onBackToTrips }) {
   )}`;
 
   return (
-    <header className="shrink-0 border-b border-line bg-surface px-3 pb-3 pt-2 lg:border-none lg:px-6 lg:pt-4">
+    <header className="@container shrink-0 border-b border-line bg-surface px-3 pb-3 pt-2 lg:border-none lg:px-6 lg:pt-4">
       {/* Language + theme sit at the inline-start of the header; the app menu
           (with the way back to All trips) sits alongside it. */}
       <div className="mb-1 flex flex-wrap items-center gap-1 lg:mb-3 lg:gap-2">
@@ -121,7 +121,7 @@ export default function TripHeader({ trip, stats, onBackToTrips }) {
             floating corner widget below so it doesn't crowd the title. */}
         <div
           data-tour="budget-card"
-          className="hidden shrink-0 items-center gap-3 rounded-xl bg-accent-soft px-3 py-2 lg:flex"
+          className="hidden shrink-0 items-center gap-3 rounded-xl bg-accent-soft px-3 py-2 lg:@[640px]:flex"
         >
           <BudgetProgressDetails trip={trip} stats={stats} t={t} />
         </div>
@@ -222,7 +222,7 @@ function MobileBudgetWidget({ trip, stats, t }) {
   }, [open]);
 
   return (
-    <div ref={boxRef} className="relative z-40 ms-auto lg:hidden">
+    <div ref={boxRef} className="relative z-40 ms-auto lg:@[640px]:hidden">
       <button
         type="button"
         data-tour="budget-card"
