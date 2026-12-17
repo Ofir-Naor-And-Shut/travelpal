@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { Map as MapIcon } from "lucide-react";
+import { motion, useReducedMotion } from 'framer-motion';
 import Wordmark from "./components/Wordmark.jsx";
 import TabNav from "./components/TabNav.jsx";
 import TripHeader from "./components/TripHeader.jsx";
@@ -171,6 +172,7 @@ function AppScreens() {
 }
 
 function TripEditor({ onBackToTrips }) {
+  const reduce = useReducedMotion();
   const trip = useTrip();
   const { t, rtl } = useI18n();
   const cloudMode = useCloudMode();
@@ -353,9 +355,14 @@ function TripEditor({ onBackToTrips }) {
         <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-canvas">
           <TripHeader trip={trip} stats={stats} onBackToTrips={onBackToTrips} />
 
-          {!mapOpen && <TabNav active={view} onChange={setView} />}
+          {!mapOpen && <TabNav active={view} onChange={setView}>
+            {showMap && <button type="button" data-tour="map-button" aria-label={t('map.label')} title={t('map.label')}
+              className="grid shrink-0 place-items-center rounded-full bg-accent-soft text-accent-ink lg:hidden" onClick={() => setMapOpen(true)}>
+              <MapIcon size={19} />
+            </button>}
+          </TabNav>}
 
-          <div className="min-h-0 flex-1 overflow-y-auto">
+          <motion.div key={view} initial={reduce ? false : {opacity:0, x:rtl ? -8 : 8}} animate={{opacity:1,x:0}} className="min-h-0 flex-1 overflow-y-auto">
             {view === "plan" && (
               <PlanView
                 trip={trip}
@@ -389,7 +396,7 @@ function TripEditor({ onBackToTrips }) {
               />
             )}
             {view === "discover" && <Placeholder />}
-          </div>
+          </motion.div>
         </main>
 
         {showMap && (
@@ -428,16 +435,6 @@ function TripEditor({ onBackToTrips }) {
           </aside>
         )}
 
-        {showMap && !mapOpen && (
-          <button
-            type="button"
-            data-tour="map-button"
-            className="btn-primary absolute bottom-4 end-4 z-[800] shadow-lg lg:hidden"
-            onClick={() => setMapOpen(true)}
-          >
-            <MapIcon size={16} /> {t("map.label")}
-          </button>
-        )}
       </div>
 
       <TourGuide name="editor" steps={EDITOR_TOUR} onNavigate={setView} />

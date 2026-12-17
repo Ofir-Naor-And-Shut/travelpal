@@ -1,38 +1,26 @@
 @import "tailwindcss";
 @import "leaflet/dist/leaflet.css";
 
-/* ---------------------------------------------------------------------------
-   Brand ramp, anchored on the two supplied colours:
-
-     brand-500  #6260FF   primary / accent
-     brand-100  #E4E4FF   soft fills
-
-   The brand lives in the accent only — the selected stop, the primary action,
-   the active tab. Surfaces, lines and text come from a neutral graphite ramp
-   below so the route, its transport colours and the one accent read first.
-   --------------------------------------------------------------------------- */
+/* Grand Tour: evergreen, linen and brass. */
 @theme {
-  --color-brand-50: #f4f4ff;
-  --color-brand-100: #e4e4ff;
-  --color-brand-200: #cdccff;
-  --color-brand-300: #adacff;
-  --color-brand-400: #8a88ff;
-  --color-brand-500: #6260ff;
-  --color-brand-600: #4b48ec;
-  --color-brand-700: #3b38c8;
-  --color-brand-800: #2f2d9c;
-  --color-brand-900: #26246f;
-  --color-brand-950: #16154a;
-
-  /* Plex has drawn Hebrew to match its Latin, so mixed lines keep one texture.
-     The Latin family is listed first and has no Hebrew glyphs, so Hebrew
-     characters fall through to the Hebrew design automatically. */
-  --font-sans:
-    "IBM Plex Sans", "IBM Plex Sans Hebrew", ui-sans-serif, system-ui,
-    -apple-system, "Segoe UI", sans-serif;
-  --font-mono:
-    "IBM Plex Mono", "IBM Plex Sans Hebrew", ui-monospace, "Cascadia Mono",
-    monospace;
+  --color-brand-50: #edf6f0;
+  --color-brand-100: #deeee6;
+  --color-brand-200: #aee2d1;
+  --color-brand-300: #86c9b6;
+  --color-brand-400: #59a793;
+  --color-brand-500: #358675;
+  --color-brand-600: #216756;
+  --color-brand-700: #164945;
+  --color-brand-800: #123c38;
+  --color-brand-900: #102b25;
+  --color-brand-950: #101b1a;
+  --font-sans: 'DM Sans Variable', 'Heebo Variable', system-ui, sans-serif;
+  --font-display: 'Fraunces Variable', 'Frank Ruhl Libre Variable', serif;
+  --text-display: clamp(2.35rem, 4.6vw, 4rem);
+  --text-display--line-height: 1.1;
+  --text-city: clamp(1.35rem, 2vw, 1.625rem);
+  --spacing: .25rem;
+  --spacing-gutter: clamp(1rem, 3vw, 3rem);
 
   /* The one size below text-xs: counts, units and meta inside tight chips. */
   --text-2xs: 0.6875rem;
@@ -41,21 +29,17 @@
   /* Rounder, softer shapes across the board. Overriding Tailwind's own radius
      steps (rather than adding new names) softens every rounded-* already in
      the components in one place, and keeps nested radii in proportion. */
-  --radius-sm: 0.375rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.625rem;
-  --radius-xl: 0.875rem;
-  --radius-2xl: 1.125rem;
-  --radius-card: 1rem;
+  --radius-sm: .5rem;
+  --radius-md: .625rem;
+  --radius-lg: .75rem;
+  --radius-xl: 1.125rem;
+  --radius-2xl: 1.5rem;
+  --radius-3xl: 2rem;
+  --radius-card: 1.125rem;
 
-  /* Category colours, constant across themes: budget slices and anything else
-     that has to tell sleeping / transport / attractions / reservations apart.
-     Sleeping carries the brand; transport borrows the map's rail teal; the
-     two smaller categories take quieter ochre and clay. */
-  --color-cat-sleeping: #6260ff;
-  --color-cat-transport: #17858f;
-  --color-cat-attractions: #c98b2b;
-  --color-cat-reservations: #b5654a;
+  --color-on-photo: #fffefa;
+  --color-photo-base: #123c38;
+  --color-photo-shade: #071c1b;
 }
 
 /* ---------------------------------------------------------------------------
@@ -67,55 +51,65 @@
   /* A warm off-white page — paper rather than screen grey — with pure white
      cards lifted off it by soft, layered shadows. Every text pair here is
      measured at 4.5:1 or better against the surfaces it sits on. */
-  --c-canvas: #f7f6f3;
-  --c-surface: #ffffff;
-  --c-raised: #f1f0ec;
-  --c-fg: #1c1b22;
-  --c-muted: #56545e;
-  --c-subtle: #696772;
-  --c-line: #ebe9e4;
-  --c-line-strong: #dcd9d2;
-  --c-accent: #6260ff;
-  --c-accent-hover: #4d4ae6;
-  --c-accent-soft: #efeeff;
-  --c-accent-ink: #4d4ae6;
+  --motion-press: 150ms;
+  --motion-view: 220ms;
+  --motion-expand: 280ms;
+  --motion-image: 320ms;
+  --color-cat-sleeping: #2766a3;
+  --color-cat-transport: #087765;
+  --color-cat-attractions: #a45c00;
+  --color-cat-reservations: #93557e;
+  --c-brass: #ae8953;
+  --c-canvas: #f7f5ef;
+  --c-surface: #fffefa;
+  --c-raised: #efeee7;
+  --c-fg: #172d2a;
+  --c-muted: #485d59;
+  --c-subtle: #536461;
+  --c-line: #dfe4dc;
+  --c-line-strong: #bccbc4;
+  --c-accent: var(--color-brand-700);
+  --c-accent-hover: var(--color-brand-800);
+  --c-accent-soft: var(--color-brand-100);
+  --c-accent-ink: var(--color-brand-800);
   --c-on-accent: #ffffff;
-  --c-danger: #c9332f;
-  --c-positive: #16a34a;
-  --c-scrim: rgb(20 18 30 / 0.45);
-  --c-shadow: rgb(28 26 40 / 0.1);
+  --c-danger: #ad342f;
+  --c-positive: #18644e;
+  --c-scrim: rgb(7 28 27 / 0.55);
+  --c-shadow: rgb(16 43 37 / 0.12);
 
   /* Layered shadows: a tight contact shadow plus a wide, faint ambient one,
      tinted toward the ink so they read as soft depth, not grey smudges. */
-  --elev-xs: 0 1px 2px rgb(28 26 40 / 0.05);
-  --elev-sm: 0 1px 2px rgb(28 26 40 / 0.04), 0 2px 6px rgb(28 26 40 / 0.04);
-  --elev-md: 0 1px 2px rgb(28 26 40 / 0.04), 0 6px 16px rgb(28 26 40 / 0.06);
-  --elev-lg: 0 2px 6px rgb(28 26 40 / 0.05), 0 16px 40px rgb(28 26 40 / 0.1);
-  --elev-primary: 0 1px 2px rgb(77 74 230 / 0.25), 0 4px 12px rgb(98 96 255 / 0.22);
+  --elev-xs: 0 1px 2px rgb(16 43 37 / .05);
+  --elev-sm: var(--elev-xs), 0 4px 16px rgb(16 43 37 / .06);
+  --elev-md: var(--elev-xs), 0 12px 36px var(--c-shadow);
+  --elev-lg: var(--elev-sm), 0 24px 64px rgb(16 43 37 / .18);
+  --elev-primary: 0 3px 10px var(--c-shadow);
   --highlight: inset 0 1px 0 rgb(255 255 255 / 0.18);
 
   color-scheme: light;
 }
 
 [data-theme="dark"] {
-  /* Dark keeps a faint violet undertone so it feels like the same product at
-     night, not a different grey app. Depth comes from surface steps; shadows
-     are deeper and carry a hairline top highlight. */
-  --c-canvas: #121116;
-  --c-surface: #1a191f;
-  --c-raised: #23222a;
-  --c-fg: #edecf1;
-  --c-muted: #a9a7b2;
-  --c-subtle: #8e8c97;
-  --c-line: #2a2931;
-  --c-line-strong: #3a3942;
-  /* Lifted off #6260FF so it keeps contrast against a dark surface. */
-  --c-accent: #8a88ff;
-  --c-accent-hover: #adacff;
-  --c-accent-soft: #25243d;
-  --c-accent-ink: #b3b2ff;
-  --c-on-accent: #121116;
-  --c-danger: #ec5b56;
+  --color-cat-sleeping: #83bbef;
+  --color-cat-transport: #5fcfb2;
+  --color-cat-attractions: #f4b85b;
+  --color-cat-reservations: #e3a0ce;
+  --c-brass: #d8b780;
+  --c-canvas: var(--color-brand-950);
+  --c-surface: #182725;
+  --c-raised: #223532;
+  --c-fg: #f4f1e9;
+  --c-muted: #bdccc6;
+  --c-subtle: #a9bfb7;
+  --c-line: #304541;
+  --c-line-strong: #4b645e;
+  --c-accent: var(--color-brand-200);
+  --c-accent-hover: var(--color-brand-100);
+  --c-accent-soft: #24453c;
+  --c-accent-ink: var(--color-brand-100);
+  --c-on-accent: var(--color-brand-900);
+  --c-danger: #ff9690;
   --c-positive: #4cc38a;
   --c-scrim: rgb(0 0 0 / 0.6);
   --c-shadow: rgb(0 0 0 / 0.5);
@@ -124,7 +118,7 @@
   --elev-sm: 0 1px 2px rgb(0 0 0 / 0.3), 0 2px 8px rgb(0 0 0 / 0.2);
   --elev-md: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 20px rgb(0 0 0 / 0.3);
   --elev-lg: 0 2px 6px rgb(0 0 0 / 0.35), 0 20px 48px rgb(0 0 0 / 0.45);
-  --elev-primary: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 14px rgb(138 136 255 / 0.18);
+  --elev-primary: var(--elev-sm);
   --highlight: inset 0 1px 0 rgb(255 255 255 / 0.06);
 
   color-scheme: dark;
@@ -133,6 +127,7 @@
 /* `inline` keeps the var reference in the generated utility, so the values
    above can be swapped at runtime. */
 @theme inline {
+  --color-brass: var(--c-brass);
   --color-canvas: var(--c-canvas);
   --color-surface: var(--c-surface);
   --color-raised: var(--c-raised);
@@ -162,7 +157,7 @@
      without feeling slow. */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-  --default-transition-duration: 200ms;
+  --default-transition-duration: var(--motion-press);
 }
 
 @layer base {
@@ -225,6 +220,17 @@
   .card {
     @apply rounded-card border border-line bg-surface shadow-sm;
   }
+  h1, .display, .tour-title {
+    font-family: var(--font-display);
+    letter-spacing: -.025em;
+    text-wrap: balance;
+  }
+  :lang(he) { letter-spacing: normal; }
+  button, a, input, select, textarea { touch-action: manipulation; }
+  input, textarea { min-inline-size: 0; }
+  button svg { flex-shrink: 0; }
+  button:enabled:hover { color: var(--c-accent-ink); }
+  button:enabled:active { opacity: .83; }
 
   /* Cards you can open: they rise a touch on hover (shadow only — no
      movement, so nothing under the cursor shifts). */
@@ -293,7 +299,6 @@
   /* Floating menus and popovers: the most lifted surface in the app. */
   .popover {
     @apply rounded-xl border border-line bg-surface shadow-lg;
-    animation: pop-in 0.16s var(--ease-out) both;
   }
 
   /* Kept as names because components use them. A soft card; the active state
@@ -305,10 +310,8 @@
 
   .glass-card-active {
     @apply border-accent;
-    box-shadow:
-      0 0 0 1px var(--c-accent),
-      0 0 0 5px color-mix(in srgb, var(--c-accent) 12%, transparent),
-      var(--elev-md);
+    box-shadow: var(--elev-md);
+    background: color-mix(in srgb, var(--c-accent-soft) 30%, var(--c-surface));
   }
 
   /* A selected item in a list or segmented control: the brand, softly. */
@@ -317,16 +320,31 @@
   }
 }
 
-/* Menus open with a short fade-and-rise from where they're anchored. */
-@keyframes pop-in {
-  from {
-    opacity: 0;
-    transform: translateY(-4px) scale(0.98);
+@layer components {
+  .btn-primary, .btn-soft { @apply min-h-11 rounded-full px-5 font-semibold; }
+  .field { @apply min-h-11 rounded-lg bg-canvas text-base shadow-none lg:text-sm; }
+  .col-head { @apply text-sm font-semibold text-muted; }
+  .photo-panel {
+    @apply relative isolate overflow-hidden rounded-2xl bg-photo-base text-on-photo;
+    background-image: repeating-radial-gradient(ellipse at 80% 25%,transparent 0 17px, color-mix(in srgb,var(--c-brass) 24%,transparent) 18px,transparent 19px),linear-gradient(140deg,var(--color-photo-base),var(--color-photo-shade));
   }
-  to {
-    opacity: 1;
-    transform: none;
+  .photo-caption {
+    @apply absolute inset-x-0 bottom-0 z-10 px-5 pb-6 pt-20 text-on-photo lg:px-8 lg:pb-8;
+    background: linear-gradient(transparent, color-mix(in srgb,var(--color-photo-shade) 78%,transparent) 45%,var(--color-photo-shade));
   }
+  .empty-panel { @apply grid min-h-60 place-content-center justify-items-center gap-3 rounded-2xl bg-accent-soft px-6 py-10 text-center text-accent-ink; }
+  .sheet { @apply w-full rounded-t-2xl border border-line bg-surface p-6 shadow-lg lg:rounded-2xl; }
+}
+:focus-visible { outline: 2px solid var(--c-accent) !important; outline-offset: 2px; }
+[role=dialog][aria-modal=true] { backdrop-filter: blur(5px); }
+@media (width < 64rem) {
+  :is(button,select,input:not([type=file],[type=hidden],[type=checkbox]),a.btn-soft) {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+  input:not([type=checkbox],[type=file]), textarea,select { font-size: max(1rem, 1em); }
+  input[type=checkbox] { position: relative; }
+  input[type=checkbox]::after { content:''; position:absolute; inset:-14px; }
 }
 
 /* --- Leaflet overrides so the map reads as part of the app ---------------- */
