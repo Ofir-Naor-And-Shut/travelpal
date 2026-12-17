@@ -215,7 +215,7 @@ export default function AttractionSearch({ center, onSelect }) {
       </div>
 
       {/* Category chips browse BizData for this destination. */}
-      <div className="mt-2 flex flex-wrap items-center gap-1">
+      <div className="mt-3 flex items-center gap-2 overflow-x-auto p-1 lg:flex-wrap">
         {BIZ_CATEGORIES.map((c) => {
           const on = category === c.id;
           return (
@@ -224,7 +224,7 @@ export default function AttractionSearch({ center, onSelect }) {
               type="button"
               onClick={() => setCategory(on ? null : c.id)}
               aria-pressed={on}
-              className={`inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-xs transition-colors ${
+              className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-full border px-3 text-xs font-medium transition-colors ${
                 on
                   ? "border-fg bg-fg text-surface"
                   : "border-line-strong bg-surface text-muted hover:text-fg"

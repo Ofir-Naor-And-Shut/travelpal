@@ -86,7 +86,7 @@ export default function ItineraryView({
 
   if (days.length === 0) {
     return (
-      <p className="px-8 py-12 text-center text-sm text-muted">
+      <p className="empty-panel display m-5 text-2xl">
         {t("day.empty")}
       </p>
     );
@@ -95,10 +95,10 @@ export default function ItineraryView({
   const today = new Date();
 
   return (
-    <div className="mx-auto max-w-3xl px-5 py-5 md:px-8">
-      <ol className="space-y-2">
+    <div className="mx-auto max-w-4xl px-3 py-4 lg:px-6 lg:py-6">
+      <ol className="space-y-4">
         {days.map((day, i) => (
-          <li key={day.key}>
+          <motion.li layout="position" key={day.key}>
             <DayCard
               day={day}
               dayNumber={i + 1}
@@ -144,7 +144,7 @@ export default function ItineraryView({
                   </span>
                   <span
                     className="tabular min-w-0 truncate font-medium"
-                    style={{ color: modeColor(day.leg[0].mode) }}
+                    style={{ color: 'var(--c-fg)' }}
                   >
                     {t("day.to", { name: day.next.name })}
                     {day.leg.reduce((s, x) => s + num(x.durationMin), 0)
@@ -157,11 +157,11 @@ export default function ItineraryView({
                 <ArrowRight
                   size={16}
                   className="shrink-0"
-                  style={{ color: modeColor(day.leg[0].mode) }}
+                  style={{ color: 'var(--c-muted)' }}
                 />
               </div>
             )}
-          </li>
+          </motion.li>
         ))}
       </ol>
     </div>
@@ -187,13 +187,12 @@ function DayCard({
 
   const cardRef = useRef(null);
 
-  // Whichever day opens — by its own toggle, or by double-clicking a
-  // destination — scrolls to the middle of the screen; only one is ever
-  // open at once, so this always means "the one that just opened".
+  const reduced = useReducedMotion();
+  // Keep the date visible even when the open day exceeds the pane height.
   useEffect(() => {
     if (!isOpen) return;
-    cardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, [isOpen]);
+    cardRef.current?.scrollIntoView({ behavior: reduced ? 'instant' : 'smooth', block: 'start' });
+  }, [isOpen, reduced]);
 
   // Clears the double-click highlight/focus a beat after landing.
   useEffect(() => {
@@ -210,29 +209,31 @@ function DayCard({
   return (
     <div
       ref={cardRef}
-      style={{ borderInlineStartWidth: 4, borderInlineStartColor: railColor }}
-      className={`card transition-[border-color,box-shadow] ${
+      style={{ borderColor: railColor }}
+      className={`card scroll-mt-4 ${
         focused ? "ring-2 ring-accent" : isToday ? "ring-2 ring-accent/40" : ""
       }`}
     >
-      <div className="flex items-start gap-4 p-4">
-        <div className="tabular w-12 shrink-0 text-center">
-          <p className="text-xs text-muted">
+      <div className="flex items-center gap-3 p-3 lg:gap-4 lg:p-4">
+        <div className="photo-panel tabular grid min-h-24 w-20 shrink-0 content-center text-center lg:w-28">
+          <div className="absolute inset-0 -z-10"><TripAvatar trip={day.dest} cover fallback={null} /></div>
+          <div className="absolute inset-0 -z-10 bg-photo-shade/65" />
+          <p className="text-xs">
             {format(day.date, "EEE", { locale: dateLocale })}
           </p>
-          <p className="text-xl font-medium leading-tight">
+          <p className="display text-3xl font-medium leading-tight">
             {format(day.date, "d", { locale: dateLocale })}
           </p>
-          <p className="text-xs text-muted">
+          <p className="text-xs">
             {format(day.date, "MMM", { locale: dateLocale })}
           </p>
         </div>
 
-        <div className="min-w-0 flex-1 border-s border-line ps-4">
+        <div className="min-w-0 flex-1">
           <p className="tabular text-xs text-subtle">
             {t("day.number", { n: dayNumber })}
           </p>
-          <p className="truncate text-base font-medium">{destName(day.dest)}</p>
+          <p className="display truncate text-city font-medium"><bdi>{destName(day.dest)}</bdi></p>
 
           <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs text-muted">
             {/* The night's own accommodation wins over the destination's. */}
@@ -279,8 +280,7 @@ function DayCard({
         </button>
       </div>
 
-      {isOpen && (
-        <div className="space-y-3 border-t border-line p-4 pt-3">
+      <Reveal open={isOpen} className="day-content divide-y divide-line border-t border-line px-3 lg:px-5">
           <AttractionsSection
             dayKeyValue={day.key}
             attractions={attractions}
@@ -299,8 +299,7 @@ function DayCard({
             currency={currency}
             dest={day.dest}
           />
-        </div>
-      )}
+      </Reveal>
     </div>
   );
 }
@@ -333,7 +332,7 @@ function AccommodationSection({
 
   if (!accommodation) {
     return (
-      <section className="rounded-lg border border-line bg-raised p-3">
+      <section className="py-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="col-head">{t("dayStay.title")}</h4>
           <button
@@ -354,7 +353,7 @@ function AccommodationSection({
   }
 
   return (
-    <section className="rounded-lg border border-line bg-raised p-3">
+    <section className="py-5">
       <div className="mb-2 flex items-center justify-between gap-2">
         <h4 className="col-head">{t("dayStay.title")}</h4>
         <button
@@ -432,7 +431,7 @@ function AttractionsSection({ dayKeyValue, attractions, currency, center }) {
   const drag = useDragReorder(reorder);
 
   return (
-    <section className="rounded-lg border border-line bg-raised p-3">
+    <section className="py-5">
       <div className="mb-2 flex items-center justify-between">
         <h4 className="col-head">{t("attractions.title")}</h4>
         {total > 0 && (
@@ -590,7 +589,7 @@ function ReservationsSection({ dayKeyValue, reservations, currency }) {
   const total = reservations.reduce((s, r) => s + num(r.cost), 0);
 
   return (
-    <section className="rounded-lg border border-line bg-raised p-3">
+    <section className="py-5">
       <div className="mb-2 flex items-center justify-between">
         <h4 className="col-head">{t("reserved.title")}</h4>
         {total > 0 && (
@@ -747,3 +746,6 @@ function DoneCheckbox({ checked, onChange, label }) {
     </label>
   );
 }
+import Reveal from './Reveal.jsx';
+import TripAvatar from './TripAvatar.jsx';
+import { motion, useReducedMotion } from 'framer-motion';

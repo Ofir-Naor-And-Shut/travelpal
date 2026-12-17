@@ -47,7 +47,7 @@ export default function AttractionLeg({ dayKeyValue, from, suggestedKm }) {
           className="ms-[3px] inline-flex items-center gap-1.5 rounded-full border bg-surface px-2.5 py-0.5
                      text-2xs font-medium transition-colors hover:bg-raised
                      focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          style={{ borderColor: `${color}66`, color }}
+          style={{ borderColor: `${color}66`, color: 'var(--c-muted)' }}
         >
           <TransportIcon mode={leg.mode} size={12} />
           <span className="tabular">
