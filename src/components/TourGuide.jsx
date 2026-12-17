@@ -13,7 +13,7 @@ const SPOT_PAD = 8; // breathing room around the highlighted element
 const TIP_GAP = 14; // distance between the spotlight and the tooltip
 const EDGE = 10; // keep the tooltip this far from the viewport edge
 const FLY_THRESHOLD = 260; // a hop longer than this earns a paper-plane flight
-const FLY_MS = 1150; // how long the plane spends in the air
+const FLY_MS = 300;
 
 const prefersReducedMotion = () =>
   window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
@@ -53,7 +53,7 @@ const sameRect = (a, b) =>
 export default function TourGuide({ name, steps, onNavigate }) {
   const active = useActiveTour();
   const on = active === name;
-  const { t } = useI18n();
+  const { t, rtl } = useI18n();
 
   const [index, setIndex] = useState(0);
   const [rect, setRect] = useState(null);
@@ -256,65 +256,39 @@ export default function TourGuide({ name, steps, onNavigate }) {
     const arc = Math.min(Math.hypot(dx, dy) * 0.18, 120); // upward bow midway
     // The Send glyph noses up-and-right (~ -45°); offset so it faces travel.
     const rot = (Math.atan2(dy, dx) * 180) / Math.PI + 45;
-    const ease = "cubic-bezier(0.45, 0, 0.25, 1)";
-
-    const planeAnim = planeRef.current?.animate(
-      [
-        {
-          transform: `translate(-50%, -50%) rotate(${rot}deg) scale(0.3)`,
-          opacity: 0,
-          offset: 0,
-        },
-        { opacity: 1, offset: 0.16 },
-        {
-          transform: `translate(calc(-50% + ${dx * 0.5}px), calc(-50% + ${
-            dy * 0.5 - arc
-          }px)) rotate(${rot}deg) scale(1)`,
-          opacity: 1,
-          offset: 0.5,
-        },
-        { opacity: 1, offset: 0.85 },
-        {
-          transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(${rot}deg) scale(0.5)`,
-          opacity: 0,
-          offset: 1,
-        },
-      ],
-      { duration: FLY_MS, easing: ease, fill: "forwards" },
-    );
-
-    let trailAnim;
-    if (trailRef.current) {
-      const len = trailRef.current.getTotalLength();
-      trailRef.current.style.strokeDasharray = `${len}`;
-      trailAnim = trailRef.current.animate(
-        [
-          { strokeDashoffset: len, opacity: 0.85, offset: 0 },
-          { strokeDashoffset: 0, opacity: 0.85, offset: 0.62 },
-          { strokeDashoffset: 0, opacity: 0, offset: 1 },
-        ],
-        { duration: FLY_MS, easing: ease, fill: "forwards" },
-      );
-    }
+    const options = { duration: FLY_MS / 1000, ease: 'easeOut' };
+    const planeAnim = animate(planeRef.current, {
+      x: [-16, dx / 2 - 16, dx - 16], y: [-16, dy / 2 - arc - 16, dy - 16],
+      rotate: [rot, rot], opacity: [0, 1, 0], scale: [.5, 1, .6],
+    }, options);
+    const trailAnim = animate(trailRef.current, { opacity: [0, .8, 0] }, options);
 
     return () => {
-      planeAnim?.cancel();
-      trailAnim?.cancel();
+      planeAnim.stop();
+      trailAnim.stop();
     };
   }, [flight]);
 
   // Keyboard: Escape closes, arrows step through.
   useEffect(() => {
     if (!on) return undefined;
+    const previous = document.activeElement;
+    tipRef.current?.querySelector('button')?.focus({preventScroll:true});
     const onKey = (e) => {
+      if (e.key === 'Tab') {
+        const buttons = [...tipRef.current.querySelectorAll('button:enabled')];
+        const i = buttons.indexOf(document.activeElement);
+        e.preventDefault();
+        buttons[(i + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length]?.focus();
+      }
       if (e.key === "Escape") finish();
-      else if (e.key === "ArrowRight")
+      else if (e.key === (rtl ? 'ArrowLeft' : 'ArrowRight'))
         setIndex((i) => (i < total - 1 ? i + 1 : i));
-      else if (e.key === "ArrowLeft") setIndex((i) => (i > 0 ? i - 1 : i));
+      else if (e.key === (rtl ? 'ArrowRight' : 'ArrowLeft')) setIndex((i) => (i > 0 ? i - 1 : i));
     };
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [on, total, finish]);
+    return () => { document.removeEventListener('keydown', onKey); previous?.focus({preventScroll:true}); };
+  }, [on, total, finish, rtl]);
 
   if (!on) return null;
 
@@ -345,11 +319,11 @@ export default function TourGuide({ name, steps, onNavigate }) {
       <div className="tour-veil" onClick={(e) => e.stopPropagation()} />
 
       {rect ? (
-        <div
+        <motion.div layout
           className="tour-spotlight"
           style={{
             top: rect.top - SPOT_PAD,
-            left: rect.left - SPOT_PAD,
+            insetInlineStart: (rtl ? vw - rect.left - rect.width : rect.left) - SPOT_PAD,
             width: rect.width + SPOT_PAD * 2,
             height: rect.height + SPOT_PAD * 2,
           }}
@@ -358,10 +332,10 @@ export default function TourGuide({ name, steps, onNavigate }) {
         <div className="tour-scrim" />
       )}
 
-      <div
+      <motion.div layout="position" animate={{opacity: tipVisible ? 1 : 0}}
         ref={tipRef}
         className={`tour-tip${tipVisible ? "" : " tour-tip-hidden"}`}
-        style={{ top: tipTop, left: tipLeft }}
+        style={{ top: tipTop, insetInlineStart: rtl ? vw - tipLeft - tipW : tipLeft }}
       >
         <div className="tour-tip-head">
           <span className="tour-progress">
@@ -424,7 +398,7 @@ export default function TourGuide({ name, steps, onNavigate }) {
             )}
           </div>
         </div>
-      </div>
+      </motion.div>
 
       {flight && (
         <>
@@ -439,7 +413,7 @@ export default function TourGuide({ name, steps, onNavigate }) {
           <div
             ref={planeRef}
             className="tour-plane"
-            style={{ left: flight.fromX, top: flight.fromY }}
+            style={{ insetInlineStart: rtl ? vw - flight.fromX - 32 : flight.fromX, top: flight.fromY }}
             aria-hidden="true"
           >
             <Send size={32} />
@@ -449,3 +423,4 @@ export default function TourGuide({ name, steps, onNavigate }) {
     </div>
   );
 }
+import { animate, motion } from 'framer-motion';

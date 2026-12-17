@@ -500,7 +500,6 @@ body:has(dialog[open]) { overflow: hidden; }
   position: absolute;
   inset: 0;
   background: var(--c-scrim);
-  animation: tour-fade 0.25s var(--ease-out) both;
 }
 
 /* The cutout: a transparent window whose enormous box-shadow dims everything
@@ -513,33 +512,24 @@ body:has(dialog[open]) { overflow: hidden; }
     0 0 0 9999px var(--c-scrim),
     0 0 0 2px var(--c-accent);
   pointer-events: none;
-  transition:
-    top 0.4s var(--ease-out),
-    left 0.4s var(--ease-out),
-    width 0.4s var(--ease-out),
-    height 0.4s var(--ease-out);
 }
 
 .tour-tip {
   position: absolute;
-  width: min(20rem, calc(100vw - 20px));
-  border-radius: 0.875rem;
+  width: min(23rem, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  border-radius: var(--radius-2xl);
   border: 1px solid var(--c-line);
   background: var(--c-surface);
   color: var(--c-fg);
-  padding: 1rem 1rem 0.75rem;
-  box-shadow: 0 8px 24px var(--c-shadow);
-  transition:
-    top 0.4s var(--ease-out),
-    left 0.4s var(--ease-out),
-    opacity 0.3s var(--ease-out),
-    transform 0.4s var(--ease-out);
+  padding: 1.25rem;
+  box-shadow: var(--elev-lg);
 }
 
 /* Folded up at the plane's landing point, then opens into the card. */
 .tour-tip-hidden {
   opacity: 0;
-  transform: scale(0.9) translateY(6px);
   pointer-events: none;
 }
 
@@ -601,7 +591,7 @@ body:has(dialog[open]) { overflow: hidden; }
 
 .tour-title {
   margin-top: 0.5rem;
-  font-size: 1rem;
+  font-size: 1.5rem;
   font-weight: 500;
   line-height: 1.3;
 }

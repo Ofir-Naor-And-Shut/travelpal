@@ -104,12 +104,12 @@ export default function TripMenu({ trip, onBackToTrips }) {
       </button>
 
       {open && (
-        <div
+        <motion.div initial={{opacity:0}} animate={{opacity:1}}
           ref={menuRef}
           role="menu"
           aria-label={t("header.menu")}
           style={{ transform: `translate(${shift.x}px, ${shift.y}px)` }}
-          className="popover absolute start-0 top-full z-50 mt-1 min-w-52 p-1"
+          className="popover absolute start-0 top-full z-50 mt-2 min-w-60 p-2"
         >
           {onBackToTrips && (
             <button
@@ -191,10 +191,11 @@ export default function TripMenu({ trip, onBackToTrips }) {
               </button>
             </>
           )}
-        </div>
+        </motion.div>
       )}
 
       {sharing && <ShareModal trip={trip} onClose={() => setSharing(false)} />}
     </div>
   );
 }
+import { motion } from 'framer-motion';
