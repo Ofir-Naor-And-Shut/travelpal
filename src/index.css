@@ -376,8 +376,13 @@ body:has(dialog[open]) { overflow: hidden; }
 }
 
 .leaflet-popup-content-wrapper {
-  border-radius: 0.75rem;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--c-line);
+  box-shadow: var(--elev-lg);
 }
+.leaflet-tooltip { background: var(--c-surface); color: var(--c-fg); border: 0; border-radius: var(--radius-md); box-shadow: var(--elev-md); }
+.leaflet-tooltip::before { display: none; }
+.leaflet-marker-icon:has(.pin, .leg-badge)::before { content:''; position:absolute; inset:-10px; }
 
 .leaflet-container a.leaflet-popup-close-button {
   color: var(--c-muted);
@@ -396,7 +401,7 @@ body:has(dialog[open]) { overflow: hidden; }
   font-size: 13px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  box-shadow: 0 1px 4px var(--c-shadow);
+  box-shadow: 0 0 0 3px var(--c-surface), var(--elev-md);
   transition:
     transform 0.18s var(--ease-out),
     background-color 0.18s var(--ease-out),
@@ -442,8 +447,8 @@ body:has(dialog[open]) { overflow: hidden; }
   border-radius: 9999px;
   background: var(--c-surface);
   /* `color` is set inline per mode; the ring follows it. */
-  border: 2px solid currentColor;
-  box-shadow: 0 1px 4px var(--c-shadow);
+  border: 1px solid currentColor;
+  box-shadow: 0 0 0 2px var(--c-surface), var(--elev-sm);
 }
 
 /* Attraction pins on a day route sit closer together than city pins. */
@@ -464,8 +469,9 @@ body:has(dialog[open]) { overflow: hidden; }
 /* Dark theme: knock back the glare of light raster tiles. Leaflet puts the
    layer's `className` on the container (`.leaflet-layer`), not on each tile
    image — so a natively dark tileset opts out here rather than per-tile. */
-[data-theme="dark"] .leaflet-layer:not(.tile-no-dim) {
-  filter: brightness(0.78) contrast(1.05) saturate(0.85);
+.map-paper .leaflet-tile-pane { filter: sepia(.12) saturate(.65); }
+[data-theme="dark"] .map-paper .leaflet-tile-pane {
+  filter: invert(.91) hue-rotate(165deg) saturate(.55) brightness(1.1);
 }
 
 ::selection {

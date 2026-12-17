@@ -153,7 +153,7 @@ function LegSummary({ leg, t }) {
       <p className="text-sm font-medium">
         {leg.from.name} → {leg.to.name}
       </p>
-      <p className="text-xs" style={{ color: leg.color }}>
+      <p className="text-xs text-muted">
         {t(`mode.${leg.mode}`)}
       </p>
       {(origin || destination) && (
@@ -267,26 +267,45 @@ function FitBounds({ points, fallback, soloZoom, maxZoom, fitKey }) {
   const map = useMap();
 
   useEffect(() => {
+    // Leaflet mounts inside a hidden pane on phones. Fit only after it has
+    // dimensions, including when a breakpoint reveals the pane again.
+    const node = map.getContainer();
+    let visible = false;
+    const observer = new ResizeObserver(() => {
+      if (!node.clientWidth || !node.clientHeight) {
+        visible = false;
+        return;
+      }
+      if (visible) return;
+      visible = true;
+      map.invalidateSize({ animate: false });
+      frameRoute();
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+
+    function frameRoute() {
     // No geometry yet — frame the city so the search has somewhere to land.
     if (points.length === 0) {
       if (fallback) {
         map.setView([fallback.lat, fallback.lng], fallback.zoom, {
-          animate: true,
+          animate: false,
         });
       }
       return;
     }
 
     if (points.length === 1) {
-      map.setView(points[0], soloZoom, { animate: true });
+      map.setView(points[0], soloZoom, { animate: false });
       return;
     }
 
     map.fitBounds(L.latLngBounds(points), {
-      padding: [60, 60],
+      padding: [48, node.clientWidth < 480 ? 112 : 80],
       maxZoom,
-      animate: true,
+      animate: false,
     });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, fitKey]);
 
@@ -314,7 +333,7 @@ export default function TripMap({
   const { t } = useI18n();
   const { theme } = useTheme();
   const [styleId, setStyleId] = useState(
-    () => localStorage.getItem(STYLE_KEY) ?? "voyager",
+    () => localStorage.getItem(STYLE_KEY) ?? "positron",
   );
   const [leafletMap, setLeafletMap] = useState(null);
   // Bumped by the recenter button to re-run the same fit-to-route effect
@@ -333,7 +352,7 @@ export default function TripMap({
   const tileUrl = (isDark && basemap.darkUrl) || basemap.url;
   // True when the tiles themselves are dark, so pins and casings need to flip.
   const onDark =
-    basemap.id === "satellite" || (isDark && Boolean(basemap.darkUrl));
+    basemap.id === "satellite" || isDark;
 
   function chooseStyle(id) {
     setStyleId(id);
@@ -507,7 +526,7 @@ export default function TripMap({
           zoom={5}
           scrollWheelZoom
           zoomControl={false}
-          className="h-full w-full"
+          className={`h-full w-full ${basemap.id === 'satellite' ? 'map-satellite' : 'map-paper'}`}
           attributionControl={false}
         >
           <MapInstanceCapture onReady={setLeafletMap} />
@@ -539,7 +558,7 @@ export default function TripMap({
               key={`casing-${leg.id}`}
               positions={leg.points}
               pathOptions={{
-                color: onDark ? "#0d0c1a" : "#ffffff",
+                color: onDark ? "var(--color-photo-shade)" : "var(--color-on-photo)",
                 weight: 8,
                 opacity: onDark ? 0.5 : 0.85,
                 lineCap: "round",
@@ -607,6 +626,7 @@ export default function TripMap({
             return (
               <Marker
                 key={stop.id}
+                title={inDayMode ? stop.name : destName(stop)}
                 position={[stop.lat, stop.lng]}
                 icon={
                   isOrigin
@@ -713,7 +733,7 @@ export default function TripMap({
         <div
           role="radiogroup"
           aria-label={t("map.style")}
-          className="popover flex max-w-full items-center gap-1 overflow-x-auto p-1"
+          className="flex max-w-full flex-wrap items-center justify-end gap-0.5 rounded-xl border border-line bg-surface/95 p-1 shadow-md backdrop-blur-md"
         >
           {availableBasemaps.map((b) => (
             <button
@@ -722,7 +742,7 @@ export default function TripMap({
               role="radio"
               aria-checked={b.id === basemap.id}
               onClick={() => chooseStyle(b.id)}
-              className={`shrink-0 rounded-lg px-3 py-2 text-xs transition-colors ${
+              className={`shrink-0 rounded-lg px-1.5 py-2 text-xs hover:bg-raised lg:px-2 ${
                 b.id === basemap.id
                   ? "is-selected font-medium"
                   : "text-muted hover:bg-raised hover:text-fg"
@@ -768,7 +788,7 @@ export default function TripMap({
 
       {/* --- Legend, only for modes actually on the route ------------------- */}
       {usedModes.length > 0 && (
-        <ul className="absolute bottom-20 start-3 z-[600] flex flex-wrap gap-x-3 gap-y-1 rounded-lg border border-line bg-surface/95 px-3 py-2 shadow-sm">
+        <ul className="absolute bottom-10 start-3 z-[600] flex max-w-[calc(100%-6rem)] flex-wrap gap-x-3 gap-y-1 rounded-lg border border-line bg-surface/95 px-3 py-2 shadow-sm">
           {usedModes.map((mode) => (
             <li
               key={mode}

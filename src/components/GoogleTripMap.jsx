@@ -15,19 +15,20 @@ import { useTheme } from "../lib/theme.js";
 
 // A minimal dark styling so the "Google" basemap choice still respects the
 // app's theme rather than always rendering Google's default light roadmap.
-const DARK_STYLE = [
-  { elementType: "geometry", stylers: [{ color: "#1a1a2e" }] },
-  { elementType: "labels.text.stroke", stylers: [{ color: "#1a1a2e" }] },
-  { elementType: "labels.text.fill", stylers: [{ color: "#8a8aa3" }] },
+const token = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const darkStyle = () => [
+  { elementType: "geometry", stylers: [{ color: token('--c-surface') }] },
+  { elementType: "labels.text.stroke", stylers: [{ color: token('--c-surface') }] },
+  { elementType: "labels.text.fill", stylers: [{ color: token('--c-muted') }] },
   {
     featureType: "road",
     elementType: "geometry",
-    stylers: [{ color: "#2a2a45" }],
+    stylers: [{ color: token('--c-line') }],
   },
   {
     featureType: "water",
     elementType: "geometry",
-    stylers: [{ color: "#0d0c1a" }],
+    stylers: [{ color: token('--c-canvas') }],
   },
   {
     featureType: "poi",
@@ -277,14 +278,14 @@ export default function GoogleTripMap({
         defaultZoom={inDayMode ? 13 : 5}
         gestureHandling="greedy"
         disableDefaultUI={false}
-        styles={theme === "dark" ? DARK_STYLE : undefined}
+        styles={theme === "dark" ? darkStyle() : undefined}
         className="h-full w-full"
       >
         {legs.map((leg) => (
           <GooglePolyline
             key={`casing-${leg.id}`}
             path={leg.points}
-            color="#ffffff"
+            color={token('--color-on-photo')}
             casing
             dashed={leg.dashed}
           />
