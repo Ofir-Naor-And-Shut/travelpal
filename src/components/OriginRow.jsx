@@ -14,7 +14,7 @@ export default function OriginRow({ origin }) {
   const placed = isPlaced(origin);
 
   return (
-    <div className="mb-2 flex items-center gap-2 rounded-card border border-dashed border-line bg-canvas px-3 py-2.5">
+    <div className="mb-2 flex items-center gap-2 rounded-xl border border-line bg-accent-soft px-3 py-2.5">
       <span
         aria-hidden
         className="grid size-7 shrink-0 place-items-center rounded-full border border-line bg-surface text-subtle"

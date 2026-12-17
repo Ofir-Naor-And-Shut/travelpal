@@ -34,7 +34,7 @@ export default function PlanView({
        against this pane's width. Viewport breakpoints were wrong here — with
        the map dragged wide, a 1700px window can leave the pane at 414px, and
        the row would still take the wide layout and crush the name to nothing. */
-    <div className="@container mx-auto max-w-3xl px-5 py-5 md:px-8">
+    <div className="@container mx-auto max-w-4xl px-3 py-3 lg:px-6 lg:py-6">
       {/* Only shown once the row is wide enough to stay on one line. Every
           width here has a twin in DestinationRow so the columns line up. */}
       <div className="mb-2 hidden items-center gap-4 px-3 @[700px]:flex">
@@ -217,11 +217,11 @@ export default function PlanView({
 function EmptyState() {
   const { t } = useI18n();
   return (
-    <div className="glass-card mb-4 flex flex-col items-center gap-2 px-6 py-12 text-center">
+    <div className="empty-panel mb-4">
       <span className="grid size-11 place-items-center rounded-full bg-raised text-subtle">
         <Compass size={20} />
       </span>
-      <p className="text-sm font-medium text-fg">{t("plan.emptyTitle")}</p>
+      <p className="display text-2xl font-medium text-fg">{t("plan.emptyTitle")}</p>
       <p className="max-w-xs text-xs text-muted">{t("plan.emptyBody")}</p>
     </div>
   );

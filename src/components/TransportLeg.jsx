@@ -117,7 +117,7 @@ export default function TransportLeg({ from, to, currency, suggestedKm }) {
                      focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           style={{
             borderColor: `${leadColor}55`,
-            color: leadColor,
+            color: 'var(--c-accent-ink)',
           }}
         >
           <span className="tabular">
@@ -137,8 +137,7 @@ export default function TransportLeg({ from, to, currency, suggestedKm }) {
         </button>
       </div>
 
-      {open && (
-        <div className="mb-2 ms-10 max-w-2xl space-y-2 rounded-lg border border-line bg-raised p-3">
+      <Reveal open={open} className="relative mb-3 max-w-2xl space-y-3 rounded-xl border border-line bg-surface p-3 shadow-sm @[480px]:ms-10">
           <ol className="space-y-2">
             {segments.map((segment, i) => (
               <SegmentRow
@@ -185,8 +184,7 @@ export default function TransportLeg({ from, to, currency, suggestedKm }) {
               {t("transport.useStraight", { km: suggestedKm })}
             </button>
           )}
-        </div>
-      )}
+      </Reveal>
     </div>
   );
 }
@@ -545,3 +543,4 @@ export function DurationInputs({ minutes, onChange, autoFocus }) {
     </div>
   );
 }
+import Reveal from './Reveal.jsx';

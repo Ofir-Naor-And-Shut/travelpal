@@ -63,12 +63,16 @@ export default function DestinationRow({
   const nightWord =
     dest.nights === 1 ? t("plan.night") : t("plan.nightsPlural");
 
+  const reduce = useReducedMotion();
   return (
-    <li
+    <motion.li layout="position"
+      initial={reduce ? false : { opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: isDragging ? -4 : 0, scale: isDragging ? 1.015 : 1 }}
+      transition={{ type: 'spring', stiffness: 490, damping: 38, opacity: {duration: .16, delay: Math.min(index, 5) * .025} }}
       {...dragProps}
       onMouseEnter={() => onHover?.(dest.id)}
       onMouseLeave={() => onHover?.(null)}
-      className={`glass-card relative ${isDragging ? "opacity-40" : ""} ${
+      className={`glass-card relative ${isDragging ? "z-10 shadow-lg" : ""} ${
         active && !isDragging ? "glass-card-active" : ""
       }`}
     >
@@ -82,9 +86,9 @@ export default function DestinationRow({
           }`}
         />
       )}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-3 py-3 @[700px]:flex-nowrap">
+      <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-2 p-3 @[700px]:flex-nowrap @[700px]:gap-4">
         {/* Grip + order badge + name + derived dates */}
-        <div className="flex min-w-0 flex-1 basis-48 items-center gap-2">
+        <div className="relative flex min-w-0 flex-1 basis-full items-center gap-2 @[700px]:basis-48">
           <span
             {...gripProps}
             title={t("plan.dragHint")}
@@ -95,7 +99,7 @@ export default function DestinationRow({
           </span>
           <span
             aria-hidden
-            className={`tabular grid size-7 shrink-0 place-items-center rounded-full border text-xs font-medium transition-colors ${
+            className={`tabular absolute start-3 top-0 z-10 grid size-7 shrink-0 place-items-center rounded-full border text-xs font-medium transition-colors ${
               active
                 ? "border-accent bg-accent text-on-accent"
                 : "border-line-strong bg-surface text-muted"
@@ -103,7 +107,7 @@ export default function DestinationRow({
           >
             {index + 1}
           </span>
-          {dest.photoUrl && dest.photoUrl !== failedPhoto && (
+          {dest.photoUrl && dest.photoUrl !== failedPhoto ? (
             <button
               type="button"
               onClick={() => openLightbox(dest.photoUrl)}
@@ -117,11 +121,16 @@ export default function DestinationRow({
                 onError={() => {
                   setFailedPhoto(dest.photoUrl);
                 }}
-                className="h-12 w-16 object-cover transition-opacity hover:opacity-90"
+                loading="lazy"
+                className="h-24 w-20 object-cover hover:opacity-90 @[480px]:w-28"
               />
             </button>
+          ) : (
+            <span aria-hidden className="photo-panel grid h-24 w-20 shrink-0 place-items-center rounded-lg font-display text-3xl @[480px]:w-28">
+              {Array.from(destName(dest))[0]}
+            </span>
           )}
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1 ps-1">
             <input
               value={destName(dest)}
               // Renaming sets the name for the language on screen only, which
@@ -140,7 +149,7 @@ export default function DestinationRow({
               }}
               aria-label={t("plan.nameLabel", { n: index + 1 })}
               title={t("plan.openDayHint")}
-              className="w-full truncate rounded border-none bg-transparent p-0 text-base font-medium text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/30"
+              className="w-full truncate rounded border-none bg-transparent p-0 font-display text-city font-medium text-fg"
             />
             <p className="tabular truncate text-xs text-muted">
               {formatDay(dest.startDate)} – {formatDay(dest.endDate)}
@@ -162,7 +171,7 @@ export default function DestinationRow({
               {/* Narrow panes keep only the bed icon for the empty prompt —
                   a truncated "Ad…" reads as broken. A real name still shows. */}
               <span
-                className={`truncate ${dest.sleeping?.name ? "" : "hidden @[480px]:inline"}`}
+                className="truncate"
               >
                 {dest.sleeping?.name || t("plan.addAccommodation")}
               </span>
@@ -174,7 +183,7 @@ export default function DestinationRow({
             enough to show the column header, where alignment matters; below
             that the row wraps and natural sizing keeps it compact. */}
         <div className="flex shrink-0 items-center justify-center gap-2 @[700px]:w-29">
-          <div className="flex items-center gap-1.5 rounded-full bg-raised px-1.5 py-1">
+          <div className="flex items-center gap-1 rounded-full bg-raised px-1 py-1">
             <button
               type="button"
               className="stepper-btn !size-6"
@@ -232,12 +241,10 @@ export default function DestinationRow({
         </div>
       </div>
 
-      {accOpen && (
-        <div className="border-t border-line px-3 pb-3 pt-2">
+      <Reveal open={accOpen} className="border-t border-line p-4">
           <DestinationAccommodation dest={dest} />
-        </div>
-      )}
-    </li>
+      </Reveal>
+    </motion.li>
   );
 }
 
@@ -318,3 +325,5 @@ function DestinationAccommodation({ dest }) {
     </section>
   );
 }
+import { motion, useReducedMotion } from 'framer-motion';
+import Reveal from './Reveal.jsx';
