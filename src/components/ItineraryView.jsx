@@ -1,4 +1,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import Reveal from './Reveal.jsx';
+import TripAvatar from './TripAvatar.jsx';
+import { motion, useReducedMotion } from 'framer-motion';
 import { format, isSameDay } from "date-fns";
 import {
   ArrowRight,
@@ -746,6 +749,3 @@ function DoneCheckbox({ checked, onChange, label }) {
     </label>
   );
 }
-import Reveal from './Reveal.jsx';
-import TripAvatar from './TripAvatar.jsx';
-import { motion, useReducedMotion } from 'framer-motion';

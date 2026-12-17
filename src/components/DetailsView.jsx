@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import Sheet from './Sheet.jsx';
+import TripAvatar from './TripAvatar.jsx';
 import {
   Bed,
   Download,
@@ -740,5 +742,3 @@ function DocSlot({ destId, slot, docs, icon: Icon, label, hint }) {
     />
   );
 }
-import Sheet from './Sheet.jsx';
-import TripAvatar from './TripAvatar.jsx';

@@ -6,6 +6,7 @@ import {
   useState,
 } from "react";
 import { ArrowLeft, ArrowRight, Check, Send, X } from "lucide-react";
+import { animate, motion } from 'framer-motion';
 import { markTourSeen, stopTour, useActiveTour } from "../lib/tour.js";
 import { useI18n } from "../lib/i18n.js";
 
@@ -423,4 +424,3 @@ export default function TourGuide({ name, steps, onNavigate }) {
     </div>
   );
 }
-import { animate, motion } from 'framer-motion';

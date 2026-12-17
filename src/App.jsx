@@ -7,8 +7,9 @@ import {
   useState,
 } from "react";
 import { Map as MapIcon } from "lucide-react";
-import { motion, useReducedMotion } from 'framer-motion';
+import { animate, motion, MotionConfig, useReducedMotion } from 'framer-motion';
 import Wordmark from "./components/Wordmark.jsx";
+import Skeleton from './components/Skeleton.jsx';
 import TabNav from "./components/TabNav.jsx";
 import TripHeader from "./components/TripHeader.jsx";
 import PlanView from "./components/PlanView.jsx";
@@ -61,11 +62,23 @@ const MIN_CONTENT_PX = 420;
  * preview can open from any screen.
  */
 export default function App() {
+  const reduced = useReducedMotion();
+  useEffect(() => {
+    if (reduced) return;
+    // Delegate to include dynamically inserted rows and portalled controls.
+    function feedback(event) {
+      const button = event.target.closest('button:enabled');
+      if (!button || event.button !== 0) return;
+      animate(button, {scale: [1, .97, 1]}, {duration: .15, ease: 'easeOut'});
+    }
+    document.addEventListener('pointerdown', feedback);
+    return () => document.removeEventListener('pointerdown', feedback);
+  }, [reduced]);
   return (
-    <>
+    <MotionConfig reducedMotion="user" transition={{ duration: reduced ? 0 : .22, ease: [.22, 1, .36, 1] }}>
       <AppScreens />
       <PhotoLightbox />
-    </>
+    </MotionConfig>
   );
 }
 
@@ -143,7 +156,7 @@ function AppScreens() {
   if (showSplash) {
     return (
       <div className="grid min-h-full place-items-center bg-canvas">
-        <Wordmark className="opacity-60" />
+        <div className="grid justify-items-center gap-4"><Wordmark /><Skeleton className="h-1 w-32" /></div>
       </div>
     );
   }
@@ -194,6 +207,13 @@ function TripEditor({ onBackToTrips }) {
 
   const [activeId, setActiveId] = useState(null);
   const [mapOpen, setMapOpen] = useState(false);
+  useEffect(() => {
+    if (!mapOpen) return;
+    const desktop = window.matchMedia('(min-width: 64rem)');
+    const dock = () => { if (desktop.matches) setMapOpen(false); };
+    desktop.addEventListener('change', dock);
+    return () => desktop.removeEventListener('change', dock);
+  }, [mapOpen]);
   // Set when a destination is double-clicked; cleared once the day scrolls in.
   const [focusDestId, setFocusDestId] = useState(null);
   const [openDayKey, setOpenDayKey] = useState(null);
@@ -352,7 +372,7 @@ function TripEditor({ onBackToTrips }) {
           dragging ? "cursor-col-resize select-none" : ""
         } ${readOnly ? "pointer-events-none select-none opacity-90" : ""}`}
       >
-        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-canvas">
+        <main inert={mapOpen || undefined} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-canvas">
           <TripHeader trip={trip} stats={stats} onBackToTrips={onBackToTrips} />
 
           {!mapOpen && <TabNav active={view} onChange={setView}>
@@ -445,8 +465,9 @@ function TripEditor({ onBackToTrips }) {
 function Placeholder() {
   const { t } = useI18n();
   return (
-    <div className="mx-auto max-w-md px-8 py-20 text-center">
-      <h2 className="text-lg font-medium">{t("nav.discover")}</h2>
+    <div className="empty-panel mx-auto mt-8 max-w-lg">
+      <MapIcon size={36} aria-hidden />
+      <h2 className="display text-3xl font-medium">{t("nav.discover")}</h2>
       <p className="mt-1 text-sm text-muted">{t("discover.body")}</p>
       <p className="mt-4 inline-block rounded-md border border-line px-2 py-0.5 text-xs text-muted">
         {t("misc.comingNext")}

@@ -111,7 +111,7 @@ export default function BudgetView({ trip, destinations, stats }) {
 
         {/* Share-of-total bar: the one chart on this screen. A hairline gap
             between slices keeps adjacent colours from bleeding together. */}
-        <motion.div initial={{scaleX:0}} animate={{scaleX:1}} className="mt-7 flex h-5 origin-left gap-1 overflow-hidden rounded-lg bg-raised rtl:origin-right">
+        <motion.div initial={{scaleX:0}} animate={{scaleX:1}} className="mt-7 flex h-5 gap-1 overflow-hidden rounded-lg bg-raised">
           {summaryCategories.map((cat) => {
             const share = stats.total
               ? (totals[cat.id] / stats.total) * 100

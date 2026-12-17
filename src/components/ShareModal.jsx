@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import Sheet from './Sheet.jsx';
 import { Check, Copy, Send, Trash2, X } from "lucide-react";
 import {
   cancelPendingInvite,
@@ -347,4 +348,3 @@ export default function ShareModal({ trip, onClose }) {
     </Sheet>
   );
 }
-import Sheet from './Sheet.jsx';

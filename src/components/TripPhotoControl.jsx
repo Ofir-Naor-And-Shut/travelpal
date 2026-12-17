@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Image as ImageIcon,
-  Loader2,
   RefreshCw,
   ImageOff,
   Upload,
   ZoomIn,
 } from "lucide-react";
 import TripAvatar from "./TripAvatar.jsx";
+import Skeleton from './Skeleton.jsx';
 import { updateTrip, useCloudMode, useTripRole } from "../lib/store.js";
 import {
   MAX_FILE_BYTES,
@@ -155,10 +155,7 @@ export default function TripPhotoControl({ trip }) {
                 disabled={loading || busy}
                 className="btn-soft w-full justify-start disabled:opacity-60"
               >
-                <RefreshCw
-                  size={16}
-                  className={loading ? "animate-spin" : ""}
-                />
+                {loading ? <Skeleton /> : <RefreshCw size={16} />}
                 {t("header.shufflePhoto")}
               </button>
             )}
@@ -169,7 +166,7 @@ export default function TripPhotoControl({ trip }) {
               className="btn-ghost w-full justify-start disabled:opacity-60"
             >
               {busy ? (
-                <Loader2 size={16} className="animate-spin" />
+                <Skeleton />
               ) : (
                 <Upload size={16} />
               )}

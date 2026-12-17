@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import { motion, useReducedMotion } from 'framer-motion';
+import Reveal from './Reveal.jsx';
 import {
   Bed,
   ChevronDown,
@@ -168,8 +170,6 @@ export default function DestinationRow({
               }`}
             >
               <Bed size={14} className="shrink-0 text-subtle" />
-              {/* Narrow panes keep only the bed icon for the empty prompt —
-                  a truncated "Ad…" reads as broken. A real name still shows. */}
               <span
                 className="truncate"
               >
@@ -325,5 +325,3 @@ function DestinationAccommodation({ dest }) {
     </section>
   );
 }
-import { motion, useReducedMotion } from 'framer-motion';
-import Reveal from './Reveal.jsx';

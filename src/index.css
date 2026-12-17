@@ -48,6 +48,10 @@
    `dark:` twin.
    --------------------------------------------------------------------------- */
 :root {
+  --google-blue: #4285f4;
+  --google-green: #34a853;
+  --google-yellow: #fbbc05;
+  --google-red: #ea4335;
   /* A warm off-white page — paper rather than screen grey — with pure white
      cards lifted off it by soft, layered shadows. Every text pair here is
      measured at 4.5:1 or better against the surfaces it sits on. */
@@ -229,7 +233,7 @@
   button, a, input, select, textarea { touch-action: manipulation; }
   input, textarea { min-inline-size: 0; }
   button svg { flex-shrink: 0; }
-  button:enabled:hover { color: var(--c-accent-ink); }
+  button:enabled:hover { background-color: var(--c-raised); }
   button:enabled:active { opacity: .83; }
 
   /* Cards you can open: they rise a touch on hover (shadow only — no
@@ -330,7 +334,7 @@
   }
   .photo-caption {
     @apply absolute inset-x-0 bottom-0 z-10 px-5 pb-6 pt-20 text-on-photo lg:px-8 lg:pb-8;
-    background: linear-gradient(transparent, color-mix(in srgb,var(--color-photo-shade) 78%,transparent) 45%,var(--color-photo-shade));
+    background: linear-gradient(transparent, color-mix(in srgb,var(--color-photo-shade) 72%,transparent) 5rem,var(--color-photo-shade));
   }
   .empty-panel { @apply grid min-h-60 place-content-center justify-items-center gap-3 rounded-2xl bg-accent-soft px-6 py-10 text-center text-accent-ink; }
   .sheet { @apply w-full rounded-t-2xl border border-line bg-surface p-6 shadow-lg lg:rounded-2xl; }
@@ -339,14 +343,21 @@
 dialog::backdrop { background: var(--c-scrim); backdrop-filter: blur(6px); }
 body:has(dialog[open]) { overflow: hidden; }
 @media (width < 64rem) {
-  :is(button,select,input:not([type=file],[type=hidden],[type=checkbox]),a.btn-soft) {
+  :is(button:not(.photo-panel),select,input:not([type=file],[type=hidden],[type=checkbox]),a.btn-soft) {
     min-block-size: 44px;
     min-inline-size: 44px;
   }
-  input:not([type=checkbox],[type=file]), textarea,select { font-size: max(1rem, 1em); }
-  input[type=checkbox] { position: relative; }
-  input[type=checkbox]::after { content:''; position:absolute; inset:-14px; }
+  input:not([type=checkbox],[type=file],.text-city), textarea,select { font-size: 1rem; }
+  label:has(>input[type=checkbox]) { min-inline-size:44px; min-block-size:44px; }
 }
+html[dir=rtl] input[type=email] { text-align: end; }
+.day-content { container-type: inline-size; }
+@container (width < 32rem) {
+  .day-content :is(.order-3,.order-4).basis-full { flex-basis:100%; order:4; }
+  .day-content .basis-full > label { flex: 1; }
+}
+[data-theme=dark] .leg-badge { color: var(--c-fg) !important; }
+[data-theme=dark] .map-paper .leaflet-overlay-pane path[stroke-width="4"] { filter: brightness(1.65); }
 
 /* --- Leaflet overrides so the map reads as part of the app ---------------- */
 .leaflet-container {
@@ -632,15 +643,6 @@ body:has(dialog[open]) { overflow: hidden; }
 [dir="rtl"] .tour-back-icon,
 [dir="rtl"] .tour-fwd-icon {
   transform: scaleX(-1);
-}
-
-@keyframes tour-fade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
 }
 
 /* Respect users who ask for less motion: no glide, no flight. */

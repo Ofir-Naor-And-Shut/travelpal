@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import Reveal from './Reveal.jsx';
 import {
   Bus,
   Car,
@@ -543,4 +544,3 @@ export function DurationInputs({ minutes, onChange, autoFocus }) {
     </div>
   );
 }
-import Reveal from './Reveal.jsx';

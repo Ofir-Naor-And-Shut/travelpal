@@ -339,6 +339,15 @@ export default function TripMap({
   // Bumped by the recenter button to re-run the same fit-to-route effect
   // FitBounds already does on route changes, without duplicating its logic.
   const [refitNonce, setRefitNonce] = useState(0);
+  const overlayOpen = Boolean(onClose);
+  useEffect(() => {
+    if (!overlayOpen) return;
+    const onKey = event => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose, overlayOpen]);
 
   // Google only shows up as a choice once a key is configured — same
   // graceful-degradation rule the search inputs follow.
@@ -597,6 +606,7 @@ export default function TripMap({
             .filter((leg) => leg.badge)
             .map((leg) => (
               <Marker
+                title={t(`mode.${leg.mode}`)}
                 key={`badge-${leg.id}`}
                 position={leg.midpoint}
                 icon={leg.badge}
@@ -721,6 +731,7 @@ export default function TripMap({
           <button
             type="button"
             onClick={onClose}
+            autoFocus
             aria-label={t("map.close")}
             className="grid size-9 shrink-0 place-items-center rounded-lg border border-line bg-surface text-fg shadow-sm transition-colors hover:bg-raised lg:hidden"
           >

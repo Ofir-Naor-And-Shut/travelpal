@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { motion } from 'framer-motion';
 import {
   Check,
   Download,
@@ -198,4 +199,3 @@ export default function TripMenu({ trip, onBackToTrips }) {
     </div>
   );
 }
-import { motion } from 'framer-motion';

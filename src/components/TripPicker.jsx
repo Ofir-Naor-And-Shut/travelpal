@@ -5,13 +5,13 @@ import {
   Check,
   HelpCircle,
   ImagePlus,
-  Loader2,
   LogOut,
   Plus,
   Trash2,
   X,
 } from "lucide-react";
 import AppControls from "./AppControls.jsx";
+import Skeleton from './Skeleton.jsx';
 import RouteSketch from "./RouteSketch.jsx";
 import TripAvatar from "./TripAvatar.jsx";
 import TourGuide from "./TourGuide.jsx";
@@ -402,7 +402,7 @@ function CoverUpload({ trip, cloudMode, className }) {
         className={`${className} disabled:cursor-progress`}
       >
         {busy ? (
-          <Loader2 size={14} className="animate-spin" />
+          <Skeleton />
         ) : (
           <ImagePlus size={14} />
         )}

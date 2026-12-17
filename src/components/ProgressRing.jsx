@@ -1,3 +1,5 @@
+import { motion, useReducedMotion } from 'framer-motion';
+
 export default function ProgressRing({
   value,
   total,
@@ -52,4 +54,3 @@ export default function ProgressRing({
     </div>
   );
 }
-import { motion, useReducedMotion } from 'framer-motion';

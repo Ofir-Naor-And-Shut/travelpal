@@ -5,14 +5,11 @@ import '@fontsource-variable/fraunces'
 import '@fontsource-variable/frank-ruhl-libre'
 import '@fontsource-variable/dm-sans'
 import '@fontsource-variable/heebo'
-import { MotionConfig } from 'framer-motion'
 import './index.css'
 import App from './App.jsx'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <MotionConfig reducedMotion="user" transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}>
-      <App />
-    </MotionConfig>
+    <App />
   </StrictMode>,
 )

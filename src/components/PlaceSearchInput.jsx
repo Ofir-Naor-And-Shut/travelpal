@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Loader2, MapPin } from "lucide-react";
+import { Check, MapPin } from "lucide-react";
+import Skeleton from './Skeleton.jsx';
 import { searchNearby } from "../lib/places.js";
 import {
   autocompleteGooglePlaces,
@@ -157,7 +158,7 @@ export default function PlaceSearchInput({
         />
         <span className="pointer-events-none absolute inset-y-0 end-1.5 grid place-items-center">
           {loading ? (
-            <Loader2 size={12} className="animate-spin text-subtle" />
+            <Skeleton />
           ) : (
             // A tick, not a pin: the station is a recognised place, but it
             // does not appear on the map or affect the route line.

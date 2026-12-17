@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Loader2, MapPin, Search } from "lucide-react";
+import { MapPin, Search } from "lucide-react";
+import Skeleton from './Skeleton.jsx';
 import { searchLocal, searchRemote } from "../lib/places.js";
 import {
   autocompleteGooglePlaces,
@@ -151,7 +152,7 @@ export default function DestinationSearch({ onSelect, placeholder, label }) {
 
   return (
     <div ref={boxRef} className="relative">
-      <div className="flex items-center gap-2 rounded-lg border border-transparent bg-raised px-3 py-2.5 focus-within:border-accent focus-within:bg-surface focus-within:ring-2 focus-within:ring-accent/20">
+      <div className="flex items-center gap-3 rounded-xl border border-line-strong bg-surface px-4 py-1 shadow-xs focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20 lg:py-3">
         <Search size={16} className="shrink-0 text-subtle" />
         <input
           value={query}
@@ -169,7 +170,7 @@ export default function DestinationSearch({ onSelect, placeholder, label }) {
           className="w-full bg-transparent text-sm text-fg placeholder:text-subtle focus:outline-none"
         />
         {loading && (
-          <Loader2 size={16} className="shrink-0 animate-spin text-subtle" />
+          <Skeleton className="h-4 w-16" />
         )}
       </div>
 

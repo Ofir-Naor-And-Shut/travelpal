@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   Clock,
   Globe,
-  Loader2,
   MapPin,
   Phone,
   Search,
@@ -18,6 +17,7 @@ import {
   searchGooglePlaces,
 } from "../lib/googlePlaces.js";
 import { useI18n } from "../lib/i18n.js";
+import Skeleton from './Skeleton.jsx';
 
 /**
  * Two search sources behind one box.
@@ -210,7 +210,7 @@ export default function AttractionSearch({ center, onSelect }) {
           className="w-full bg-transparent text-sm text-fg placeholder:text-subtle focus:outline-none"
         />
         {loading && (
-          <Loader2 size={16} className="shrink-0 animate-spin text-subtle" />
+          <Skeleton className="h-4 w-12" />
         )}
       </div>
 
@@ -239,7 +239,7 @@ export default function AttractionSearch({ center, onSelect }) {
 
       {loadingBiz && (
         <p className="mt-2 flex items-center gap-1.5 text-xs text-muted">
-          <Loader2 size={14} className="animate-spin" />
+          <Skeleton className="h-4 w-16" />
           {t("biz.loading")}
         </p>
       )}
