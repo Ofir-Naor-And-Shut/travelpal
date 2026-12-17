@@ -7,6 +7,7 @@ export default function ProgressRing({
   label,
 }) {
   const radius = (size - stroke) / 2;
+  const reduced = useReducedMotion();
   const circumference = 2 * Math.PI * radius;
   const ratio = total > 0 ? Math.min(1, value / total) : 0;
   // Small rings (the mobile budget widget) are too small to hold "12/12" at a
@@ -29,17 +30,18 @@ export default function ProgressRing({
           strokeWidth={stroke}
           className="stroke-line"
         />
-        <circle
+        <motion.circle
           cx={size / 2}
           cy={size / 2}
           r={radius}
           fill="none"
           strokeWidth={stroke}
           strokeLinecap="round"
+          initial={{strokeDashoffset: circumference}}
+          animate={{strokeDashoffset: circumference * (1 - ratio)}}
+          transition={{duration: reduced ? 0 : .32}}
           strokeDasharray={circumference}
-          strokeDashoffset={circumference * (1 - ratio)}
           className={over ? "stroke-subtle" : "stroke-accent"}
-          style={{ transition: "stroke-dashoffset .35s var(--ease-out)" }}
         />
       </svg>
       {showCount && (
@@ -50,3 +52,4 @@ export default function ProgressRing({
     </div>
   );
 }
+import { motion, useReducedMotion } from 'framer-motion';

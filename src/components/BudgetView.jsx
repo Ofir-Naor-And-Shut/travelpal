@@ -1,4 +1,6 @@
-import { Flag, Home } from "lucide-react";
+import { Bed, CalendarCheck, Flag, Home, Landmark, Receipt, Route } from "lucide-react";
+import { animate, motion, useReducedMotion } from 'framer-motion';
+import { useEffect, useRef } from 'react';
 import {
   dayKey,
   destinationCost,
@@ -12,10 +14,26 @@ import {
 import { formatMoney } from "../lib/money.js";
 import { useI18n } from "../lib/i18n.js";
 
-/* The share bar has to tell the categories apart, so each keeps its own
-   category colour (see --color-cat-* in index.css): sleeping carries the
-   brand, transport the map's rail teal, the smaller two quieter ochre and
-   clay. */
+const categoryIcons = { sleeping: Bed, transport: Route, attractions: Landmark, reservations: CalendarCheck, general: Receipt };
+
+function Amount({ value, currency }) {
+  const reduced = useReducedMotion();
+  const { lang } = useI18n();
+  const output = useRef(null);
+  const last = useRef(0);
+  const formatted = formatMoney(value, currency);
+  useEffect(() => {
+    const animation = animate(last.current, value, {
+      duration: reduced ? 0 : .32, ease: 'easeOut',
+      onUpdate(amount) {
+        last.current = amount;
+        output.current.textContent = formatMoney(amount === value ? value : Math.round(amount), currency);
+      },
+    });
+    return () => animation.stop();
+  }, [value, currency, lang, reduced]);
+  return <span className="relative inline-block"><span className="opacity-0">{formatted}</span><span aria-hidden ref={output} className="absolute inset-0 whitespace-nowrap">{formatted}</span></span>;
+}
 const CATEGORIES = [
   { id: "sleeping", key: "budget.sleeping", color: "var(--color-cat-sleeping)" },
   { id: "transport", key: "budget.transport", color: "var(--color-cat-transport)" },
@@ -69,18 +87,18 @@ export default function BudgetView({ trip, destinations, stats }) {
   const th = "px-4 py-3 text-end text-xs font-medium text-subtle";
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4 px-5 py-6 md:px-8">
-      <section className="card p-6">
+    <div className="mx-auto max-w-5xl space-y-6 px-3 py-4 lg:px-8 lg:py-10">
+      <section className="card p-5 lg:p-9">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h2 className="col-head">{t("budget.total")}</h2>
-            <p className="tabular mt-2 text-4xl font-medium leading-none text-fg">
-              {formatMoney(stats.total, currency)}
+            <p className="tabular mt-2 text-display font-medium text-accent">
+              <Amount value={stats.total} currency={currency} />
             </p>
           </div>
           <div className="tabular text-end text-sm text-muted">
             <span className="block text-base font-medium text-fg">
-              {formatMoney(perNight, currency)}
+              <Amount value={perNight} currency={currency} />
             </span>
             {t("budget.perNight")}
             {stats.unplannedNights > 0 && (
@@ -93,7 +111,7 @@ export default function BudgetView({ trip, destinations, stats }) {
 
         {/* Share-of-total bar: the one chart on this screen. A hairline gap
             between slices keeps adjacent colours from bleeding together. */}
-        <div className="mt-6 flex h-3 gap-0.5 overflow-hidden rounded-full bg-raised">
+        <motion.div initial={{scaleX:0}} animate={{scaleX:1}} className="mt-7 flex h-5 origin-left gap-1 overflow-hidden rounded-lg bg-raised rtl:origin-right">
           {summaryCategories.map((cat) => {
             const share = stats.total
               ? (totals[cat.id] / stats.total) * 100
@@ -107,24 +125,21 @@ export default function BudgetView({ trip, destinations, stats }) {
               />
             );
           })}
-        </div>
+        </motion.div>
 
-        <ul className="mt-6 grid gap-x-8 sm:grid-cols-2">
+        <ul className="mt-5 grid gap-x-10 lg:grid-cols-2">
           {summaryCategories.map((cat) => {
+            const Icon = categoryIcons[cat.id];
             const share = stats.total
               ? Math.round((totals[cat.id] / stats.total) * 100)
               : 0;
             return (
               <li
                 key={cat.id}
-                className="flex h-10 items-center gap-3 border-b border-line text-sm"
+                className="flex min-h-14 items-center gap-2 border-b border-line text-sm"
               >
-                <span
-                  aria-hidden
-                  className="size-2.5 shrink-0 rounded-full"
-                  style={{ background: cat.color }}
-                />
-                <span className="min-w-0 flex-1 truncate text-muted">
+                <Icon size={18} aria-hidden className="shrink-0" style={{ color: cat.color }} />
+                <span className="min-w-0 flex-1 text-fg">
                   {t(cat.key)}
                 </span>
                 <span className="tabular shrink-0 text-xs text-subtle">
@@ -140,7 +155,7 @@ export default function BudgetView({ trip, destinations, stats }) {
       </section>
 
       <section className="card overflow-hidden">
-        <h2 className="col-head border-b border-line px-6 py-3">
+        <h2 className="display border-b border-line px-5 py-5 text-2xl">
           {t("budget.byDestination")}
         </h2>
 
@@ -150,7 +165,7 @@ export default function BudgetView({ trip, destinations, stats }) {
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[620px] text-start text-sm">
+            <table className="w-full min-w-[620px] text-start text-sm max-lg:[&_tr>*:first-child]:sticky max-lg:[&_tr>*:first-child]:start-0 max-lg:[&_tr>*:first-child]:bg-surface max-lg:[&_tr>*:first-child]:px-3">
               <thead>
                 <tr className="border-b border-line">
                   <th className="px-6 py-3 text-start text-xs font-medium text-subtle">
