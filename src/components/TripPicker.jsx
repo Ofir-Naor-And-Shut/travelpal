@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { motion, useReducedMotion } from 'framer-motion';
 import { differenceInCalendarDays, format, parseISO } from "date-fns";
 import {
   Check,
@@ -56,6 +57,7 @@ function statusOf(trip) {
  * route from the registry's slim list of placed stops.
  */
 export default function TripPicker({ onSelect }) {
+  const reduce = useReducedMotion();
   const { t, dateLocale } = useI18n();
   const { trips } = useTripList();
   const invitations = useTripInvitations();
@@ -115,7 +117,7 @@ export default function TripPicker({ onSelect }) {
   return (
     <div className="min-h-full bg-canvas">
       <header className="border-b border-line bg-surface">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-5 md:px-8">
+        <div className="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center justify-between gap-2 px-gutter py-2 lg:min-h-20">
           <Wordmark compact />
           <div className="flex items-center gap-2">
             <span data-tour="account" className="inline-flex">
@@ -137,7 +139,7 @@ export default function TripPicker({ onSelect }) {
         </div>
       </header>
 
-      <div className="mx-auto max-w-6xl px-5 pb-16 pt-8 md:px-8 lg:pt-12">
+      <div className="mx-auto max-w-7xl px-gutter pb-16 pt-8 lg:pt-16">
         {invitations.length > 0 && (
           <section className="mb-12">
             <h2 className="text-lg font-medium text-fg">
@@ -202,7 +204,7 @@ export default function TripPicker({ onSelect }) {
 
         <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-medium text-fg md:text-3xl">
+            <h1 className="text-display font-medium text-fg">
               {t("picker.title")}
             </h1>
             <p className="mt-1 text-sm text-muted">{t("picker.subtitle")}</p>
@@ -241,56 +243,64 @@ export default function TripPicker({ onSelect }) {
         </header>
 
         {visibleTrips.length === 0 && (
-          <p className="rounded-card border border-dashed border-line-strong px-6 py-12 text-center text-sm text-muted">
-            {t(filter === "past" ? "picker.emptyPast" : "picker.emptyUpcoming")}
-          </p>
+          <div className="photo-panel flex min-h-80 flex-col justify-end lg:min-h-[26rem]">
+            <img alt="" src="/venice.jpg" loading="lazy" className="absolute inset-0 size-full object-cover" />
+            <div className="photo-caption">
+              <p className="display max-w-lg text-2xl lg:text-4xl">{t(filter === "past" ? "picker.emptyPast" : "picker.emptyUpcoming")}</p>
+              <button className="btn-soft mt-4" onClick={() => setFilter(filter === 'past' ? 'upcoming' : 'past')}>
+                {t(filter === 'past' ? 'picker.filterUpcoming' : 'picker.filterPast')}
+              </button>
+            </div>
+          </div>
         )}
 
         <ul
           data-tour="trip-grid"
-          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+          className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,21rem),1fr))] gap-6 lg:grid-cols-3"
         >
-          {visibleTrips.map((trip) => {
+          {visibleTrips.map((trip, index) => {
             const { dates, detail } = meta(trip);
             const tripStatus = statusOf(trip);
             return (
-              <li key={trip.id} className="relative">
+              <motion.li key={trip.id} className="relative first:lg:col-span-2 only:lg:col-span-full"
+                initial={reduce ? false : {opacity:0,y:10}} animate={{opacity:1,y:0}}
+                transition={{duration:.24,delay:Math.min(index,4)*.035}} whileHover={{y:-3}}>
                 <button
                   type="button"
                   onClick={() => onSelect(trip.id)}
                   aria-label={t("picker.open", { name: trip.title })}
-                  className="card card-interactive group block h-full w-full p-2 text-start
+                  className="photo-panel block h-full min-h-72 w-full text-start shadow-md lg:min-h-96
                              focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 >
-                  <div className="relative h-32 overflow-hidden rounded-md bg-raised">
+                  <motion.div className="absolute inset-0" whileHover={{scale:1.035}} transition={{duration:.32}}>
                     <TripAvatar
                       trip={trip}
                       cover
-                      fallback={<RouteSketch stops={trip.stops} />}
+                      fallback={<RouteSketch stops={trip.stops} className="mt-8 h-1/2" />}
                     />
+                  </motion.div>
                     <span
-                      className={`absolute start-2 top-2 rounded-md px-1.5 py-0.5 text-2xs font-medium ${STATUS_STYLE[tripStatus]}`}
+                      className={`absolute start-4 top-4 rounded-full px-3 py-1.5 text-xs font-semibold ${STATUS_STYLE[tripStatus]}`}
                     >
                       {t(
                         `picker.status${tripStatus[0].toUpperCase()}${tripStatus.slice(1)}`,
                       )}
                     </span>
-                  </div>
-                  <div className="px-3 pb-3 pt-3">
+                  <div className="photo-caption">
                     <span className="flex items-center gap-2">
-                      <span className="truncate text-base font-medium text-fg">
+                      <span className="display line-clamp-2 text-3xl font-medium lg:text-4xl">
                         {trip.title}
                       </span>
                       {trip.role === "editor" && (
-                        <span className="shrink-0 rounded border border-line px-1.5 text-2xs text-muted">
+                        <span className="shrink-0 rounded border border-line px-1.5 text-xs">
                           {t("picker.sharedBadge")}
                         </span>
                       )}
                     </span>
-                    <span className="tabular mt-1 block text-sm text-muted">
+                    <span className="tabular mt-3 block text-base">
                       {dates}
                     </span>
-                    <span className="tabular mt-0.5 block text-xs text-subtle">
+                    <span className="tabular mt-1 block text-sm">
                       {detail}
                     </span>
                   </div>
@@ -326,7 +336,7 @@ export default function TripPicker({ onSelect }) {
                     </button>
                   )}
                 </div>
-              </li>
+              </motion.li>
             );
           })}
         </ul>

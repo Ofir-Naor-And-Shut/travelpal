@@ -69,6 +69,8 @@ export default function TripAvatar({
       return (
         <img
           src={url}
+          loading="lazy"
+          decoding="async"
           alt=""
           aria-hidden
           onError={onError}
@@ -79,6 +81,7 @@ export default function TripAvatar({
     return (
       <img
         src={url}
+        loading="lazy"
         alt=""
         aria-hidden
         onError={onError}

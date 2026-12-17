@@ -145,7 +145,7 @@ const STRINGS = {
     "auth.setPasswordSaving": "Saving…",
 
     // trip picker (the landing screen after signing in)
-    "picker.title": "Your trips",
+    "picker.title": "Your journeys",
     "picker.subtitle": "Open a trip to keep planning, or start a new one",
     "picker.stops": "{count} stops",
     "picker.noStops": "No stops yet",
@@ -688,7 +688,7 @@ const STRINGS = {
     "auth.setPasswordSaving": "שומר…",
 
     // trip picker (the landing screen after signing in)
-    "picker.title": "הטיולים שלך",
+    "picker.title": "המסעות שלך",
     "picker.subtitle": "פתיחת טיול להמשך התכנון, או התחלה של טיול חדש",
     "picker.stops": "{count} עצירות",
     "picker.noStops": "עוד אין עצירות",
