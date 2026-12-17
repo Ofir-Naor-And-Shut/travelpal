@@ -9,11 +9,11 @@ export default function Wordmark({ className = "", compact = false }) {
   const { t } = useI18n();
   return (
     <span
-      className={`inline-flex items-center gap-2 text-base font-medium text-fg ${className}`}
+      className={`inline-flex items-center gap-2 font-display text-2xl font-medium tracking-tight text-accent ${className}`}
     >
       <svg
         viewBox="10 10 28 28"
-        className="size-5 shrink-0"
+        className="size-8 shrink-0 rounded-full bg-accent p-1.5 text-on-accent rtl:-scale-x-100"
         fill="none"
         stroke="currentColor"
         strokeWidth={2.4}

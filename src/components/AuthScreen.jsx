@@ -174,7 +174,7 @@ export default function AuthScreen() {
 
   return (
     <div className="flex min-h-full flex-col bg-canvas">
-      <header className="flex h-14 shrink-0 items-center justify-between gap-3 px-5 md:px-8">
+      <header className="mx-auto flex h-16 w-full max-w-7xl shrink-0 items-center justify-between gap-3 px-gutter lg:h-20">
         <Wordmark />
         <AppControls />
       </header>
@@ -183,19 +183,22 @@ export default function AuthScreen() {
           route. From lg the route moves under the headline and the form takes
           its own column. */}
       <main
-        className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 content-center gap-8 px-5 pb-16 pt-8
-                   md:px-8 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-x-16 lg:gap-y-10 lg:pb-24"
+        className="mx-auto grid w-full max-w-7xl flex-1 grid-cols-1 content-center items-center gap-4 px-gutter pb-6 lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-x-16 lg:pb-12"
       >
-        <div className="lg:col-start-1 lg:row-start-1">
-          <h1 className="text-3xl font-medium leading-tight text-fg md:text-4xl lg:text-5xl lg:leading-[1.08] lg:rtl:leading-tight">
+        <div className="photo-panel h-[clamp(9rem,21svh,16rem)] lg:col-start-1 lg:row-span-2 lg:h-full lg:min-h-[38rem]">
+          <img src="/venice.jpg" alt="" fetchPriority="high" className="absolute inset-0 size-full object-cover" />
+          <div className="photo-caption lg:pb-14 lg:ps-12 lg:pt-52">
+          <h1 className="max-w-xl text-3xl font-medium leading-tight lg:text-display">
             {t("auth.headline")}
           </h1>
-          <p className="mt-4 max-w-xl text-base text-muted lg:text-lg">
+          <p className="mt-5 hidden max-w-md text-lg lg:block">
             {t("auth.tagline")}
           </p>
+          </div>
         </div>
 
-        <figure className="card p-2 lg:col-start-1 lg:row-start-2 lg:self-start">
+        <details className="order-last mx-auto w-full max-w-md lg:col-start-2 lg:row-start-2 lg:self-start">
+          <summary className="min-h-11 cursor-pointer text-center text-sm font-medium text-muted">{t('auth.demoTrip')}</summary>
           <div className="grid items-center gap-2 rounded-md bg-raised p-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <RouteSketch
               stops={demoStops}
@@ -234,9 +237,10 @@ export default function AuthScreen() {
               ))}
             </ol>
           </div>
-        </figure>
+        </details>
 
-        <section className="card w-full self-center p-6 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <section className="mx-auto w-full max-w-md self-center py-2 lg:col-start-2 lg:row-start-1 lg:py-8">
+          {!sent && <h2 className="display mb-2 text-2xl lg:text-4xl">{t(mode === 'signup' ? 'auth.signUp' : mode === 'forgot' ? 'auth.forgotPassword' : 'auth.passwordSignIn')}</h2>}
           {!sent && (
             <p className="mb-5 text-sm text-muted">{t("auth.welcomeSubtitle")}</p>
           )}
@@ -299,7 +303,6 @@ export default function AuthScreen() {
                 type="email"
                 inputMode="email"
                 autoComplete="email"
-                autoFocus
                 dir="ltr"
                 className="field h-11 text-start"
                 placeholder={t("auth.emailPlaceholder")}
@@ -462,7 +465,7 @@ export default function AuthScreen() {
             </div>
           )}
 
-          <div className="mt-6 border-t border-line pt-5">
+          <div className="mt-2 border-t border-line pt-3 lg:mt-6 lg:pt-5">
             <button
               type="button"
               className="btn-soft h-11 w-full"

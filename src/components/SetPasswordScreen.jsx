@@ -47,12 +47,12 @@ export default function SetPasswordScreen() {
         <AppControls />
       </div>
 
-      <div className="card w-full max-w-sm p-6">
+      <div className="card mt-10 w-full max-w-md overflow-hidden p-6 lg:p-9">
         <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 grid size-10 place-items-center rounded-lg bg-raised text-muted">
+          <div className="mx-auto mb-5 grid size-14 place-items-center rounded-full bg-accent-soft text-accent-ink">
             <KeyRound size={20} />
           </div>
-          <h1 className="text-xl font-medium text-fg">
+          <h1 className="text-3xl font-medium text-fg">
             {t("auth.setPasswordTitle")}
           </h1>
           <p className="mt-1 text-sm text-muted">{t("auth.setPasswordBody")}</p>
