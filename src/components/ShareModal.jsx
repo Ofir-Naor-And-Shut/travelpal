@@ -56,11 +56,6 @@ export default function ShareModal({ trip, onClose }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trip.id]);
 
-  useEffect(() => {
-    const onKey = (e) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
 
   const submitInvite = async (e) => {
     e.preventDefault();
@@ -144,35 +139,26 @@ export default function ShareModal({ trip, onClose }) {
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[1000] grid place-items-center bg-scrim p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label={t("nav.share")}
-      onClick={onClose}
-    >
-      <div
-        className="flex max-h-full w-full max-w-md flex-col overflow-hidden rounded-card bg-surface"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between gap-4 border-b border-line px-4 py-3">
+    <Sheet label={t('nav.share')} onClose={onClose}>
+      {close => <>
+        <div className="flex items-center justify-between gap-4 bg-accent-soft p-6">
           <div className="min-w-0">
-            <p className="truncate text-sm font-medium text-fg">
+            <p className="display text-2xl font-medium text-fg">
               {t("nav.share")}
             </p>
-            <p className="truncate text-xs text-muted">{t("share.subtitle")}</p>
+            <p className="mt-1 text-sm text-muted">{t("share.subtitle")}</p>
           </div>
           <button
             type="button"
             className="btn-ghost !px-2"
-            onClick={onClose}
+            onClick={close}
             aria-label={t("share.close")}
           >
             <X size={18} />
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-4">
+        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-5 lg:p-6">
           {loadError && (
             <p role="alert" className="text-sm text-danger">
               {t("share.loadError")}
@@ -193,6 +179,8 @@ export default function ShareModal({ trip, onClose }) {
               <input
                 type="email"
                 inputMode="email"
+                dir="ltr"
+                aria-label={t('share.emailPlaceholder')}
                 autoComplete="email"
                 className="field flex-1"
                 placeholder={t("share.emailPlaceholder")}
@@ -302,6 +290,7 @@ export default function ShareModal({ trip, onClose }) {
                 type="text"
                 className="field flex-1"
                 placeholder={t("share.labelPlaceholder")}
+                aria-label={t('share.labelPlaceholder')}
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
               />
@@ -354,7 +343,8 @@ export default function ShareModal({ trip, onClose }) {
             </ul>
           </section>
         </div>
-      </div>
-    </div>
+      </>}
+    </Sheet>
   );
 }
+import Sheet from './Sheet.jsx';

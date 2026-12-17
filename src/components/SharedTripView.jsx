@@ -22,7 +22,7 @@ import { useI18n } from "../lib/i18n.js";
  * store and its mutation functions.
  */
 export default function SharedTripView({ token }) {
-  const { t } = useI18n();
+  const { t, dateLocale } = useI18n();
   const [state, setState] = useState({ status: "loading", trip: null });
 
   useEffect(() => {
@@ -81,7 +81,7 @@ export default function SharedTripView({ token }) {
 
   return (
     <div className="min-h-full bg-canvas">
-      <div className="mx-auto max-w-3xl px-5 py-8 md:px-8">
+      <div className="mx-auto max-w-5xl px-gutter py-5 lg:py-10">
         <div className="mb-6 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Wordmark />
@@ -92,25 +92,27 @@ export default function SharedTripView({ token }) {
           <AppControls />
         </div>
 
-        <header className="mb-8">
-          <h1 className="flex items-center gap-2 text-2xl font-medium text-fg md:text-3xl">
-            <span className="truncate">{trip.title}</span>
-            <TripAvatar trip={trip} size={24} fallback={null} />
+        <header className="photo-panel mb-10 h-64 lg:h-96">
+          <TripAvatar trip={trip} cover fallback={null} />
+          <div className="photo-caption">
+          <h1 className="line-clamp-2 text-display font-medium">
+            <bdi>{trip.title}</bdi>
           </h1>
-          <p className="tabular mt-1 text-sm text-muted">
-            {format(parseISO(trip.startDate), "dd/MM/yy")} –{" "}
-            {format(parseISO(trip.endDate), "dd/MM/yy")}
+          <p className="tabular mt-3 text-base">
+            {format(parseISO(trip.startDate), 'PP', { locale: dateLocale })} –{" "}
+            {format(parseISO(trip.endDate), 'PP', { locale: dateLocale })}
           </p>
+          </div>
         </header>
 
         <section className="mb-8">
           <h2 className="col-head mb-3">
             {t("tab.destinations")}
           </h2>
-          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {destinations.map((d) => (
               <li key={d.id} className="card p-4">
-                <p className="truncate font-medium text-fg">
+                <p className="display truncate text-city font-medium text-fg">
                   {destName(d)}
                   {d.country ? `, ${d.country}` : ""}
                 </p>
