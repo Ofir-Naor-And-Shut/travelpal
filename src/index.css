@@ -336,7 +336,8 @@
   .sheet { @apply w-full rounded-t-2xl border border-line bg-surface p-6 shadow-lg lg:rounded-2xl; }
 }
 :focus-visible { outline: 2px solid var(--c-accent) !important; outline-offset: 2px; }
-[role=dialog][aria-modal=true] { backdrop-filter: blur(5px); }
+dialog::backdrop { background: var(--c-scrim); backdrop-filter: blur(6px); }
+body:has(dialog[open]) { overflow: hidden; }
 @media (width < 64rem) {
   :is(button,select,input:not([type=file],[type=hidden],[type=checkbox]),a.btn-soft) {
     min-block-size: 44px;

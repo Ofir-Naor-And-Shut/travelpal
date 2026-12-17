@@ -209,16 +209,21 @@ function DestinationDetails({ trip, dest, index }) {
     <>
       <div role="tabpanel" className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="flex flex-col gap-6 lg:col-span-7">
-          <section className="card p-5">
-            <h2 className="text-xl font-medium text-fg">{destName(dest)}</h2>
-            <p className="tabular mt-1 text-sm text-muted">
+          <section className="card overflow-hidden">
+            <div className="photo-panel h-48 rounded-none lg:h-64">
+              <TripAvatar trip={dest} cover fallback={null} />
+              <div className="photo-caption">
+            <h2 className="display truncate text-4xl font-medium lg:text-5xl"><bdi>{destName(dest)}</bdi></h2>
+            <p className="tabular mt-2 text-sm">
               {t("details.stop", { n: index + 1 })} ·{" "}
               {formatDay(dest.startDate)} – {formatDay(dest.endDate)} ·{" "}
               {dest.nights}{" "}
               {dest.nights === 1 ? t("plan.night") : t("plan.nightsPlural")}
             </p>
 
-            <div className="mt-4 grid grid-cols-2 gap-4 border-t border-line pt-4">
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4 p-5">
               <div className="min-w-0">
                 <span className="text-xs text-subtle">
                   {t("details.accommodation")}
@@ -337,36 +342,20 @@ function DestinationDetails({ trip, dest, index }) {
 
 function DocsModal({ label, onClose, children }) {
   const { t } = useI18n();
-
-  useEffect(() => {
-    const onKey = (e) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   return (
-    <div
-      className="fixed inset-0 z-[1000] grid place-items-center bg-scrim p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label={label}
-      onClick={onClose}
-    >
-      <div
-        className="relative flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-card bg-surface p-5"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <Sheet label={label} onClose={onClose}>
+      {close => <div className="min-h-0 overflow-auto p-6">
         <button
           type="button"
           className="btn-ghost absolute end-3 top-3 z-10 !px-2"
-          onClick={onClose}
+          onClick={close}
           aria-label={t("docs.closePreview")}
         >
           <X size={18} />
         </button>
-        <div className="min-h-0 flex-1 overflow-auto pe-8">{children}</div>
-      </div>
-    </div>
+        <div className="pe-8">{children}</div>
+      </div>}
+    </Sheet>
   );
 }
 
@@ -751,3 +740,5 @@ function DocSlot({ destId, slot, docs, icon: Icon, label, hint }) {
     />
   );
 }
+import Sheet from './Sheet.jsx';
+import TripAvatar from './TripAvatar.jsx';

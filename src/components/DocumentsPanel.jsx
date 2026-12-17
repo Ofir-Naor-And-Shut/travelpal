@@ -126,7 +126,7 @@ export default function DocumentsPanel({
           ingest(e.dataTransfer.files);
         }}
         className={`flex flex-col items-center justify-center gap-1 rounded-lg border border-dashed text-center transition-colors ${
-          compact ? "px-3 py-3" : "px-4 py-5"
+          compact ? "px-3 py-3" : "px-5 py-8"
         } ${dragging ? "border-accent bg-accent-soft" : "border-line-strong bg-raised/50"}`}
       >
         {!compact && <Upload size={16} className="mb-1 text-subtle" />}
@@ -260,32 +260,17 @@ export function PreviewModal({ doc, onClose }) {
     };
   }, [doc.id, doc.storagePath]);
 
-  useEffect(() => {
-    const onKey = (e) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   const kind = kindOf(doc.type, doc.name);
 
   return (
-    <div
-      className="fixed inset-0 z-[1000] grid place-items-center bg-scrim p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label={doc.name}
-      onClick={onClose}
-    >
-      <div
-        className="flex max-h-full w-full max-w-3xl flex-col overflow-hidden rounded-card bg-surface"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <Sheet label={doc.name} wide onClose={onClose}>
+      {close => <>
         <div className="flex items-center justify-between gap-4 border-b border-line px-4 py-3">
           <p className="truncate text-sm font-medium">{doc.name}</p>
           <button
             type="button"
             className="btn-ghost !px-2"
-            onClick={onClose}
+            onClick={close}
             aria-label={t("docs.closePreview")}
           >
             <X size={18} />
@@ -310,7 +295,8 @@ export function PreviewModal({ doc, onClose }) {
             />
           )}
         </div>
-      </div>
-    </div>
+      </>}
+    </Sheet>
   );
 }
+import Sheet from './Sheet.jsx';
