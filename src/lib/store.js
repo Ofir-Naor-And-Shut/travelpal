@@ -1657,7 +1657,9 @@ function mapLeg(destId, fn) {
 }
 
 export function addSegment(destId, partial = {}) {
-  mapLeg(destId, (segments) => [...segments, makeSegment(partial)]);
+  const segment = makeSegment(partial);
+  mapLeg(destId, (segments) => [...segments, segment]);
+  return segment.id;
 }
 
 export function updateSegment(destId, segmentId, patch) {

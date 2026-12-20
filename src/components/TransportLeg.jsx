@@ -1,9 +1,13 @@
-import { useCallback, useState } from "react";
+import { useCallback, useId, useState } from "react";
 import { flightDeparture } from '../lib/flightTickets.js';
 import Reveal from './Reveal.jsx';
 import {
+  ArrowDown,
+  ArrowRight,
+  ArrowUp,
   Bus,
   Car,
+  ChevronDown,
   CircleDashed,
   Clock,
   Coins,
@@ -25,6 +29,7 @@ import {
   TRANSPORT_MODES,
   addSegment,
   addSegmentDoc,
+  destName,
   legOf,
   legTotals,
   modeColor,
@@ -56,154 +61,58 @@ export function TransportIcon({ mode, ...props }) {
 
 export default function TransportLeg({ from, to, currency, suggestedKm }) {
   const { t } = useI18n();
-  const [open, setOpen] = useState(false);
-
+  const [expanded, setExpanded] = useState([]);
+  const [added, setAdded] = useState(null);
   const segments = legOf(from);
-  const totals = legTotals(from);
-  const singleFlight = segments.length === 1 && segments[0].mode === 'plane';
-
-  // The spine and collapsed chip take their colour from the first hop.
-  const leadColor = modeColor(segments[0]?.mode);
-
+  const multiple = segments.length > 1;
   const drag = useDragReorder((a, b) => reorderSegments(from.id, a, b));
-
-  const summary = [
-    ...(!singleFlight ? segments.filter(s => s.mode === 'plane').map(s => s.flight?.number) : []),
-    totals.durationMin ? formatDuration(totals.durationMin) : null,
-    totals.distanceKm ? `${totals.distanceKm} ${t("unit.km")}` : null,
-    totals.cost ? formatMoney(totals.cost, currency) : null,
+  const metrics = item => [
+    num(item.durationMin) ? formatDuration(item.durationMin) : '',
+    num(item.distanceKm) ? `${item.distanceKm} ${t('unit.km')}` : '',
+    num(item.cost) ? formatMoney(item.cost, currency) : '',
   ].filter(Boolean);
+  const totals = multiple ? metrics(legTotals(from)) : [];
+
+  function add() {
+    const id = addSegment(from.id);
+    setAdded(id);
+    setExpanded(ids => [...ids, id]);
+  }
+  function toggle(id) {
+    setExpanded(ids => ids.includes(id) ? ids.filter(key => key !== id) : [...ids, id]);
+  }
 
   return (
-    <div className="relative">
-      <span
-        aria-hidden
-        className="absolute inset-y-0 start-[27px] w-0.5 rounded-full opacity-40"
-        style={{ background: leadColor }}
-      />
-
-      {singleFlight ? (
-        <div className="relative max-w-2xl py-2 ps-10">
-          <button type="button" className="block w-full rounded-xl focus-visible:outline-2 focus-visible:outline-accent"
-            aria-expanded={open} onClick={() => setOpen(v => !v)}>
-            <FlightPass segment={segments[0]} departureDate={flightDeparture(from, to, 0)} from={from} to={to} summary={summary} open={open} />
+    <div className="relative max-w-2xl">
+      <ol aria-label={t('transport.journey', { name: destName(to) })}>
+        {segments.map((segment, i) => <SegmentRow
+          key={segment.id} segment={segment} index={i} total={segments.length}
+          originCenter={from} destinationCenter={to} currency={currency}
+          departureDate={flightDeparture(from, to, i)} summary={metrics(segment)}
+          open={expanded.includes(segment.id)} toggle={() => toggle(segment.id)}
+          drag={drag} suggestedKm={suggestedKm} autoFocus={added === segment.id}
+          onFocused={() => setAdded(null)}
+        />)}
+      </ol>
+      {(multiple || !segments.length || expanded.includes(segments[0].id)) && (
+        <div className="relative flex flex-wrap items-center justify-between gap-x-3 pb-1 ps-12">
+          <span aria-hidden className="absolute inset-y-0 start-[27px] w-0.5 bg-line-strong" />
+          {multiple && <span className="tabular flex flex-wrap items-center gap-x-2 text-xs text-muted">
+            {segments.length === 2 ? t('transport.change') : t('transport.changes', { n: segments.length - 1 })}
+            {totals.length > 0 && <span className="font-medium text-fg">
+              <span className="sr-only">{t('transport.journeyTotal')}: </span>{totals.join(' · ')}
+            </span>}
+          </span>}
+          <button type="button" className="btn-ghost min-h-11 px-1 text-sm text-accent-ink" onClick={add}>
+            <Plus size={15} /> {t(segments.length ? 'transport.addSegment' : 'transport.add')}
           </button>
         </div>
-      ) : <div className="relative flex items-center gap-2 py-2 ps-10">
-        {/* Every mode in the journey, in order. */}
-        <span
-          className="flex shrink-0 items-center gap-0.5 rounded-full border px-1.5 py-1"
-          style={{ borderColor: leadColor, background: `${leadColor}17` }}
-          title={segments.map((s) => t(`mode.${s.mode}`)).join(" → ")}
-        >
-          {segments.length === 0 ? (
-            <Plus size={12} style={{ color: leadColor }} />
-          ) : (
-            segments.map((s, i) => (
-              <span key={s.id} className="flex items-center gap-0.5">
-                {i > 0 && (
-                  <span aria-hidden className="text-2xs text-subtle">
-                    ›
-                  </span>
-                )}
-                <TransportIcon
-                  mode={s.mode}
-                  size={12}
-                  style={{ color: modeColor(s.mode) }}
-                />
-              </span>
-            ))
-          )}
-          <span className="sr-only">
-            {segments.map((s) => t(`mode.${s.mode}`)).join(" → ")}
-            {to ? ` — ${to.name}` : ""}
-          </span>
-        </span>
-
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          aria-expanded={open}
-          className="inline-flex items-center gap-2 rounded-full border bg-surface px-3 py-1.5
-                     text-xs font-medium transition-colors hover:bg-raised
-                     focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          style={{
-            borderColor: `${leadColor}55`,
-            color: 'var(--c-accent-ink)',
-          }}
-        >
-          <span className="tabular [overflow-wrap:anywhere]">
-            {summary.length
-              ? summary.join(" · ")
-              : segments.length
-                ? t("transport.addDetails")
-                : t("transport.add")}
-          </span>
-          {segments.length > 1 && (
-            <span className="tabular rounded border border-line px-1 text-2xs font-normal text-muted">
-              {segments.length === 2
-                ? t("transport.change")
-                : t("transport.changes", { n: segments.length - 1 })}
-            </span>
-          )}
-        </button>
-      </div>}
-
-      <Reveal open={open} className="relative mb-3 max-w-2xl space-y-3 rounded-xl border border-line bg-surface p-3 shadow-sm @[480px]:ms-10">
-          <ol className="space-y-2">
-            {segments.map((segment, i) => (
-              <SegmentRow
-                key={segment.id}
-                destId={from.id}
-                segment={segment}
-                departureDate={flightDeparture(from, to, i)}
-                index={i}
-                total={segments.length}
-                currency={currency}
-                originCenter={from}
-                destinationCenter={to}
-                suggestedKm={suggestedKm}
-                dragProps={drag.itemProps(i)}
-                gripProps={drag.gripProps()}
-                isDragging={drag.dragIndex === i}
-                dropBefore={
-                  drag.dragging && drag.overIndex === i && !drag.overAfter
-                }
-                dropAfter={
-                  drag.dragging && drag.overIndex === i && drag.overAfter
-                }
-              />
-            ))}
-          </ol>
-
-          <button
-            type="button"
-            className="btn-soft !py-1 !text-xs"
-            onClick={() => addSegment(from.id)}
-          >
-            <Plus size={14} /> {t("transport.addSegment")}
-          </button>
-
-          {segments.length === 1 && suggestedKm > 0 && (
-            <button
-              type="button"
-              className="ms-2 text-xs text-muted underline underline-offset-2 hover:text-fg"
-              onClick={() =>
-                updateSegment(from.id, segments[0].id, {
-                  distanceKm: suggestedKm,
-                })
-              }
-            >
-              {t("transport.useStraight", { km: suggestedKm })}
-            </button>
-          )}
-      </Reveal>
+      )}
     </div>
   );
 }
 
 function SegmentRow({
-  destId,
   segment,
   departureDate,
   index,
@@ -211,22 +120,85 @@ function SegmentRow({
   currency,
   originCenter,
   destinationCenter,
-  dragProps,
-  gripProps,
-  isDragging,
-  dropBefore,
-  dropAfter,
+  drag, open, toggle, summary, suggestedKm, autoFocus, onFocused,
 }) {
   const { t } = useI18n();
+  const panel = useId();
+  const multiple = total > 1;
+  const flight = segment.mode === 'plane';
+  const from = segment.origin.name;
+  const to = segment.destination.name;
   const color = modeColor(segment.mode);
+
+  return (
+    <li
+      {...drag.itemProps(index)}
+      className={`relative py-1.5 ${drag.dragIndex === index ? 'opacity-40' : ''}`}
+    >
+      <span aria-hidden className="absolute inset-y-0 start-[27px] w-0.5 opacity-50" style={{ background: color }} />
+      {drag.dragging && drag.overIndex === index && (
+        <span
+          aria-hidden
+          className={`pointer-events-none absolute inset-x-1 z-10 h-0.5 rounded-full bg-accent ${
+            drag.overAfter ? "-bottom-px" : "-top-px"
+          }`}
+        />
+      )}
+
+      <div className="relative flex items-center">
+        <button type="button" aria-expanded={open} aria-controls={open ? panel : undefined} onClick={toggle}
+          className={`group flex min-h-11 min-w-0 items-center rounded-xl bg-transparent ps-3 text-start ${multiple || flight ? 'flex-1' : ''}`}>
+          <span aria-hidden className="relative me-3 grid size-8 shrink-0 place-items-center rounded-full border bg-surface ring-4 ring-canvas"
+            style={{ borderColor: color, color: `color-mix(in srgb, ${color} 48%, var(--c-fg))` }}>
+            <TransportIcon mode={segment.mode} size={17} />
+            {multiple && <span className="tabular absolute -end-1.5 -bottom-1 grid size-4 place-items-center rounded-full bg-fg text-2xs font-semibold text-surface ring-2 ring-canvas">{index + 1}</span>}
+          </span>
+          {multiple && <span className="sr-only">{t('transport.leg', { n: index + 1 })}: </span>}
+          {flight ? <FlightPass segment={segment} departureDate={departureDate}
+            from={index === 0 ? originCenter : null} to={index === total - 1 ? destinationCenter : null}
+            summary={summary} open={open} /> : (
+            <span className={`flex min-w-0 items-center gap-2 border px-3 transition-colors group-hover:bg-raised
+              ${multiple ? 'min-h-12 flex-1 rounded-xl py-2.5' : 'rounded-full py-1.5'}
+              ${open ? 'border-accent bg-accent-soft' : 'border-line bg-surface'}`}>
+              <span className="min-w-0 flex-1 space-y-1 [overflow-wrap:anywhere]">
+                <span className={`flex flex-wrap items-center gap-x-2 gap-y-1 ${multiple ? 'text-sm' : 'text-xs'}`}>
+                  <span className={multiple ? 'font-semibold text-fg' : 'sr-only'}>{t(`mode.${segment.mode}`)}</span>
+                  {multiple && (from || to) && <span className="flex min-w-0 items-center gap-1.5 text-muted">
+                    <bdi>{from || (index === 0 && destName(originCenter)) || t('transport.originStation')}</bdi>
+                    <ArrowRight aria-hidden size={14} className="shrink-0 rtl:-scale-x-100" />
+                    <bdi>{to || (index === total - 1 && destName(destinationCenter)) || t('transport.destinationStation')}</bdi>
+                  </span>}
+                  {!multiple && <span className="tabular font-medium text-accent-ink">{summary.join(' · ') || t('transport.addDetails')}</span>}
+                </span>
+                {multiple && summary.length > 0 && <span className="tabular block text-xs text-muted">{summary.join(' · ')}</span>}
+              </span>
+              {multiple && segment.documents.length > 0 && <span className="flex items-center gap-1 text-xs text-muted"><Paperclip size={13} />{segment.documents.length}</span>}
+              <ChevronDown aria-hidden size={15} className={`shrink-0 text-muted motion-safe:transition-transform ${open ? 'rotate-180' : ''}`} />
+            </span>
+          )}
+        </button>
+        {multiple && <span {...drag.gripProps()} title={t('transport.dragHint')} aria-hidden
+          className="hidden h-11 w-8 shrink-0 cursor-grab place-items-center text-subtle hover:text-fg active:cursor-grabbing lg:grid">
+          <GripVertical size={18} />
+        </span>}
+      </div>
+
+      <Reveal open={open} className="relative mt-2 rounded-xl border border-line bg-surface p-3 shadow-sm @[480px]:ms-14">
+        <SegmentEditor panel={panel} segment={segment} departureDate={departureDate}
+          originCenter={originCenter} destinationCenter={destinationCenter} index={index} total={total}
+          currency={currency} suggestedKm={suggestedKm} autoFocus={autoFocus} onFocused={onFocused} />
+      </Reveal>
+    </li>
+  );
+}
+
+function SegmentEditor({ panel, segment, departureDate, originCenter, destinationCenter,
+  index, total, currency, suggestedKm, autoFocus, onFocused }) {
+  const { t } = useI18n();
+  const destId = originCenter.id;
   const [showDocs, setShowDocs] = useState(false);
-
-  // Bias each lookup towards the end of the journey it belongs to: the first
-  // hop starts near the origin city, the last one ends near the destination.
   const originBias = index === 0 ? originCenter : destinationCenter;
-  const destinationBias =
-    index === total - 1 ? destinationCenter : originCenter;
-
+  const destinationBias = index === total - 1 ? destinationCenter : originCenter;
   const handleAddDoc = useCallback(
     (meta) => addSegmentDoc(destId, segment.id, meta),
     [destId, segment.id],
@@ -237,40 +209,16 @@ function SegmentRow({
   );
 
   return (
-    <li
-      {...dragProps}
-      className={`relative rounded-lg border border-line bg-surface p-2 ${
-        isDragging ? "opacity-40" : ""
-      }`}
-    >
-      {(dropBefore || dropAfter) && (
-        <span
-          aria-hidden
-          className={`pointer-events-none absolute inset-x-1 z-10 h-0.5 rounded-full bg-accent ${
-            dropBefore ? "-top-px" : "-bottom-px"
-          }`}
-        />
-      )}
-
+    <div id={panel} className="@container">
       <div className="mb-1.5 flex items-center gap-2">
-        <span
-          {...gripProps}
-          title={t("transport.dragHint")}
-          aria-hidden
-          className="cursor-grab text-subtle transition-colors hover:text-fg active:cursor-grabbing"
-        >
-          <GripVertical size={14} />
-        </span>
-        <span
-          aria-hidden
-          className="tabular grid size-5 shrink-0 place-items-center rounded-full text-2xs font-medium"
-          style={{ background: `${color}22`, color }}
-        >
-          {index + 1}
+        <span className="sr-only" aria-live="polite">
+          {t('transport.leg', { n: index + 1 })}
         </span>
 
         <select
           className="field min-w-0 !w-auto !py-1 !text-xs"
+          autoFocus={autoFocus}
+          onFocus={autoFocus ? onFocused : undefined}
           value={segment.mode}
           onChange={(e) =>
             updateSegment(destId, segment.id, { mode: e.target.value })
@@ -324,11 +272,8 @@ function SegmentRow({
         </button>
       </div>
 
-      {segment.mode === 'plane' ? <>
-        {total > 1 && <FlightPass segment={segment} departureDate={departureDate} from={index === 0 ? originCenter : null}
-          to={index === total - 1 ? destinationCenter : null} />}
-        <FlightFields segment={segment} departureDate={departureDate} destId={destId} originBias={originBias} destinationBias={destinationBias} />
-      </> : <div className="grid gap-2 sm:grid-cols-2">
+      {segment.mode === 'plane' ? <FlightFields segment={segment} departureDate={departureDate} destId={destId} originBias={originBias} destinationBias={destinationBias} />
+        : <div className="grid gap-2 @[390px]:grid-cols-2">
         <label className="text-xs text-muted">
           {t("transport.originStation")}
           <PlaceSearchInput
@@ -360,6 +305,23 @@ function SegmentRow({
 
       <ExtraFields destId={destId} segment={segment} currency={currency} />
 
+      {total > 1 ? <div className="mt-3 flex items-center gap-1 border-t border-line pt-1">
+        <span className="me-auto text-xs text-muted">{t('transport.leg', { n: index + 1 })}</span>
+        {[ArrowUp, ArrowDown].map((Icon, i) => {
+          const target = index + (i === 0 ? -1 : 1);
+          const label = t(i === 0 ? 'transport.earlier' : 'transport.later', { n: index + 1 });
+          return <button type="button" key={i} className="icon-btn size-11" title={label} aria-label={label}
+            disabled={target < 0 || target >= total} onClick={() => reorderSegments(destId, index, target)}>
+            <Icon size={17} />
+          </button>;
+        })}
+      </div> : suggestedKm > 0 && (
+        <button type="button" className="mt-2 text-xs text-muted underline underline-offset-2 hover:text-fg"
+          onClick={() => updateSegment(destId, segment.id, { distanceKm: suggestedKm })}>
+          {t('transport.useStraight', { km: suggestedKm })}
+        </button>
+      )}
+
       {showDocs && (
         <div className="mt-2 border-t border-line pt-2">
           <DocumentsPanel
@@ -372,7 +334,7 @@ function SegmentRow({
           />
         </div>
       )}
-    </li>
+    </div>
   );
 }
 
@@ -432,7 +394,7 @@ function ExtraFields({ destId, segment, currency }) {
   return (
     <>
       {shown.length > 0 && (
-        <div className="mt-2 grid gap-2 sm:grid-cols-3">
+        <div className="mt-2 grid gap-2 @[460px]:grid-cols-3">
           {shown.map((field) => {
             const label =
               field.key === "cost"

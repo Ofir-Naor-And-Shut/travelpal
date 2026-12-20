@@ -39,9 +39,9 @@ export function FlightPass({ segment, departureDate = segment.flight?.departureD
     {flight.referenceDate && <span className="block bg-accent-soft px-3 py-1.5 text-xs font-medium text-accent-ink">
       {t('flight.estimated', { date: format(parseISO(flight.referenceDate), 'd MMM yyyy', { locale: dateLocale }) })}
     </span>}
-    <span className="grid grid-cols-[1fr_18%_1fr] items-center gap-2 px-4 py-3 [&>:last-child]:text-end">
+    <span className="grid grid-cols-[1fr_18%_1fr] items-start gap-2 px-4 py-3 [&>:last-child]:text-end">
       {endpoint(segment.origin, from, 'departure')}
-      <span aria-hidden className="relative grid place-items-center text-accent">
+      <span aria-hidden className="relative grid place-items-center self-center text-accent">
         <span className="absolute w-full border-t border-dashed border-accent" />
         <Plane size={26} className="relative rotate-45 bg-surface p-0.5 rtl:-rotate-[135deg]" />
       </span>
