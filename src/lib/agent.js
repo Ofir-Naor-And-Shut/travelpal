@@ -10,12 +10,14 @@
 import { addDays, format, parseISO } from "date-fns";
 import { supabase, hasSupabase } from "./supabase.js";
 import { currentLang, translate } from "./i18n.js";
-import { searchLocal, searchNearby, searchRemote } from "./places.js";
+import { searchNearby } from "./places.js";
+import { autocompleteGooglePlaces, destinationKind, hasGoogleKey, resolveGooglePlace } from "./googlePlaces.js";
 import {
   addAttraction,
   addDayAccommodation,
   addDestination,
   addSegment,
+  CURRENCIES,
   createTrip,
   dayKey,
   destCountry,
@@ -30,6 +32,7 @@ import {
   setAttractionLeg,
   setSegmentStation,
   tripDays,
+  tripCurrency,
   updateAttraction,
   updateDayAccommodation,
   updateDestination,
@@ -100,7 +103,7 @@ const APP_CONTEXT = [
 ].join("\n");
 
 const VOICE =
-  "Voice: a warm, knowledgeable local tour guide — friendly, concise, lightly " +
+  "Your name is Pip (פיפ in Hebrew). Speak like a warm, knowledgeable local tour guide — friendly, concise, lightly " +
   "enthusiastic, with the occasional vivid detail. Never flowery or long-" +
   "winded; prefer a short tip over a lecture.";
 
@@ -118,8 +121,9 @@ const TOOLS = [
         properties: {
           name: {
             type: "string",
-            description: "City or place name, e.g. 'Venice' or 'Kyoto'.",
+            description: "Only the place name, without descriptions or itinerary notes.",
           },
+          country: { type: "string", description: "Country, when known, to narrow the Google search." },
           nights: {
             type: "integer",
             description: "Nights to stay at this stop. Optional.",
@@ -512,30 +516,95 @@ const TOOLS = [
 
 // --- Tool handlers: resolve places, then mutate the store ---------------------
 
-async function resolvePlace(name) {
-  const local = searchLocal(name, 5);
-  if (local.length) return local[0];
-  const remote = await searchRemote(name).catch(() => []);
-  return remote[0] ?? null;
+// Resolve before approval: the user sees the exact stop that will be saved.
+// Never accept model-supplied coordinates, localized labels or place IDs.
+async function verifiedStop(input, signal, language, maxNights = 365) {
+  const name = typeof input?.name === 'string' ? input.name.trim() : '';
+  const country = typeof input?.country === 'string' ? input.country.trim() : '';
+  const query = [name, country].filter(Boolean).join(', ');
+  const unavailable = () => translate(currentLang(), 'agent.mapsUnavailable');
+  const unmatched = () => ({ unmatched: true, error: translate(currentLang(), 'agent.unverifiedStop', { name: query }) });
+  if (!hasGoogleKey()) return { error: unavailable() };
+  if (!name) return unmatched();
+  signal?.throwIfAborted();
+  let place;
+  try {
+    const results = await autocompleteGooglePlaces(query, { signal, language });
+    signal?.throwIfAborted();
+    const candidates = results.filter(r => r.placeId && destinationKind(r.types));
+    const best = candidates.find(r => destinationKind(r.types) === 'place') ?? candidates[0];
+    if (!best) return unmatched();
+    place = await resolveGooglePlace(best.placeId, { language });
+  } catch {
+    signal?.throwIfAborted();
+    return { error: unavailable() };
+  }
+  signal?.throwIfAborted();
+  const { lat, lng } = place ?? {};
+  if (!place?.name?.trim() || !Number.isFinite(lat) || !Number.isFinite(lng) ||
+      Math.abs(lat) > 90 || Math.abs(lng) > 180 || (lat === 0 && lng === 0)) {
+    return unmatched();
+  }
+  const stop = { name: place.name, names: { [language]: place.name }, country: place.country ?? '', lat, lng };
+  if (Number.isFinite(input.nights)) stop.nights = Math.max(0, Math.min(maxNights, Math.round(input.nights)));
+  return { stop };
 }
 
-async function handleAddDestination({ name, nights }, checkTrip) {
-  if (!name?.trim()) return "No place name was given.";
-  const place = await resolvePlace(name.trim());
-  if (!place) {
-    return `Couldn't find a place called "${name}". Ask the user to clarify.`;
+async function prepareActions(calls, signal, verified) {
+  // Keep the whole proposal in one language, including its saved name keys.
+  const language = currentLang();
+  const actions = [];
+  for (const call of calls) {
+    const name = call.function?.name;
+    let args = parseArgs(call);
+    if (name === 'add_destination') {
+      const { stop, error } = await verifiedStop(args, signal, language);
+      if (error) return { error };
+      args = stop;
+    } else if (name === 'update_destination' && args.newName?.trim()) {
+      const { stop, error } = await verifiedStop({ name: args.newName, country: args.country }, signal, language);
+      if (error) return { error };
+      args = { ...args, newName: stop.name, names: stop.names, country: stop.country, lat: stop.lat, lng: stop.lng };
+    } else if (name === 'build_itinerary' && verified) {
+      if (!Array.isArray(args?.destinations) || !args.destinations.length) {
+        return { repair: 'The itinerary had no stops.' };
+      }
+      const destinations = [];
+      const failed = [];
+      for (const [index, input] of args.destinations.entries()) {
+        // Reuse confirmed results during a correction, avoiding another billed
+        // Details request for every unchanged stop. Include nights in the key.
+        const key = JSON.stringify([language, input?.name, input?.country, input?.nights]);
+        const result = verified.get(key) ?? await verifiedStop(input, signal, language, 60);
+        if (result.unmatched) {
+          failed.push(index + 1);
+          continue;
+        }
+        if (result.error) return { error: result.error };
+        verified.set(key, result);
+        destinations.push({ nights: 2, ...result.stop });
+      }
+      if (failed.length) return { repair: `Google Maps could not verify stop numbers ${failed.join(', ')} (counting from 1).` };
+      args = { ...args, destinations };
+    }
+    actions.push({ name, args });
   }
-  const partial = { name: place.name, country: place.country ?? "" };
-  if (place.lat != null && place.lng != null) {
-    partial.lat = place.lat;
-    partial.lng = place.lng;
-  }
-  if (Number.isFinite(nights)) {
-    partial.nights = Math.max(0, Math.min(365, Math.round(nights)));
-  }
+  return { actions };
+}
+
+function verificationFailure(messages, reply) {
+  // Replace the unexecuted tool batch with a normal chat turn for follow-ups.
+  return { reply, history: [...messages.slice(1, -1), { role: 'assistant', content: reply }] };
+}
+
+function stopLabel({ name, country }) {
+  return country && country !== name ? `${name}, ${country}` : name;
+}
+
+function handleAddDestination(partial, checkTrip) {
   checkTrip();
   addDestination(partial);
-  const where = place.country ? `${place.name}, ${place.country}` : place.name;
+  const where = stopLabel(partial);
   const nightsNote =
     partial.nights != null ? ` for ${partial.nights} nights` : "";
   return `Added ${where}${nightsNote} to the trip.`;
@@ -654,10 +723,13 @@ function findAttractionIn(trip, dest, attractionName, nightNumber) {
   return null;
 }
 
-async function handleUpdateDestination({
+function handleUpdateDestination({
   destinationName,
   newName,
+  names,
   country,
+  lat,
+  lng,
   nights,
   notes,
 }, checkTrip) {
@@ -672,13 +744,10 @@ async function handleUpdateDestination({
     newName.trim() !== destName(dest)
   ) {
     patch.name = newName.trim();
-    patch.names = { ...dest.names, [currentLang()]: patch.name };
-    const place = await resolvePlace(newName.trim()).catch(() => null);
-    if (place?.lat != null && place?.lng != null) {
-      patch.lat = place.lat;
-      patch.lng = place.lng;
-      if (place.country) patch.country = place.country;
-    }
+    patch.names = names;
+    patch.lat = lat;
+    patch.lng = lng;
+    patch.country = country;
   }
   if (typeof country === "string" && country.trim())
     patch.country = country.trim();
@@ -1014,11 +1083,11 @@ export function summarizeAction({ name, args = {} }, t) {
   const nights = Number.isFinite(args.nights) ? ` · ${t('picker.nights', { count: args.nights })}` : '';
   switch (name) {
     case "add_destination":
-      return `${label("addDestination")}: ${args.name}${nights}`;
+      return `${label("addDestination")}: ${stopLabel(args)}${nights}`;
     case "add_attraction":
       return `${label("addAttraction")}: ${args.name}${arrow}${args.destinationName}`;
     case "update_destination":
-      return `${label("updateDestination")}: ${args.destinationName}${args.newName ? arrow + args.newName : ''}${nights}`;
+      return `${label("updateDestination")}: ${args.destinationName}${args.newName ? arrow + stopLabel({ name: args.newName, country: args.country }) : ''}${nights}`;
     case "update_attraction":
       return `${label("updateAttraction")}: ${args.attractionName} (${args.destinationName})`;
     case "add_transport_leg":
@@ -1060,8 +1129,8 @@ export function summarizeAction({ name, args = {} }, t) {
     }
     case "build_itinerary": {
       const stops = (Array.isArray(args.destinations) ? args.destinations : [])
-        .map(d => `${d?.name ?? ''}${Number.isFinite(d?.nights) ? ` (${t('picker.nights', {count: d.nights})})` : ''}`)
-        .join(", ");
+        .map(d => `${stopLabel(d)}${Number.isFinite(d?.nights) ? ` (${t('picker.nights', {count: d.nights})})` : ''}`)
+        .join(arrow);
       return `${label("buildItinerary")}: ${args.title ? `${args.title} — ` : ""}${stops}`;
     }
     default:
@@ -1211,10 +1280,9 @@ export async function runAgent(
     }
 
     // Nothing is committed until the user approves this batch of changes.
-    const actions = toolCalls.map((c) => ({
-      name: c.function?.name,
-      args: parseArgs(c),
-    }));
+    const { actions, error } = await prepareActions(toolCalls, signal);
+    checkTrip();
+    if (error) return verificationFailure(messages, error);
     const approved = await confirm?.(actions);
     if (!approved) {
       for (const call of toolCalls) {
@@ -1227,7 +1295,7 @@ export async function runAgent(
       return { reply: "", history: messages.slice(1), declined: true };
     }
 
-    for (const call of toolCalls) {
+    for (const [index, call] of toolCalls.entries()) {
       checkTrip();
       const handler = HANDLERS[call.function?.name];
       let result;
@@ -1235,7 +1303,7 @@ export async function runAgent(
         result = `Unknown tool: ${call.function?.name}`;
       } else {
         try {
-          result = await handler(parseArgs(call), checkTrip);
+          result = await handler(actions[index].args, checkTrip);
         } catch (err) {
           result = `Tool failed: ${err?.message ?? "error"}`;
         }
@@ -1271,8 +1339,8 @@ const PLANNER_TOOLS = [
       name: "build_itinerary",
       description:
         "Create the trip's route skeleton once you know enough: an ordered " +
-        "list of destinations with nights and rough coordinates. Call this " +
-        "exactly once, and only after you know the destination/region, the " +
+        "list of destinations with countries and nights. Call this " +
+        "only after you know the destination/region, the " +
         "trip length (or dates), and the pace. Do NOT add day-by-day " +
         "activities here — those are planned later.",
       parameters: {
@@ -1284,8 +1352,9 @@ const PLANNER_TOOLS = [
           },
           currency: {
             type: "string",
+            enum: CURRENCIES.map(c => c.code),
             description:
-              "ISO currency code for the destination, e.g. 'JPY'. Optional.",
+              "Use the requested currency or the destination currency only if listed. Otherwise omit it.",
           },
           destinations: {
             type: "array",
@@ -1293,21 +1362,13 @@ const PLANNER_TOOLS = [
             items: {
               type: "object",
               properties: {
-                name: { type: "string", description: "City or place name." },
-                country: { type: "string", description: "Country. Optional." },
+                name: { type: "string", description: "Only the city or place name, without itinerary notes." },
+                country: { type: "string", description: "Country to narrow the Google search." },
                 nights: {
                   type: "integer",
                   description: "Nights at this stop.",
                   minimum: 0,
                   maximum: 60,
-                },
-                lat: {
-                  type: "number",
-                  description: "Approximate latitude of the city centre.",
-                },
-                lng: {
-                  type: "number",
-                  description: "Approximate longitude of the city centre.",
                 },
               },
               required: ["name", "nights"],
@@ -1320,50 +1381,12 @@ const PLANNER_TOOLS = [
   },
 ];
 
-// Trust the model's coordinate hint when it's real; otherwise geocode the name.
-// Famous cities come back accurate from the model, which spares the geocoder a
-// burst of lookups — we only fall back for the ones it left blank.
-async function resolveStopCoords(partial, lat, lng) {
-  const hasCoords =
-    Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0);
-  if (hasCoords) {
-    partial.lat = lat;
-    partial.lng = lng;
-    return;
-  }
-  const place = await resolvePlace(partial.name).catch(() => null);
-  if (place && place.lat != null && place.lng != null) {
-    partial.lat = place.lat;
-    partial.lng = place.lng;
-    if (!partial.country && place.country) partial.country = place.country;
-  }
-}
-
-async function handleBuildItinerary(args, onBuilt, signal) {
-  const list = Array.isArray(args.destinations) ? args.destinations : [];
-  if (!list.length) return "No destinations were provided — ask the user.";
-
-  // Finish async lookups before switching the active trip. All stops are
-  // then added synchronously, so none can land in another open trip.
-  const stops = [];
-  for (const d of list) {
-    const name = d?.name?.trim();
-    if (!name) continue;
-    const partial = { name };
-    if (d.country) partial.country = d.country;
-    if (Number.isFinite(d.nights)) {
-      partial.nights = Math.max(0, Math.min(60, Math.round(d.nights)));
-    }
-    signal?.throwIfAborted();
-    await resolveStopCoords(partial, d.lat, d.lng);
-    stops.push(partial);
-  }
-  if (!stops.length) return "Couldn't build any stops — ask the user to clarify the destination.";
-  signal?.throwIfAborted();
+function createItinerary(args) {
+  const stops = args.destinations;
   const previousId = getActiveTrip().id;
   const tripId = createTrip({
     title: args.title?.trim() || translate(currentLang(), "trips.newTitle"),
-    ...(args.currency ? { currency: String(args.currency).toUpperCase() } : {}),
+    currency: args.currency,
   });
   if (tripId === previousId) throw new Error("Trip could not be created");
   for (const stop of stops) addDestination(stop);
@@ -1374,8 +1397,7 @@ async function handleBuildItinerary(args, onBuilt, signal) {
   if (nights > 0) {
     updateTrip({ endDate: format(addDays(parseISO(trip.startDate), nights), 'yyyy-MM-dd') });
   }
-  onBuilt?.(tripId);
-  return `Built the trip with ${stops.length} stop(s): ${stops.map(d => d.name).join(", ")}.`;
+  return tripId;
 }
 
 function plannerSystemMessage() {
@@ -1394,14 +1416,16 @@ function plannerSystemMessage() {
       "asking and build. If the first message already gives a destination and a",
       "length, build right away without asking.",
       "",
-      "When ready, call build_itinerary ONCE with the ordered destinations,",
-      "their nights, and approximate coordinates (lat/lng of each city centre)",
-      "so the map can draw immediately. Do NOT plan day-by-day activities — the",
+      "When ready, call build_itinerary with the ordered destinations,",
+      "their countries and nights. Google Maps will verify the places.",
+      "If verification fails, correct the proposal yourself. Never ask the",
+      "traveler to research a stop you suggested or troubleshoot a tool error.",
+      "Do NOT plan day-by-day activities — the",
       "user fills those in afterwards.",
       "",
-      "After building, reply with one or two short sentences: tell the user the",
-      "route is ready and they can open it to refine it or ask you to fill in",
-      "the days.",
+      "The route is a draft until the traveler opens it. When they ask for",
+      "changes, keep the other details and call build_itinerary with the full",
+      "revised route. Answer questions about the draft without rebuilding it.",
       "",
       VOICE,
       "",
@@ -1414,24 +1438,11 @@ function plannerSystemMessage() {
   };
 }
 
-/**
- * Run the planner conversation: a short intake, then a one-shot trip build.
- *
- * @param {string} userText        what the user typed
- * @param {Array}  history         prior messages (no system message)
- * @param {object} [opts]
- * @param {(summary: string) => void} [opts.onAction]  per executed tool call
- * @param {(actions: Array<{name:string,args:object}>) => Promise<boolean>} [opts.confirm]
- *        asked before the trip is built; resolve false to cancel.
- * @returns {Promise<{ reply: string, history: Array, tripId: string|null, declined?: boolean }>}
- *          `tripId` is set once the trip has actually been built.
- */
-export async function runPlanner(
-  userText,
-  history = [],
-  { onAction, confirm, signal, onBuilt } = {},
-) {
-  let builtTripId = null;
+// The landing page can revisit a verified proposal across chat turns. Only
+// the preview's explicit create action commits it, without another model call.
+export async function runPlanner(userText, history = [], { signal } = {}) {
+  const verified = new Map();
+  let repairing = false;
   const messages = [
     plannerSystemMessage(),
     ...history,
@@ -1447,62 +1458,53 @@ export async function runPlanner(
       ...(toolCalls.length ? { tool_calls: toolCalls } : {}),
     });
 
+    if (repairing && !toolCalls.length) {
+      const reply = translate(currentLang(), 'planner.unverifiedRoute');
+      return verificationFailure(messages, reply);
+    }
     if (!toolCalls.length) {
-      return {
-        reply: assistant.content ?? "",
-        history: messages.slice(1),
-        tripId: builtTripId,
-      };
+      return { reply: assistant.content ?? "", history: messages.slice(1) };
     }
 
-    // Building a trip is a commit too — ask before creating anything.
-    const actions = toolCalls.map((c) => ({
-      name: c.function?.name,
-      args: parseArgs(c),
-    }));
-    const approved = await confirm?.(actions);
-    if (!approved) {
+    if (toolCalls.length !== 1 || toolCalls[0].function?.name !== 'build_itinerary') {
+      return verificationFailure(messages, translate(currentLang(), 'planner.error'));
+    }
+    const { actions, error, repair } = await prepareActions(toolCalls, signal, verified);
+    signal?.throwIfAborted();
+    if (error) return verificationFailure(messages, error);
+    if (repair) {
+      if (repairing || step >= MAX_STEPS - 1) {
+        const reply = translate(currentLang(), 'planner.unverifiedRoute');
+        return verificationFailure(messages, reply);
+      }
+      repairing = true;
       for (const call of toolCalls) {
         messages.push({
-          role: "tool",
+          role: 'tool',
           tool_call_id: call.id,
-          content: "The user declined this change. Do not retry it.",
+          content: `${repair} Nothing was created. Retry build_itinerary once with the complete route. ` +
+            'Use a standard city or island name and country. Preserve the requested destinations, order and nights. ' +
+            'Only for a stop you suggested yourself, you may substitute a nearby town if necessary.',
         });
       }
-      return {
-        reply: "",
-        history: messages.slice(1),
-        tripId: builtTripId,
-        declined: true,
-      };
+      continue;
     }
-
-    for (const call of toolCalls) {
-      let result;
-      if (call.function?.name !== "build_itinerary") {
-        result = `Unknown tool: ${call.function?.name}`;
-      } else {
-        try {
-          result = await handleBuildItinerary(parseArgs(call), (id) => {
-            builtTripId = id;
-            onBuilt?.(id);
-          }, signal);
-        } catch (err) {
-          result = `Tool failed: ${err?.message ?? "error"}`;
-        }
-      }
-      onAction?.(result);
-      messages.push({
-        role: "tool",
-        tool_call_id: call.id,
-        content: result,
-      });
-    }
+    const args = actions[0].args;
+    const title = typeof args.title === 'string' && args.title.trim() || translate(currentLang(), 'trips.newTitle');
+    const proposal = { title, currency: tripCurrency(args.currency), destinations: args.destinations };
+    messages.push({
+      role: 'tool', tool_call_id: toolCalls[0].id,
+      content: `Verified draft, not saved: ${summarizeAction(actions[0], (key, vars) => translate(currentLang(), key, vars))}`,
+    });
+    let tripId;
+    return {
+      history: messages.slice(1),
+      draft: { ...proposal, create: (currency = proposal.currency) => tripId ??= createItinerary({ ...proposal, currency }) },
+    };
   }
 
   return {
-    reply: translate(currentLang(), "agent.checkTrip"),
+    reply: translate(currentLang(), "planner.error"),
     history: messages.slice(1),
-    tripId: builtTripId,
   };
 }

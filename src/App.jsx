@@ -12,6 +12,7 @@ import Wordmark from "./components/Wordmark.jsx";
 import Skeleton from './components/Skeleton.jsx';
 import TabNav from "./components/TabNav.jsx";
 import TripHeader from "./components/TripHeader.jsx";
+import AgentChat from "./components/AgentChat.jsx";
 import PlanView from "./components/PlanView.jsx";
 import ItineraryView from "./components/ItineraryView.jsx";
 import BudgetView from "./components/BudgetView.jsx";
@@ -185,6 +186,8 @@ function AppScreens() {
 }
 
 function TripEditor({ onBackToTrips }) {
+  const { session } = useSession();
+  const [assisting, setAssisting] = useState(false);
   const reduce = useReducedMotion();
   const trip = useTrip();
   const { t, rtl } = useI18n();
@@ -374,7 +377,8 @@ function TripEditor({ onBackToTrips }) {
         } ${readOnly ? "pointer-events-none select-none opacity-90" : ""}`}
       >
         <main inert={mapOpen || undefined} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-canvas">
-          <TripHeader trip={trip} stats={stats} onBackToTrips={onBackToTrips} />
+          <TripHeader trip={trip} stats={stats} onBackToTrips={onBackToTrips}
+            assisting={assisting} onAssistantChange={setAssisting} />
 
           {!mapOpen && <TabNav active={view} onChange={setView}>
             {showMap && <button type="button" data-tour="map-button" aria-label={t('map.label')} title={t('map.label')}
@@ -418,6 +422,10 @@ function TripEditor({ onBackToTrips }) {
             )}
             {view === "discover" && <Placeholder />}
           </motion.div>
+          {hasSupabase && (
+            <AgentChat key={`${session?.user.id}:${trip.id}`} open={assisting}
+              canPlan={Boolean(session && cloudMode)} onClose={() => setAssisting(false)} />
+          )}
         </main>
 
         {showMap && (

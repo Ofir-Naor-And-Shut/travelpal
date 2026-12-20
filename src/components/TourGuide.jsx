@@ -9,6 +9,8 @@ import { ArrowLeft, ArrowRight, Check, Send, X } from "lucide-react";
 import { animate, motion } from 'framer-motion';
 import { markTourSeen, stopTour, useActiveTour } from "../lib/tour.js";
 import { useI18n } from "../lib/i18n.js";
+import { useSession } from "../lib/auth.js";
+import Pip from "./Pip.jsx";
 
 const SPOT_PAD = 8; // breathing room around the highlighted element
 const TIP_GAP = 14; // distance between the spotlight and the tooltip
@@ -55,6 +57,7 @@ export default function TourGuide({ name, steps, onNavigate }) {
   const active = useActiveTour();
   const on = active === name;
   const { t, rtl } = useI18n();
+  const { session } = useSession();
 
   const [index, setIndex] = useState(0);
   const [rect, setRect] = useState(null);
@@ -339,8 +342,12 @@ export default function TourGuide({ name, steps, onNavigate }) {
         style={{ top: tipTop, insetInlineStart: rtl ? vw - tipLeft - tipW : tipLeft }}
       >
         <div className="tour-tip-head">
-          <span className="tour-progress">
-            {t("tour.step", { current: index + 1, total })}
+          <span className="flex items-center gap-2.5">
+            <Pip size={44} />
+            <span className="grid">
+              <span className="font-medium text-accent">{t('agent.name')}</span>
+              <span className="tour-progress">{t("tour.step", { current: index + 1, total })}</span>
+            </span>
           </span>
           <button
             type="button"
@@ -352,8 +359,10 @@ export default function TourGuide({ name, steps, onNavigate }) {
           </button>
         </div>
 
-        <h2 className="tour-title">{t(`${base}.title`)}</h2>
-        <p className="tour-body">{t(`${base}.body`)}</p>
+        <div aria-live="polite" aria-atomic="true">
+          <h2 className="tour-title">{t(`${base}.title`)}</h2>
+          <p className="tour-body">{t(`${base}.${step.id === 'pip' && !session ? 'local' : 'body'}`)}</p>
+        </div>
 
         <div className="tour-dots" aria-hidden="true">
           {steps.map((s, i) => (

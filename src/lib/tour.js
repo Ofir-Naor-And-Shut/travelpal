@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { hasSupabase } from "./supabase.js";
 
 /**
  * A tiny global store for the guided product tour, plus the two tours' step
@@ -67,6 +68,8 @@ export function markTourSeen(name) {
   }
 }
 
+const pipSteps = hasSupabase ? [{ id: 'pip', target: '[data-tour="pip"]' }] : [];
+
 /**
  * Editor walkthrough. A few steps set `view` first so the tab they describe
  * is actually on screen when its spotlight lands. The map step accepts either
@@ -79,6 +82,7 @@ export const EDITOR_TOUR = [
   { id: "controls", target: '[data-tour="controls"]' },
   { id: "budget", target: '[data-tour="budget-card"]' },
   { id: "plan", target: '[data-tour="tab-plan"]', view: "plan" },
+  ...pipSteps,
   { id: "day", target: '[data-tour="tab-view"]', view: "view" },
   { id: "details", target: '[data-tour="tab-details"]', view: "details" },
   { id: "budgetTab", target: '[data-tour="tab-budget"]', view: "budget" },
@@ -93,6 +97,7 @@ export const EDITOR_TOUR = [
 /** Landing-screen intro, shown before the editor tour on a first visit. */
 export const PICKER_TOUR = [
   { id: "intro" },
+  ...pipSteps,
   { id: "trips", target: '[data-tour="trip-grid"]' },
   { id: "new", target: '[data-tour="new-trip"]' },
   { id: "account", target: '[data-tour="account"]' },

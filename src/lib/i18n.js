@@ -27,7 +27,10 @@ const STRINGS = {
     "tour.help": "App tour",
     "tour.editor.intro.title": "Welcome to TravelPal",
     "tour.editor.intro.body":
-      "Let’s take a quick tour of your trip planner. You can leave any time, or replay it later from the help button.",
+      "I’m Pip. Let me show you around your trip. You can skip the tour or replay it anytime from Help.",
+    "tour.editor.pip.title": "Plan with me as you go",
+    "tour.editor.pip.body": "Try asking me to add three nights in Venice. You can review my suggestions before applying them, then watch your trip update while we chat.",
+    "tour.editor.pip.local": "Sign in to ask me to add stops, plan activities or change your route. You can keep planning on this device without an account.",
     "tour.editor.tripMenu.title": "Trips & menu",
     "tour.editor.tripMenu.body":
       "Switch between trips, jump back to all trips, share, export a PDF, or download for offline — all from here.",
@@ -57,7 +60,10 @@ const STRINGS = {
       "That’s the tour. Start adding destinations — and tap the help button any time to see this again.",
     "tour.picker.intro.title": "Your trips live here",
     "tour.picker.intro.body":
-      "This is your home base — every trip you create shows up as a card you can open.",
+      "Hi, I’m Pip, your travel guide. I’ll show you how to start a trip and find your saved journeys.",
+    "tour.picker.pip.title": "Where should we go?",
+    "tour.picker.pip.body": "Tell me about your trip, like “A week in Japan at a relaxed pace”. I’ll suggest stops and nights. You decide whether to create the trip.",
+    "tour.picker.pip.local": "Sign in to plan with me. Tell me where you want to go and how long you have, and I’ll suggest a route. You can also start a trip yourself without signing in.",
     "tour.picker.trips.title": "Open a trip",
     "tour.picker.trips.body":
       "Tap any card to dive in. Each shows its dates, nights, and whether it’s upcoming, active, or past.",
@@ -84,10 +90,15 @@ const STRINGS = {
 
     // trip assistant (in-app agent)
     "agent.title": "Trip assistant",
+    "agent.name": "Pip",
+    "agent.minimize": "Minimize Pip",
+    "agent.move": "Move with arrow keys or drag. Click to reset position.",
+    "agent.button": "AI assistant",
+    "agent.short": "AI",
     "agent.offline": "Connect to the internet to continue planning with AI.",
     "agent.close": "Close assistant",
     "agent.intro":
-      "Hi! Tell me what to add — a destination or an attraction. For example: “Add Venice for 3 nights”.",
+      "I’m Pip, your travel guide. What should we plan next? Try “Add three nights in Venice”.",
     "agent.placeholder": "Add Venice for 3 nights…",
     "agent.send": "Send",
     "agent.thinking": "Working…",
@@ -97,6 +108,8 @@ const STRINGS = {
     "agent.retry": "Try again",
     "agent.declined": "No problem — I won't make that change.",
     "agent.checkTrip": "I couldn't finish the request. Check your trip for changes already made.",
+    "agent.mapsUnavailable": "Google Maps is unavailable. I couldn't verify the stops. Please try again later.",
+    "agent.unverifiedStop": "I couldn't verify “{name}” on Google Maps. Could you give me the place name and country?",
 
     // Change-confirmation prompt (shown before any edit is applied)
     "agent.confirm.title": "Apply this change?",
@@ -127,9 +140,18 @@ const STRINGS = {
     "planner.send": "Plan it",
     "planner.thinking": "Planning…",
     "planner.error": "Hmm, that didn't go through.",
+    "planner.unverifiedRoute": "I couldn’t verify every stop on Google Maps, so I haven’t created the trip. Would you like me to try a different route for the same dates?",
     "planner.errorRate":
       "The planner is out of tokens for now. Give it a little while, then try again.",
-    "planner.openTrip": "Open your trip",
+    "planner.preview": "Preview itinerary",
+    "planner.refine": "Refine with Pip",
+    "planner.createOpen": "Create & open trip",
+    "planner.refinePrompt": "What would you like to change?",
+    "planner.draftReady": "Here’s my draft for {title}. We can adjust the stops, the order, or how long you stay.",
+    "planner.createError": "I couldn’t open your trip. Your draft is still here. Please try again.",
+    "planner.oneStop": "1 stop",
+    "planner.oneNight": "1 night",
+    "planner.dayStop": "Day visit",
     "planner.location": "Moraine Lake, Canada",
     "planner.planWithAi": "Plan with AI",
     "planner.reset": "New conversation",
@@ -638,7 +660,10 @@ const STRINGS = {
     "tour.help": "סיור באפליקציה",
     "tour.editor.intro.title": "ברוכים הבאים ל‑TravelPal",
     "tour.editor.intro.body":
-      "בואו נעשה סיור קצר במתכנן הטיולים. אפשר לצאת בכל רגע, או להפעיל שוב מכפתור העזרה.",
+      "אני פיפ. בואו נכיר את מתכנן הטיול שלכם. אפשר לדלג על הסיור או להפעיל אותו שוב בכל עת מכפתור העזרה.",
+    "tour.editor.pip.title": "נתכנן יחד תוך כדי תנועה",
+    "tour.editor.pip.body": "נסו לבקש ממני להוסיף שלושה לילות בוונציה. תוכלו לבדוק את ההצעות שלי לפני האישור ולראות את הטיול מתעדכן תוך כדי השיחה.",
+    "tour.editor.pip.local": "אחרי הכניסה לחשבון תוכלו לבקש ממני להוסיף יעדים, לתכנן פעילויות או לשנות את המסלול. אפשר להמשיך לתכנן במכשיר הזה גם בלי חשבון.",
     "tour.editor.tripMenu.title": "טיולים ותפריט",
     "tour.editor.tripMenu.body":
       "מעבר בין הטיולים, חזרה לכל הטיולים, שיתוף, ייצוא PDF והורדה לצפייה לא מקוונת — הכול כאן.",
@@ -668,7 +693,10 @@ const STRINGS = {
       "זהו הסיור. אפשר להתחיל להוסיף יעדים — ולהקיש על כפתור העזרה בכל עת כדי לראות אותו שוב.",
     "tour.picker.intro.title": "הטיולים שלך כאן",
     "tour.picker.intro.body":
-      "זה הבית שלך — כל טיול שתיצור מופיע ככרטיס שאפשר לפתוח.",
+      "שלום, אני פיפ, מדריך הטיולים שלכם. אראה לכם איך להתחיל טיול חדש ואיפה למצוא את הטיולים ששמרתם.",
+    "tour.picker.pip.title": "לאן נוסעים?",
+    "tour.picker.pip.body": "ספרו לי על הטיול, למשל ״שבוע ביפן בקצב רגוע״. אציע מסלול וכמה לילות לבלות בכל יעד. הטיול ייווצר רק אחרי שתאשרו.",
+    "tour.picker.pip.local": "כדי לתכנן איתי, היכנסו לחשבון. ספרו לי לאן תרצו לנסוע וכמה זמן יש לכם ואציע מסלול. אפשר גם ליצור טיול בעצמכם בלי להיכנס לחשבון.",
     "tour.picker.trips.title": "פתיחת טיול",
     "tour.picker.trips.body":
       "הקשה על כרטיס פותחת אותו. כל אחד מציג תאריכים, לילות והאם הוא קרוב, פעיל או שהסתיים.",
@@ -694,10 +722,15 @@ const STRINGS = {
 
     // trip assistant (in-app agent)
     "agent.title": "עוזר הטיול",
+    "agent.name": "פיפ",
+    "agent.minimize": "מזעור פיפ",
+    "agent.move": "הזזה בגרירה או במקשי החצים. לחיצה לאיפוס המיקום.",
+    "agent.button": "עוזר AI",
+    "agent.short": "AI",
     "agent.offline": "כדי להמשיך לתכנן עם AI יש להתחבר לאינטרנט.",
     "agent.close": "סגירת העוזר",
     "agent.intro":
-      "היי! ספרו לי מה להוסיף — יעד או אטרקציה. לדוגמה: ‏„הוסף ונציה ל‑3 לילות”.",
+      "אני פיפ, מדריך הטיולים שלכם. מה נתכנן עכשיו? נסו למשל: ״תוסיף שלושה לילות בוונציה״.",
     "agent.placeholder": "הוסף ונציה ל‑3 לילות…",
     "agent.send": "שליחה",
     "agent.thinking": "עובד…",
@@ -706,6 +739,8 @@ const STRINGS = {
     "agent.retry": "ניסיון נוסף",
     "agent.declined": "אין בעיה — לא אבצע את השינוי הזה.",
     "agent.checkTrip": "לא הצלחתי לסיים את הבקשה. כדאי לבדוק אילו שינויים כבר בוצעו בטיול.",
+    "agent.mapsUnavailable": "שירות Google Maps לא זמין כרגע. לא הצלחתי לאמת את התחנות. כדאי לנסות שוב מאוחר יותר.",
+    "agent.unverifiedStop": "לא הצלחתי לאמת את ״{name}״ ב־Google Maps. אפשר לציין את שם המקום ואת המדינה?",
 
     // Change-confirmation prompt (shown before any edit is applied)
     "agent.confirm.title": "לבצע את השינוי?",
@@ -736,8 +771,17 @@ const STRINGS = {
     "planner.send": "לתכנן",
     "planner.thinking": "מתכנן…",
     "planner.error": "הממ, זה לא עבר.",
+    "planner.unverifiedRoute": "לא הצלחתי לאמת את כל התחנות ב־Google Maps, אז עדיין לא יצרתי את הטיול. לנסות מסלול אחר לאותם תאריכים?",
     "planner.errorRate": "למתכנן נגמרו הטוקנים כרגע. המתינו קצת ונסו שוב.",
-    "planner.openTrip": "פתיחת הטיול",
+    "planner.preview": "תצוגה מקדימה של המסלול",
+    "planner.refine": "שיפור המסלול עם פיפ",
+    "planner.createOpen": "יצירת הטיול ופתיחתו",
+    "planner.refinePrompt": "מה תרצו לשנות במסלול?",
+    "planner.draftReady": "הנה ההצעה שלי לטיול ״{title}״. אפשר לשנות את התחנות, את הסדר שלהן או את מספר הלילות בכל תחנה.",
+    "planner.createError": "לא הצלחתי לפתוח את הטיול. ההצעה עדיין כאן, אפשר לנסות שוב.",
+    "planner.oneStop": "תחנה אחת",
+    "planner.oneNight": "לילה אחד",
+    "planner.dayStop": "ביקור יום",
     "planner.location": "אגם מוריין, קנדה",
     "planner.planWithAi": "תכנון עם AI",
     "planner.reset": "שיחה חדשה",

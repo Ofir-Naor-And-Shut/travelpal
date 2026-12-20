@@ -1,17 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { addDays, format, parseISO } from "date-fns";
 import { CalendarDays, Check, HelpCircle, Moon, Pencil } from "lucide-react";
+import Pip from "./Pip.jsx";
 import ProgressRing from "./ProgressRing.jsx";
 import AppControls from "./AppControls.jsx";
 import TripMenu from "./TripMenu.jsx";
 import TripPhotoControl from "./TripPhotoControl.jsx";
 import { CURRENCIES, updateTrip } from "../lib/store.js";
+import { hasSupabase } from "../lib/supabase.js";
 import { currencySymbol, formatMoney } from "../lib/money.js";
 import { startTour } from "../lib/tour.js";
 import { useClampToViewport } from "../lib/useClampToViewport.js";
 import { useI18n } from "../lib/i18n.js";
 
-export default function TripHeader({ trip, stats, onBackToTrips }) {
+export default function TripHeader({ trip, stats, onBackToTrips, assisting, onAssistantChange }) {
   const [editing, setEditing] = useState(false);
   const { t, dateLocale } = useI18n();
 
@@ -30,7 +32,7 @@ export default function TripHeader({ trip, stats, onBackToTrips }) {
           (with the way back to All trips) sits alongside it. */}
       <div className="mb-1 flex flex-wrap items-center gap-1 lg:mb-3 lg:gap-2">
         <span data-tour="trip-menu" className="inline-flex">
-          <TripMenu trip={trip} onBackToTrips={onBackToTrips} />
+          <TripMenu trip={trip} onBackToTrips={onBackToTrips} onOpenAssistant={() => onAssistantChange(true)} />
         </span>
         <AppControls />
         <button
@@ -44,6 +46,16 @@ export default function TripHeader({ trip, stats, onBackToTrips }) {
         >
           <HelpCircle size={14} />
         </button>
+        {hasSupabase && (
+          <button type="button" onClick={() => onAssistantChange(!assisting)} aria-haspopup="dialog" aria-expanded={assisting}
+            data-assistant-launcher data-tour={assisting ? undefined : 'pip'}
+            aria-label={t('agent.button')} title={t('agent.button')}
+            className={`btn-primary gap-1.5 py-1 ps-1 pe-2.5 text-xs lg:fixed lg:bottom-6 lg:end-20 lg:z-[840] lg:pe-5 lg:text-sm lg:shadow-lg ${assisting ? 'lg:hidden' : ''}`}>
+            <Pip size={36} />
+            <span className="@[480px]:hidden">{t('agent.short')}</span>
+            <span className="hidden @[480px]:inline">{t('agent.button')}</span>
+          </button>
+        )}
         <MobileBudgetWidget trip={trip} stats={stats} t={t} />
       </div>
 
@@ -241,11 +253,11 @@ function MobileBudgetWidget({ trip, stats, t }) {
             stroke={3}
           />
         </span>
-        <span className="tabular pe-0.5 text-xs font-medium text-fg">
-          <span className="text-muted">
-            {stats.plannedNights}/{stats.totalNights}
-          </span>{" "}
-          · {formatMoney(stats.total, trip.currency)}
+        <span className={`tabular pe-0.5 text-xs font-medium text-fg ${hasSupabase ? 'hidden @[350px]:inline' : ''}`}>
+          <span className={`text-muted ${hasSupabase ? 'hidden @[420px]:inline' : ''}`}>
+            {stats.plannedNights}/{stats.totalNights} ·{" "}
+          </span>
+          {formatMoney(stats.total, trip.currency)}
         </span>
       </button>
 

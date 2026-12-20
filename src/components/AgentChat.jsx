@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, ArrowUp, Compass, MapPin, RotateCcw, Send, X } from "lucide-react";
+import { ArrowRight, ArrowUp, MapPin, RotateCcw, Route, Send } from "lucide-react";
 import { setLocalOnly } from "../lib/auth.js";
 import { useI18n } from "../lib/i18n.js";
 import { useOnline } from "../lib/network.js";
-import { getTripById } from "../lib/store.js";
+import TripPreview from './TripPreview.jsx';
 import FormattedText from "./FormattedText.jsx";
-import Sheet from "./Sheet.jsx";
+import FloatingAssistant from "./FloatingAssistant.jsx";
+import Pip from "./Pip.jsx";
 import Skeleton from "./Skeleton.jsx";
 
 const MAX_INPUT = 2000;
 
 // Both AI entry points use the same conversation, approval and retry UI.
-// Keep the conversation when the sheet closes, but never across trips.
+// Keep the conversation when minimized, but never across trips.
 export default function AgentChat({ open = true, onClose, onSelect, canPlan = true }) {
   const { t } = useI18n();
   const online = useOnline();
@@ -22,7 +23,9 @@ export default function AgentChat({ open = true, onClose, onSelect, canPlan = tr
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState(null);
   const [failure, setFailure] = useState(null);
-  const [builtId, setBuiltId] = useState(null);
+  const [draft, setDraft] = useState(null);
+  const [currency, setCurrency] = useState(null);
+  const [preview, setPreview] = useState(false);
   const history = useRef([]);
   const scroll = useRef(null);
   const field = useRef(null);
@@ -30,8 +33,18 @@ export default function AgentChat({ open = true, onClose, onSelect, canPlan = tr
 
   useEffect(() => () => turn.current?.abort(), []);
   useEffect(() => {
-    if (open && scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
-  }, [open, messages, busy, pending, failure]);
+    if (draft && !preview) field.current?.focus();
+  }, [draft, preview]);
+  useEffect(() => {
+    const log = scroll.current;
+    if (!open || !log) return;
+    // Keep the start of a long reply readable instead of jumping to its end.
+    const latest = log.lastElementChild;
+    const padding = parseFloat(getComputedStyle(log).paddingBlockStart);
+    log.scrollTop = latest && !pending && !busy && !failure
+      ? latest.offsetTop - padding
+      : log.scrollHeight;
+  }, [open, messages, busy, pending, failure, preview]);
 
   function add(role, text) {
     setMessages(prev => [...prev, { role, text }]);
@@ -53,8 +66,7 @@ export default function AgentChat({ open = true, onClose, onSelect, canPlan = tr
     try {
       const { runAgent, runPlanner, summarizeAction } = await import("../lib/agent.js");
       signal.throwIfAborted();
-      const run = planner ? runPlanner : runAgent;
-      const result = await run(text, history.current, {
+      const result = planner ? await runPlanner(text, history.current, { signal }) : await runAgent(text, history.current, {
         signal,
         confirm: actions => new Promise(resolve => {
           const summaries = actions.map(action => summarizeAction(action, t));
@@ -70,10 +82,13 @@ export default function AgentChat({ open = true, onClose, onSelect, canPlan = tr
           });
         }),
         onAction: () => { applied = true; },
-        onBuilt: setBuiltId,
       });
       history.current = result.history;
-      if (result.declined) add("assistant", t("agent.declined"));
+      if (result.draft) {
+        setDraft(result.draft);
+        setPreview(true);
+        add('assistant', t('planner.draftReady', { title: result.draft.title }));
+      } else if (result.declined) add("assistant", t("agent.declined"));
       else if (result.reply) add("assistant", result.reply);
     } catch (error) {
       if (signal.aborted) return;
@@ -83,18 +98,17 @@ export default function AgentChat({ open = true, onClose, onSelect, canPlan = tr
     } finally {
       setBusy(false);
       setPending(null);
-      if (!planner) field.current?.focus({ preventScroll: true });
     }
   }
 
   if (!open) return null;
   const title = t(`${mode}.title`);
-  const built = builtId && getTripById(builtId);
   const started = messages.length > 0;
   const conversation = (
     <>
       {(!planner || started) && (
-        <div ref={scroll} role="log" aria-label={title} className="max-h-[40dvh] min-h-0 space-y-4 overflow-y-auto overscroll-contain p-5 text-sm leading-relaxed text-fg [overflow-wrap:anywhere]">
+        <div ref={scroll} role="log" aria-label={title} tabIndex={0}
+          className={`relative min-h-0 space-y-4 overflow-y-auto overscroll-contain p-5 text-sm leading-relaxed text-fg [overflow-wrap:anywhere] ${planner ? 'flex-1' : 'max-h-[48dvh]'}`}>
           {!planner && <p className="text-muted">{t('agent.intro')}</p>}
           {messages.map(({ role, text }, i) => role === "user" ? (
             <p key={i} className="ms-auto w-fit max-w-[90%] rounded-xl rounded-ee-sm bg-accent-soft px-4 py-2 text-accent-ink"><bdi>{text}</bdi></p>
@@ -117,16 +131,16 @@ export default function AgentChat({ open = true, onClose, onSelect, canPlan = tr
               <RotateCcw size={16} /> {t("agent.retry")}
             </button>}
           </div>}
-          {built && !busy && <button type="button" className="btn-primary w-full" onClick={() => onSelect(builtId)}>
-            {t("planner.openTrip")} <ArrowRight size={16} className="rtl:-scale-x-100" />
+          {draft && !busy && <button type="button" className="btn-soft w-full" onClick={() => setPreview(true)}>
+            <Route size={18} /> {t('planner.preview')}
           </button>}
         </div>
       )}
       {!online && <p role="status" className="p-4 text-sm text-muted">{t('agent.offline')}</p>}
-      <form className={`flex shrink-0 items-center gap-2 p-2 ps-5 text-fg ${!planner || started ? 'border-t border-line' : ''}`}
+      <form data-tour={planner ? 'pip' : undefined} className={`flex shrink-0 items-center gap-2 p-2 ps-5 text-fg ${!planner || started ? 'border-t border-line' : ''}`}
         onSubmit={event => { event.preventDefault(); send(input); }}>
         <input ref={field} className="min-w-0 flex-1 rounded-sm bg-transparent text-base placeholder:text-subtle" maxLength={MAX_INPUT} value={input}
-          aria-label={t(`${mode}.placeholder`)} placeholder={t(`${mode}.placeholder`)}
+          aria-label={t(`${mode}.placeholder`)} placeholder={draft ? t('planner.refinePrompt') : t(`${mode}.placeholder`)}
           disabled={!online || Boolean(pending)} onChange={event => setInput(event.target.value)} />
         <button type="submit" className="btn-primary size-11 shrink-0 p-0 disabled:bg-raised disabled:text-muted disabled:opacity-100" disabled={!online || busy || !input.trim()} aria-label={t(`${mode}.send`)}>
           {planner ? <ArrowUp size={20} /> : <Send size={18} className="rtl:-scale-x-100" />}
@@ -137,22 +151,52 @@ export default function AgentChat({ open = true, onClose, onSelect, canPlan = tr
 
   if (planner) {
     return (
-      <section aria-label={t('planner.planWithAi')} className="photo-panel mb-8 px-5 py-8 lg:mb-12 lg:px-14 lg:py-12">
-        <img alt="" src="/moraine-lake.jpg" fetchPriority="high" className="absolute inset-0 -z-20 size-full object-cover" />
-        <div aria-hidden className="planner-shade absolute inset-0 -z-10 rtl:-scale-x-100" />
-        <div className="max-w-2xl">
-          <div className="flex items-center gap-2 text-sm font-medium">
-            <Compass size={18} /> {t('planner.planWithAi')}
-            <span className="h-px w-12 bg-on-photo/50" />
+      <section aria-label={t('planner.planWithAi')}
+        className={`relative isolate mb-8 overflow-hidden rounded-2xl bg-surface lg:mb-12 ${started
+          ? 'grid grid-rows-[auto_minmax(0,1fr)] shadow-sm lg:h-[clamp(25rem,50dvh,34rem)] lg:grid-cols-[38%_minmax(0,1fr)] lg:grid-rows-1'
+          : 'px-5 py-8 lg:px-14 lg:py-12'}`}>
+        {/* Once chat starts the photo gets its own pane, independent of the log. */}
+        <div className={started ? 'relative isolate flex items-center justify-between gap-3 p-5 lg:flex-col lg:items-start lg:justify-end lg:p-9' : ''}>
+          <div className="photo-panel absolute! inset-0 -z-10 rounded-none">
+            <img alt="" src="/moraine-lake.jpg" fetchPriority="high" className="absolute inset-0 size-full object-cover" />
+            <div aria-hidden className={`absolute inset-0 ${started ? 'bg-photo-shade/65' : 'planner-shade rtl:-scale-x-100'}`} />
           </div>
-          <h2 className={`display mt-3 font-medium ${started ? 'text-3xl' : 'text-display'}`}>{title}</h2>
-          {!started && <p className="mt-3 max-w-md text-sm leading-relaxed lg:text-base">{t('planner.subtitle')}</p>}
+          <div className="text-on-photo">
+            <div className="flex items-center gap-2 text-sm font-medium">
+              <Pip size={32} busy={busy} /> {t('planner.planWithAi')}
+              <span className="h-px w-12 bg-on-photo/50" />
+            </div>
+            <h2 className={`display mt-3 font-medium ${started ? 'text-2xl lg:text-4xl' : 'text-display'}`}>{title}</h2>
+            {!started && <p className="mt-3 max-w-md text-sm leading-relaxed lg:text-base">{t('planner.subtitle')}</p>}
+          </div>
+          {started && (
+            <button type="button" disabled={busy} aria-label={t('planner.reset')} title={t('planner.reset')}
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full border border-on-photo/50 bg-photo-shade/60 p-3 text-sm text-on-photo hover:bg-photo-shade disabled:opacity-50 lg:mt-3 lg:px-4"
+              onClick={() => {
+                history.current = [];
+                setMessages([]);
+                setDraft(null);
+                setCurrency(null);
+                setInput('');
+                setFailure(null);
+                field.current?.focus();
+              }}>
+              <RotateCcw size={16} /> <span className="hidden lg:inline">{t('planner.reset')}</span>
+            </button>
+          )}
+          {!started && <span className="absolute bottom-5 end-6 hidden items-center gap-1.5 rounded-full bg-photo-shade/70 px-3 py-1.5 text-xs text-on-photo lg:flex">
+            <MapPin size={14} /> {t('planner.location')}
+          </span>}
+        </div>
+        <div className={started ? 'min-h-0 min-w-0' : 'max-w-2xl'}>
           {canPlan ? (
-            <div className={`mt-6 overflow-hidden bg-surface shadow-md ${started || !online ? 'rounded-2xl' : 'rounded-full'}`}>
+            <div className={started
+              ? 'flex h-[clamp(18rem,45dvh,26rem)] flex-col lg:h-full'
+              : `mt-6 overflow-hidden bg-surface shadow-md ${online ? 'rounded-full' : 'rounded-2xl'}`}>
               {conversation}
             </div>
           ) : (
-            <button type="button" className="btn-soft mt-6" onClick={() => setLocalOnly(false)}>
+            <button type="button" data-tour="pip" className="btn-soft mt-6" onClick={() => setLocalOnly(false)}>
               {t('planner.signInHint')} <ArrowRight size={16} className="rtl:-scale-x-100" />
             </button>
           )}
@@ -170,35 +214,31 @@ export default function AgentChat({ open = true, onClose, onSelect, canPlan = tr
               })}
             </div>
           )}
-          {started && !busy && (
-            <button type="button" className="mt-3 inline-flex items-center gap-2 rounded-lg bg-photo-shade/60 px-3 py-2 text-sm hover:bg-photo-shade"
-              onClick={() => {
-                history.current = [];
-                setMessages([]);
-                setBuiltId(null);
-                setInput('');
-                setFailure(null);
-              }}>
-              <RotateCcw size={14} /> {t('planner.reset')}
-            </button>
-          )}
         </div>
-        <span className="absolute bottom-5 end-6 hidden items-center gap-1.5 rounded-full bg-photo-shade/70 px-3 py-1.5 text-xs lg:flex">
-          <MapPin size={14} /> {t('planner.location')}
-        </span>
+        {draft && preview && canPlan && <TripPreview draft={draft} online={online}
+          currency={currency ?? draft.currency} onCurrencyChange={setCurrency}
+          onRefine={() => setPreview(false)} onCreate={() => {
+            try {
+              onSelect(draft.create(currency ?? draft.currency));
+            } catch {
+              setPreview(false);
+              setFailure({ key: 'planner.createError' });
+            }
+          }} />}
       </section>
     );
   }
 
   return (
-    <Sheet label={title} onClose={onClose}>
-      {close => <>
-        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-4">
-          <h2 className="display text-2xl">{title}</h2>
-          <button type="button" onClick={close} aria-label={t("agent.close")} className="icon-btn"><X size={18} /></button>
-        </header>
-        {conversation}
-      </>}
-    </Sheet>
+    <FloatingAssistant busy={busy && !pending} onClose={onClose}>
+      {canPlan ? conversation : (
+        <div className="overflow-auto p-5">
+          <p className="mb-4 text-sm text-muted">{t('agent.intro')}</p>
+          <button type="button" className="btn-primary" onClick={() => setLocalOnly(false)}>
+            {t('planner.signInHint')}
+          </button>
+        </div>
+      )}
+    </FloatingAssistant>
   );
 }

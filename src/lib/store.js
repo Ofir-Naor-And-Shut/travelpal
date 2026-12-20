@@ -75,6 +75,11 @@ export const CURRENCIES = [
   { code: "JPY", symbol: "¥" },
 ];
 
+export function tripCurrency(value) {
+  const code = typeof value === 'string' ? value.trim().toUpperCase() : '';
+  return CURRENCIES.find(c => c.code === code)?.code ?? CURRENCIES[0].code;
+}
+
 /** Document slots that hang off a destination. */
 export const DOC_SLOTS = ["travelDocs", "sleepingDocs"];
 
@@ -367,7 +372,7 @@ function tripDefaults() {
     coverDoc: null,
     startDate: format(today, "yyyy-MM-dd"),
     endDate: format(addDays(today, 1), "yyyy-MM-dd"),
-    currency: "EUR",
+    currency: tripCurrency(),
     days: {},
     destinations: [],
     // Trip-wide costs (insurance, visas, licences) with no single destination.
@@ -1073,7 +1078,7 @@ if (hasSupabase) {
 /** Create a new trip and switch to it; returns its id. */
 export function createTrip(partial = {}) {
   if (cloudModeActive && !isOnline()) return activeId;
-  const trip = normalize({ ...tripDefaults(), ...partial, id: newId() });
+  const trip = normalize({ ...tripDefaults(), ...partial, currency: tripCurrency(partial.currency), id: newId() });
   trips.set(trip.id, trip);
   order = [...order, trip.id];
   activeId = trip.id;

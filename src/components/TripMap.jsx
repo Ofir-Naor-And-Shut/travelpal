@@ -24,6 +24,7 @@ import {
 import { hasGoogleKey } from "../lib/googlePlaces.js";
 import { useI18n } from "../lib/i18n.js";
 import { useTheme } from "../lib/theme.js";
+import { minimalMap } from '../lib/minimalMap.js';
 
 /**
  * Basemaps. "Streets" (OSM standard) leads as the most familiar, legible
@@ -46,22 +47,7 @@ const BASEMAPS = [
     maxZoom: 19,
     attribution: "© OpenStreetMap contributors",
   },
-  {
-    id: "positron",
-    key: "map.minimal",
-    // Esri's key-free ArcGIS Online canvas basemap — the same no-key public
-    // service already used below for Satellite, just a light/decluttered
-    // style instead. (Wikimedia's tile service, used here previously, blocks
-    // third-party sites with a 403 — it's been Wikimedia-project-only since
-    // 2021.) The base has no labels by design; `referenceUrl` layers Esri's
-    // matching labels tileset on top. No natively dark variant, so this falls
-    // back to the same CSS dimming as Terrain/Satellite in dark mode.
-    url: "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
-    referenceUrl:
-      "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
-    maxZoom: 16,
-    attribution: "© Esri",
-  },
+  minimalMap,
   {
     id: "terrain",
     key: "map.terrain",

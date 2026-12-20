@@ -19,8 +19,6 @@ import { sessionEmail, signOut, useSession } from "../lib/auth.js";
 import { exportTripPdf } from "../lib/exportPdf.js";
 import { useClampToViewport } from "../lib/useClampToViewport.js";
 import ShareModal from "./ShareModal.jsx";
-import AgentChat from "./AgentChat.jsx";
-import { useOnline } from "../lib/network.js";
 import { useI18n } from "../lib/i18n.js";
 
 /**
@@ -33,7 +31,7 @@ import { useI18n } from "../lib/i18n.js";
  * click-away + Escape dismissal of AppControls, and uses logical
  * properties so it anchors to the inline-start edge in both languages.
  */
-export default function TripMenu({ trip, onBackToTrips }) {
+export default function TripMenu({ trip, onBackToTrips, onOpenAssistant }) {
   const { t } = useI18n();
   const { session } = useSession();
   const email = sessionEmail(session);
@@ -44,8 +42,6 @@ export default function TripMenu({ trip, onBackToTrips }) {
   const [downloaded, setDownloaded] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [sharing, setSharing] = useState(false);
-  const [assisting, setAssisting] = useState(false);
-  const online = useOnline();
   const boxRef = useRef(null);
   const menuRef = useRef(null);
   const shift = useClampToViewport(open, menuRef);
@@ -132,11 +128,11 @@ export default function TripMenu({ trip, onBackToTrips }) {
             </button>
           )}
 
-          {session && cloudMode && online && (
+          {session && cloudMode && onOpenAssistant && (
             <button type="button" role="menuitem" className={itemClass}
               onClick={() => {
                 setOpen(false);
-                setAssisting(true);
+                onOpenAssistant();
               }}>
               <Sparkles size={16} /> {t("agent.title")}
             </button>
@@ -211,9 +207,6 @@ export default function TripMenu({ trip, onBackToTrips }) {
       )}
 
       {sharing && <ShareModal trip={trip} onClose={() => setSharing(false)} />}
-      {session && cloudMode && (
-        <AgentChat key={`${session.user.id}:${trip.id}`} open={assisting} onClose={() => setAssisting(false)} />
-      )}
     </div>
   );
 }

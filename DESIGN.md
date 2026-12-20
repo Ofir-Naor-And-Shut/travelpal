@@ -24,7 +24,9 @@ light captions even in light mode. Cards prefer a user cover, then Pexels,
 then route art. The bundled Venice image is [Pexels 208701](https://www.pexels.com/photo/208701/).
 The planner panorama is [Pexels 2662116](https://www.pexels.com/photo/2662116/).
 Keep its prompt inline above the gallery and mirror only the contrast overlay
-in Hebrew. Existing-trip chat uses the same input and confirmation in a `Sheet`.
+in Hebrew. Pip, the aviator bird, identifies both AI entry points. Keep the
+in-trip assistant non-modal: a draggable panel over the desktop editor, with
+space reserved above the phone dock so the itinerary remains interactive.
 
 ## Type and rhythm
 
