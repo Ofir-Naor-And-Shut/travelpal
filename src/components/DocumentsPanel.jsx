@@ -178,22 +178,22 @@ export default function DocumentsPanel({
       )}
 
       {docs.length > 0 && (
-        <ul className="mt-2 divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
+        <ul className="@container mt-2 divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
           {docs.map((doc) => {
             const kind = kindOf(doc.type, doc.name);
             const Icon = ICON_FOR[kind];
             return (
               <li
                 key={doc.id}
-                className="flex items-center gap-3 px-3 py-2 text-sm"
+                className="flex flex-wrap items-center justify-end gap-x-2 px-3 py-2 text-sm"
               >
                 <span className="grid size-8 shrink-0 place-items-center rounded-md bg-raised text-muted">
                   <Icon size={16} />
                 </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium text-fg">
+                <span className="min-w-0 flex-1 basis-[calc(100%-3rem)] @[360px]:basis-0">
+                  <bdi className="block font-medium text-fg [overflow-wrap:anywhere]">
                     {doc.name}
-                  </span>
+                  </bdi>
                   <span className="tabular block text-xs text-muted">
                     {formatBytes(doc.size)}
                   </span>
@@ -265,7 +265,7 @@ export function PreviewModal({ doc, onClose }) {
   const kind = kindOf(doc.type, doc.name);
 
   return (
-    <Sheet label={doc.name} wide onClose={onClose}>
+    <Sheet label={doc.name} wide centered={kind === 'pdf'} onClose={onClose}>
       {close => <>
         <div className="flex items-center justify-between gap-4 border-b border-line px-4 py-3">
           <p className="truncate text-sm font-medium">{doc.name}</p>

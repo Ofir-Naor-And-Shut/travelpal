@@ -124,7 +124,7 @@ but it needs reconciling before real conflict resolution.
 - **Grand Tour** — light / dark / system via semantic tokens (`canvas`,
   `surface`, `fg`, `muted`, `line`, `accent`, …). Evergreen on ivory by day,
   mint on deep green at night. Use semantic utilities, not ramp steps or
-  `dark:` twins. Self-hosted Fraunces / Frank Ruhl Libre for display and
+  `dark:` twins. Self-hosted Fraunces / IBM Plex Sans Hebrew for display and
   DM Sans / Heebo for UI. Give photos and route geometry priority over chrome;
   use route sketches and contours when photos are absent. Animate via Framer
   Motion, honoring reduced motion. Use native modal sheets for stacked dialogs.

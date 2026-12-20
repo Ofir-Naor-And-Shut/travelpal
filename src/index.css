@@ -15,7 +15,7 @@
   --color-brand-900: #102b25;
   --color-brand-950: #101b1a;
   --font-sans: 'DM Sans Variable', 'Heebo Variable', system-ui, sans-serif;
-  --font-display: 'Fraunces Variable', 'Frank Ruhl Libre Variable', serif;
+  --font-display: 'Fraunces Variable', 'IBM Plex Sans Hebrew', sans-serif;
   --text-display: clamp(2.35rem, 4.6vw, 4rem);
   --text-display--line-height: 1.1;
   --text-city: clamp(1.35rem, 2vw, 1.625rem);

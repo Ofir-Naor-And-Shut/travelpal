@@ -25,8 +25,8 @@ then route art. The bundled Venice image is [Pexels 208701](https://www.pexels.c
 
 ## Type and rhythm
 
-Self-hosted variable faces via Fontsource. `font-display` = Fraunces / Frank Ruhl
-Libre for journey names, cities and major headings. `font-sans` = DM Sans / Heebo
+Self-hosted fonts via Fontsource. `font-display` = Fraunces / IBM Plex Sans Hebrew
+for journey names, cities and major headings. `font-sans` = DM Sans / Heebo
 for controls and paragraphs. Normal 400, medium 500, emphasis 600. Use tabular
 numbers for prices, dates and steppers. `text-display` scales 37.6–64px;
 city 21.6–26px; section 20–24px; body 14–16px; metadata 12–14px.

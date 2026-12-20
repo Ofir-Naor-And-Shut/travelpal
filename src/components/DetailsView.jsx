@@ -2,9 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import Sheet from './Sheet.jsx';
 import TripAvatar from './TripAvatar.jsx';
 import {
+  ArrowRight,
   Bed,
   Download,
   Eye,
+  PlaneLanding,
+  PlaneTakeoff,
   Plus,
   Receipt,
   Ticket,
@@ -16,10 +19,13 @@ import {
   addDestDoc,
   addGeneralExpense,
   addGeneralExpenseDoc,
+  addSegmentDoc,
   dayKey,
   destinationDocuments,
+  effectiveLastStop,
   formatDay,
   getDay,
+  legOf,
   num,
   removeDayAccommodationDoc,
   removeDestDoc,
@@ -45,6 +51,70 @@ import { useI18n } from "../lib/i18n.js";
 
 // Sentinel tab value for the trip-wide expenses sub-tab (not a destination id).
 const GENERAL = "__general__";
+
+// Transport is stored on the departure point, including the optional origin.
+// Both views reference that same segment, even after the stops are reordered.
+function documentsForStop(trip, index) {
+  const dest = trip.destinations[index];
+  const previous = trip.destinations[index - 1] ?? trip.origin;
+  const next = trip.destinations[index + 1] ?? effectiveLastStop(trip);
+  const arriving = { from: previous, to: dest, direction: 'arriving' };
+  const departing = { from: dest, to: next, direction: 'departing' };
+  const incoming = legOf(previous).flatMap((segment, segmentIndex) =>
+    segment.documents.map(doc => ({
+      doc, kind: 'transport', route: arriving, segmentId: segment.id,
+      segmentIndex, mode: segment.mode,
+    })),
+  );
+  const own = destinationDocuments(trip, dest).map(item =>
+    item.kind === 'transport' ? { ...item, route: departing } : item,
+  );
+  return { arriving, departing, items: [...incoming, ...own] };
+}
+
+function RouteLabel({ route }) {
+  const { t } = useI18n();
+  return (
+    <span className="inline-flex max-w-full flex-wrap items-center gap-1 [overflow-wrap:anywhere]">
+      <bdi>{destName(route.from) || t('budget.origin')}</bdi>
+      {route.to && <>
+        <ArrowRight size={14} aria-hidden className="rtl:-scale-x-100" />
+        <bdi>{destName(route.to) || t('budget.lastStop')}</bdi>
+      </>}
+    </span>
+  );
+}
+
+function TransportDocuments({ route }) {
+  const { t } = useI18n();
+  const segments = legOf(route.from);
+  return (
+    <div className="space-y-4">
+      <h3 className="display text-2xl">{t(`details.${route.direction}`)}</h3>
+      {route.from && route.to && <p className="text-sm"><RouteLabel route={route} /></p>}
+      {!segments.length && <p className="text-sm text-muted">{t('details.noTransport')}</p>}
+      {segments.map((segment, i) => (
+        <div key={segment.id} className="border-t border-line pt-4">
+          <DocumentsPanel
+            compact
+            label={<span className="grid gap-1">
+              <span>{segments.length > 1 && `${i + 1}. `}{t(`mode.${segment.mode}`)}</span>
+              {(segment.origin?.name || segment.destination?.name) && (
+                <span className="text-xs font-normal">
+                  <RouteLabel route={{from: segment.origin?.name ? segment.origin : route.from, to: segment.destination?.name ? segment.destination : route.to}} />
+                </span>
+              )}
+            </span>}
+            hint={t('transport.docHint')}
+            docs={segment.documents}
+            onAdd={meta => addSegmentDoc(route.from.id, segment.id, meta)}
+            onRemove={doc => removeSegmentDoc(route.from.id, segment.id, doc.id)}
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 // Common trip-wide costs offered as one-tap starting points. i18n keys, so the
 // button label localizes and the "already added" check compares by label.
@@ -107,6 +177,7 @@ export default function DetailsView({
   const dest = destinations.find((d) => d.id === selectedId);
   const index = dest ? destinations.indexOf(dest) : -1;
   const generalCount = (trip.generalExpenses ?? []).length;
+  const documents = destinations.map((_, i) => documentsForStop(trip, i));
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-5 md:px-8">
@@ -120,7 +191,7 @@ export default function DetailsView({
         <div className="-mx-1 flex min-w-0 flex-1 gap-2 overflow-x-auto px-1 pb-1">
           {destinations.map((d, i) => {
             const selected = d.id === selectedId;
-            const count = destinationDocuments(trip, d).length;
+            const count = documents[i].items.length;
             return (
               <button
                 key={d.id}
@@ -186,7 +257,7 @@ export default function DetailsView({
       {isGeneral ? (
         <GeneralExpensesPanel trip={trip} />
       ) : dest ? (
-        <DestinationDetails trip={trip} dest={dest} index={index} />
+        <DestinationDetails key={dest.id} trip={trip} dest={dest} index={index} documents={documents[index]} />
       ) : (
         <p className="px-8 py-12 text-center text-sm text-muted">
           {t("details.empty")}
@@ -197,20 +268,22 @@ export default function DetailsView({
 }
 
 /** One destination's notes, accommodation summary and documents. */
-function DestinationDetails({ trip, dest, index }) {
+function DestinationDetails({ trip, dest, index, documents }) {
   const { t } = useI18n();
-  const [openDocs, setOpenDocs] = useState(null); // "travelDocs" | "sleepingDocs" | null
-
-  // The Lodging summary counts every accommodation file, wherever it was added
-  // — the destination's default (sleepingDocs) plus any per-night override's.
-  const accommodationDocs = destinationDocuments(trip, dest).filter(
-    (i) => i.kind === "sleeping" || i.kind === "accommodation",
-  );
+  const [openDocs, setOpenDocs] = useState(null);
+  const { items } = documents;
+  const groups = [
+    { id: 'arriving', icon: PlaneLanding, count: items.filter(i => i.route?.direction === 'arriving').length },
+    { id: 'staying', icon: Bed, count: items.filter(i => i.kind === 'sleeping' || i.kind === 'accommodation').length },
+    { id: 'departing', icon: PlaneTakeoff, count: items.filter(i => i.route?.direction === 'departing').length },
+  ];
+  const travel = openDocs === 'travelDocs';
+  const slot = travel ? 'travelDocs' : 'sleepingDocs';
 
   return (
     <>
       <div role="tabpanel" className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="flex flex-col gap-6 lg:col-span-7">
+        <div className="contents lg:col-span-7 lg:flex lg:flex-col lg:gap-6">
           <section className="card overflow-hidden">
             <div className="photo-panel h-48 rounded-none lg:h-64">
               <TripAvatar trip={dest} cover fallback={null} />
@@ -245,7 +318,7 @@ function DestinationDetails({ trip, dest, index }) {
             </div>
           </section>
 
-          <section className="card flex flex-1 flex-col p-5">
+          <section className="card order-last flex flex-1 flex-col p-5">
             <h3 className="col-head mb-3">{t("details.notes")}</h3>
             <textarea
               rows={8}
@@ -259,81 +332,37 @@ function DestinationDetails({ trip, dest, index }) {
           </section>
         </div>
 
-        <div className="flex flex-col gap-6 lg:col-span-5">
-          <div className="grid grid-cols-2 gap-4">
-            <button
-              type="button"
-              onClick={() => setOpenDocs("travelDocs")}
-              className="card flex flex-col items-start gap-3 p-4 text-start transition-colors hover:border-line-strong"
-            >
-              <span className="grid size-9 place-items-center rounded-md bg-raised text-muted">
-                <Ticket size={16} />
-              </span>
-              <span>
-                <span className="block text-sm font-medium text-fg">
-                  {t("details.travelShort")}
-                </span>
-                <span className="tabular text-xs text-muted">
-                  {dest.travelDocs.length}{" "}
-                  {dest.travelDocs.length === 1
-                    ? t("docs.file")
-                    : t("docs.files")}
-                </span>
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setOpenDocs("sleepingDocs")}
-              className="card flex flex-col items-start gap-3 p-4 text-start transition-colors hover:border-line-strong"
-            >
-              <span className="grid size-9 place-items-center rounded-md bg-raised text-muted">
-                <Bed size={16} />
-              </span>
-              <span>
-                <span className="block text-sm font-medium text-fg">
-                  {t("details.lodgingShort")}
-                </span>
-                <span className="tabular text-xs text-muted">
-                  {accommodationDocs.length}{" "}
-                  {accommodationDocs.length === 1
-                    ? t("docs.file")
-                    : t("docs.files")}
-                </span>
-              </span>
-            </button>
+        <div className="flex min-w-0 flex-col gap-3 lg:col-span-5">
+          <div className="grid grid-cols-3 gap-2 lg:gap-3">
+            {groups.map(({ id, icon: Icon, count }) => (
+              <button key={id} type="button" onClick={() => setOpenDocs(id)}
+                className="card card-interactive flex flex-col items-center gap-1 px-1 py-4">
+                <Icon size={21} className={`mb-2 text-accent ${id !== 'staying' ? 'rtl:-scale-x-100' : ''}`} />
+                <span className="text-sm font-medium">{t(`details.${id}`)}</span>
+                <span className="tabular text-xs text-muted">{count} {t(count === 1 ? 'docs.file' : 'docs.files')}</span>
+              </button>
+            ))}
           </div>
-
-          <AllDocumentsSection trip={trip} dest={dest} />
+          <button type="button" className="btn-ghost w-full justify-start" onClick={() => setOpenDocs('travelDocs')}>
+            <Ticket size={16} /> {t('details.otherTravelDocs')}
+            <span className="tabular ms-auto text-xs">{dest.travelDocs.length}</span>
+            <Plus size={16} />
+          </button>
+          <AllDocumentsSection items={items} dest={dest} />
         </div>
       </div>
 
       {openDocs && (
-        <DocsModal
-          label={
-            openDocs === "travelDocs"
-              ? t("details.travelDocs")
-              : t("details.sleepingDocs")
-          }
-          onClose={() => setOpenDocs(null)}
-        >
-          <DocSlot
-            destId={dest.id}
-            slot={openDocs}
-            docs={dest[openDocs]}
-            icon={openDocs === "travelDocs" ? Ticket : Bed}
-            label={
-              openDocs === "travelDocs"
-                ? t("details.travelDocs")
-                : t("details.sleepingDocs")
-            }
-            hint={
-              openDocs === "travelDocs"
-                ? t("details.travelHint")
-                : t("details.sleepingHint")
-            }
-          />
-          {openDocs === "sleepingDocs" && (
+        <DocsModal label={t(`details.${openDocs}`)} onClose={() => setOpenDocs(null)}>
+          {openDocs === 'arriving' || openDocs === 'departing' ? (
+            <TransportDocuments route={documents[openDocs]} />
+          ) : (
+            <DocSlot destId={dest.id} slot={slot} docs={dest[slot]}
+              icon={travel ? Ticket : Bed} label={t(`details.${slot}`)}
+              hint={t(travel ? 'details.travelHint' : 'details.sleepingHint')}
+            />
+          )}
+          {openDocs === 'staying' && (
             <PerNightAccommodationDocs trip={trip} dest={dest} />
           )}
         </DocsModal>
@@ -513,10 +542,9 @@ function GeneralExpenseRow({ expense, currency }) {
   );
 }
 
-function AllDocumentsSection({ trip, dest }) {
+function AllDocumentsSection({ items, dest }) {
   const { t } = useI18n();
   const [preview, setPreview] = useState(null);
-  const items = destinationDocuments(trip, dest);
 
   function tagFor(item) {
     switch (item.kind) {
@@ -532,7 +560,14 @@ function AllDocumentsSection({ trip, dest }) {
           name: item.reservationName || t("reserved.fallback"),
         });
       case "transport":
-        return t("details.tagTransport", { mode: t(`mode.${item.mode}`) });
+        return (
+          <span className="grid gap-1">
+            <span>{t(`details.${item.route.direction}`)} · {t(`mode.${item.mode}`)}
+              {legOf(item.route.from).length > 1 && ` ${item.segmentIndex + 1}`}
+            </span>
+            <RouteLabel route={item.route} />
+          </span>
+        );
       default:
         return "";
     }
@@ -550,7 +585,7 @@ function AllDocumentsSection({ trip, dest }) {
     } else if (item.kind === "reservation") {
       removeReservationDoc(item.key, item.reservationId, item.doc.id);
     } else if (item.kind === "transport") {
-      removeSegmentDoc(dest.id, item.segmentId, item.doc.id);
+      removeSegmentDoc(item.route.from.id, item.segmentId, item.doc.id);
     }
     deleteDocEverywhere(item.doc);
   }
@@ -576,19 +611,17 @@ function AllDocumentsSection({ trip, dest }) {
             return (
               <li
                 key={doc.id}
-                className="group flex items-center gap-3 px-3 py-2 text-sm transition-colors hover:bg-raised"
+                className="group flex flex-wrap items-center justify-end gap-1 px-3 py-2 text-sm hover:bg-raised lg:gap-2"
               >
                 <span className="grid size-9 shrink-0 place-items-center rounded-md bg-raised text-muted">
                   <Icon size={16} />
                 </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium text-fg">
-                    {doc.name}
-                  </span>
+                <span className="min-w-0 flex-1 basis-[calc(100%-3rem)] lg:basis-0">
+                    <bdi className="block font-medium text-fg [overflow-wrap:anywhere]">{doc.name}</bdi>
                   <span className="flex flex-wrap items-center gap-1 text-xs text-muted">
                     <span className="tabular">{formatBytes(doc.size)}</span>
                     <span aria-hidden>·</span>
-                    <span className="rounded border border-line px-1 text-2xs text-muted">
+                    <span className="min-w-0 text-xs text-muted">
                       {tagFor(item)}
                     </span>
                   </span>
