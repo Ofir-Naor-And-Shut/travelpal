@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { flightDeparture } from '../lib/flightTickets.js';
 import Reveal from './Reveal.jsx';
 import {
   Bus,
@@ -18,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import PlaceSearchInput from "./PlaceSearchInput.jsx";
+import { FlightFields, FlightPass } from './FlightPass.jsx';
 import DocumentsPanel from "./DocumentsPanel.jsx";
 import {
   TRANSPORT_MODES,
@@ -58,6 +60,7 @@ export default function TransportLeg({ from, to, currency, suggestedKm }) {
 
   const segments = legOf(from);
   const totals = legTotals(from);
+  const singleFlight = segments.length === 1 && segments[0].mode === 'plane';
 
   // The spine and collapsed chip take their colour from the first hop.
   const leadColor = modeColor(segments[0]?.mode);
@@ -65,6 +68,7 @@ export default function TransportLeg({ from, to, currency, suggestedKm }) {
   const drag = useDragReorder((a, b) => reorderSegments(from.id, a, b));
 
   const summary = [
+    ...(!singleFlight ? segments.filter(s => s.mode === 'plane').map(s => s.flight?.number) : []),
     totals.durationMin ? formatDuration(totals.durationMin) : null,
     totals.distanceKm ? `${totals.distanceKm} ${t("unit.km")}` : null,
     totals.cost ? formatMoney(totals.cost, currency) : null,
@@ -78,7 +82,14 @@ export default function TransportLeg({ from, to, currency, suggestedKm }) {
         style={{ background: leadColor }}
       />
 
-      <div className="relative flex items-center gap-2 py-2 ps-10">
+      {singleFlight ? (
+        <div className="relative max-w-2xl py-2 ps-10">
+          <button type="button" className="block w-full rounded-xl focus-visible:outline-2 focus-visible:outline-accent"
+            aria-expanded={open} onClick={() => setOpen(v => !v)}>
+            <FlightPass segment={segments[0]} departureDate={flightDeparture(from, to, 0)} from={from} to={to} summary={summary} open={open} />
+          </button>
+        </div>
+      ) : <div className="relative flex items-center gap-2 py-2 ps-10">
         {/* Every mode in the journey, in order. */}
         <span
           className="flex shrink-0 items-center gap-0.5 rounded-full border px-1.5 py-1"
@@ -121,7 +132,7 @@ export default function TransportLeg({ from, to, currency, suggestedKm }) {
             color: 'var(--c-accent-ink)',
           }}
         >
-          <span className="tabular">
+          <span className="tabular [overflow-wrap:anywhere]">
             {summary.length
               ? summary.join(" · ")
               : segments.length
@@ -136,7 +147,7 @@ export default function TransportLeg({ from, to, currency, suggestedKm }) {
             </span>
           )}
         </button>
-      </div>
+      </div>}
 
       <Reveal open={open} className="relative mb-3 max-w-2xl space-y-3 rounded-xl border border-line bg-surface p-3 shadow-sm @[480px]:ms-10">
           <ol className="space-y-2">
@@ -145,6 +156,7 @@ export default function TransportLeg({ from, to, currency, suggestedKm }) {
                 key={segment.id}
                 destId={from.id}
                 segment={segment}
+                departureDate={flightDeparture(from, to, i)}
                 index={i}
                 total={segments.length}
                 currency={currency}
@@ -193,6 +205,7 @@ export default function TransportLeg({ from, to, currency, suggestedKm }) {
 function SegmentRow({
   destId,
   segment,
+  departureDate,
   index,
   total,
   currency,
@@ -257,7 +270,7 @@ function SegmentRow({
         </span>
 
         <select
-          className="field !w-auto !py-1 !text-xs"
+          className="field min-w-0 !w-auto !py-1 !text-xs"
           value={segment.mode}
           onChange={(e) =>
             updateSegment(destId, segment.id, { mode: e.target.value })
@@ -284,7 +297,7 @@ function SegmentRow({
           aria-expanded={showDocs}
           aria-label={t("transport.docs", { n: index + 1 })}
           title={t("transport.docLabel")}
-          className={`relative grid size-7 shrink-0 place-items-center rounded-full border transition-colors
+          className={`relative grid size-11 lg:size-8 shrink-0 place-items-center rounded-full border transition-colors
             focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
               showDocs
                 ? "border-line-strong bg-raised text-fg"
@@ -303,7 +316,7 @@ function SegmentRow({
 
         <button
           type="button"
-          className="icon-btn"
+          className="icon-btn size-11 lg:size-8"
           onClick={() => removeSegment(destId, segment.id)}
           aria-label={t("transport.removeSegment", { n: index + 1 })}
         >
@@ -311,7 +324,11 @@ function SegmentRow({
         </button>
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-2">
+      {segment.mode === 'plane' ? <>
+        {total > 1 && <FlightPass segment={segment} departureDate={departureDate} from={index === 0 ? originCenter : null}
+          to={index === total - 1 ? destinationCenter : null} />}
+        <FlightFields segment={segment} departureDate={departureDate} destId={destId} originBias={originBias} destinationBias={destinationBias} />
+      </> : <div className="grid gap-2 sm:grid-cols-2">
         <label className="text-xs text-muted">
           {t("transport.originStation")}
           <PlaceSearchInput
@@ -339,7 +356,7 @@ function SegmentRow({
             className="mt-1"
           />
         </label>
-      </div>
+      </div>}
 
       <ExtraFields destId={destId} segment={segment} currency={currency} />
 
@@ -479,7 +496,7 @@ function ExtraFields({ destId, segment, currency }) {
                 key={field.key}
                 type="button"
                 onClick={() => show(field.key)}
-                className="inline-flex items-center gap-1 rounded-full border border-line-strong bg-surface px-2 py-0.5
+                className="inline-flex min-h-11 lg:min-h-0 items-center gap-1 rounded-full border border-line-strong bg-surface px-2 py-0.5
                            text-xs text-muted transition-colors hover:bg-raised hover:text-fg"
               >
                 <Plus size={12} />

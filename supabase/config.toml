@@ -13,3 +13,8 @@ enabled = true
 # any sessionless request before it reaches the proxy.
 verify_jwt = true
 entrypoint = "./functions/agent-chat/index.ts"
+
+[functions.flight-lookup]
+enabled = true
+verify_jwt = true
+entrypoint = "./functions/flight-lookup/index.ts"

@@ -60,3 +60,14 @@ mobile dock in flow and allow the desktop split to shrink independently of the
 viewport. Test English and Hebrew, day and night, 375/768/1440px and a narrow
 resized plan pane. Check keyboard reachability, visible focus and contrast on
 the actual backgrounds. Avoid raw color values and parallel `dark:` styling.
+
+## Trip PDF
+
+Use the light print roles in `src/lib/pdfTheme.js` for both app themes. The A4
+export uses 36pt gutters, a cropped cover, the Minimal map, budget categories
+and numbered rows. Keep text selectable, repeat table headers after page breaks
+and mirror column order, never map geography. The cover falls back to contours.
+jsPDF needs static TrueType: `src/assets/fonts` includes FontTools conversions
+of the Fontsource Fraunces Latin (500) and IBM Plex Sans Hebrew (500) subsets,
+plus the bundled Noto Sans Hebrew instantiated at weight 450 for bilingual body
+text. Keep their OFL licenses with the files.

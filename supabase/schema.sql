@@ -326,24 +326,207 @@ create policy trip_share_links_owner on public.trip_share_links
   for all using ( public.is_trip_owner(trip_id) )
   with check ( public.is_trip_owner(trip_id) );
 
--- Public, unauthenticated read for a share link. Deliberately bypasses RLS
--- (security definer) so `anon` never needs a direct grant on `trips` — only
--- the trip's `data` is returned, and only when the token is valid and not
--- revoked.
+-- BEGIN selective sharing. Existing installations can apply just this block.
+-- The settings live on each link, never on the trip. NULL identifies a link
+-- created before the picker existed. Keep the original visible sections only.
+alter table public.trip_share_links add column if not exists presentation jsonb;
+
+-- Project the current trip on each request. Never return the editor document,
+-- even to a signed-in viewer, and never accept section overrides from viewers.
 create or replace function public.get_trip_by_share_token(share_token uuid)
 returns jsonb
-language sql
+language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = pg_catalog, pg_temp
 stable
 as $$
-  select t.data
+declare
+  src jsonb;
+  settings jsonb;
+  sections jsonb;
+  result jsonb;
+  stops jsonb := '[]';
+  days jsonb := '{}';
+  stop jsonb;
+  point jsonb;
+  segment jsonb;
+  segments jsonb;
+  next_stop jsonb;
+  tickets jsonb := '[]';
+  flight jsonb;
+  departure_day date;
+  connection_day text;
+  hop int;
+  legs jsonb;
+  day_id text;
+  entry jsonb;
+  visible_day jsonb;
+  item jsonb;
+  items jsonb;
+  slot text;
+  is_origin boolean;
+  show_budget boolean;
+  nights int;
+  nightly numeric;
+  lodging numeric := 0;
+  travel numeric := 0;
+  activities numeric := 0;
+  bookings numeric := 0;
+  general numeric := 0;
+begin
+  select t.data, l.presentation into src, settings
   from public.trip_share_links l
   join public.trips t on t.id = l.trip_id
   where l.token = share_token and l.revoked_at is null;
+  if not found then return null; end if;
+
+  sections := case when settings is null then '["photos","destinations","itinerary","reservations","budget"]'::jsonb
+                   when jsonb_typeof(settings->'sections') = 'array' then settings->'sections'
+                   else '[]'::jsonb end;
+  show_budget := sections ? 'budget';
+  if sections ? 'flights' then departure_day := nullif(src->>'startDate','')::date; end if;
+  result := jsonb_build_object(
+    'title', src->>'title', 'startDate', src->>'startDate', 'endDate', src->>'endDate',
+    'presentation', jsonb_build_object('sections', sections,
+      'presenter', settings->>'presenter', 'message', settings->>'message'),
+    'photoUrl', case when sections ? 'photos' and src->>'photoUrl' like 'https://images.pexels.com/%'
+                     then src->>'photoUrl' end
+  );
+
+  -- Include the origin in the leg pass, but never treat it as a night.
+  for stop, is_origin, next_stop in
+    select v, ord = 1, lead(v, 1, case when src#>>'{lastStop,sameAsOrigin}' = 'true'
+      then src->'origin' else src->'lastStop' end) over (order by ord)
+    from jsonb_array_elements(jsonb_build_array(src->'origin') ||
+      coalesce(src->'destinations', '[]')) with ordinality as route(v, ord) order by ord
+  loop
+    continue when jsonb_typeof(stop) <> 'object';
+    point := jsonb_build_object('name', stop->>'name');
+    if sections ?| array['transport','flights'] or show_budget then
+      legs := '[]';
+      if not is_origin then departure_day := departure_day + coalesce((stop->>'nights')::int, 2); end if;
+      connection_day := null;
+      segments := case jsonb_typeof(stop->'transportOut')
+        when 'array' then stop->'transportOut' when 'object' then jsonb_build_array(stop->'transportOut') else '[]'::jsonb end;
+      for segment, hop in select value, ordinality from jsonb_array_elements(segments) with ordinality
+      loop
+        if show_budget then travel := travel + coalesce(nullif(segment->>'cost','')::numeric, 0); end if;
+        -- Independent of the transport summary: old transport links never
+        -- gain seat numbers. Derive dates here so ticket-only links don't
+        -- need the rest of the itinerary or the underlying segment objects.
+        if sections ? 'flights' and segment->>'mode' = 'plane' and jsonb_typeof(next_stop) = 'object' then
+          flight := segment->'flight';
+          tickets := tickets || jsonb_build_object(
+            'origin', jsonb_build_object('name', coalesce(nullif(segment#>>'{origin,name}', ''), case when hop = 1 then stop->>'name' end)),
+            'destination', jsonb_build_object('name', coalesce(nullif(segment#>>'{destination,name}', ''), case when hop = jsonb_array_length(segments) then next_stop->>'name' end)),
+            'durationMin', segment->'durationMin', 'distanceKm', segment->'distanceKm',
+            'cost', case when show_budget then segment->'cost' end,
+            'flight', jsonb_build_object(
+              'airline', flight->>'airline', 'number', flight->>'number',
+              'departureDate', coalesce(nullif(flight->>'departureDate',''), connection_day, to_char(departure_day,'YYYY-MM-DD')),
+              'arrivalDate', flight->>'arrivalDate', 'departureTime', flight->>'departureTime', 'arrivalTime', flight->>'arrivalTime',
+              'terminal', flight->>'terminal', 'arrivalTerminal', flight->>'arrivalTerminal',
+              'boarding', flight->>'boarding', 'gate', flight->>'gate', 'seat', flight->>'seat',
+              'referenceDate', flight->>'referenceDate',
+              'source', case when flight->>'source' = 'aerodatabox' then 'aerodatabox' end));
+          connection_day := nullif(flight->>'arrivalDate','');
+        else
+          connection_day := null;
+        end if;
+        if sections ? 'transport' then
+          legs := legs || jsonb_build_object('mode', segment->>'mode',
+            'origin', jsonb_build_object('name', segment#>>'{origin,name}'),
+            'destination', jsonb_build_object('name', segment#>>'{destination,name}'),
+            'distanceKm', segment->'distanceKm', 'durationMin', segment->'durationMin',
+            'cost', case when show_budget then segment->'cost' end);
+        end if;
+      end loop;
+      if sections ? 'transport' then point := point || jsonb_build_object('transportOut', legs); end if;
+    end if;
+    if is_origin then
+      if sections ? 'transport' then result := result || jsonb_build_object('origin', point); end if;
+      continue;
+    end if;
+
+    nights := coalesce((stop->>'nights')::int, 2);
+    if sections ?| array['destinations','map','transport','stays','notes','itinerary','reservations'] then
+      stops := stops || (point || jsonb_build_object(
+        'id', stop->>'id', 'names', jsonb_build_object('en',stop#>>'{names,en}','he',stop#>>'{names,he}'),
+        'country', case when sections ? 'destinations' then stop->>'country' end,
+        'countryCode', case when sections ? 'destinations' then stop->>'countryCode' end,
+        'nights', case when sections ?| array['destinations','stays','itinerary','reservations'] then nights end,
+        'photoUrl', case when sections ?& array['destinations','photos'] and stop->>'photoUrl' like 'https://images.pexels.com/%' then stop->>'photoUrl' end,
+        'lat', case when sections ? 'map' then stop->'lat' end,
+        'lng', case when sections ? 'map' then stop->'lng' end,
+        'notes', case when sections ? 'notes' then stop->>'notes' end,
+        'sleeping', case when sections ? 'stays' then jsonb_build_object(
+          'name', stop#>>'{sleeping,name}', 'address', stop#>>'{sleeping,address}',
+          'cost', case when show_budget then stop#>'{sleeping,cost}' end) end));
+    end if;
+
+    -- Only live days count. A night override replaces the stop's default.
+    if not sections ?| array['itinerary','reservations','stays','budget'] then continue; end if;
+    if show_budget then
+      nightly := coalesce(nullif(stop#>>'{sleeping,cost}','')::numeric, 0);
+      lodging := lodging + nightly * nights;
+    end if;
+    for day_id, entry in select key, value from jsonb_each(coalesce(src->'days','{}'))
+      where split_part(key, ':', 1) = stop->>'id' and key ~ '^[^:]+:[0-9]+$'
+    loop
+      continue when split_part(day_id, ':', 2)::numeric >= nights;
+      visible_day := '{}';
+      if jsonb_typeof(entry->'accommodation') = 'object' then
+        if show_budget then
+          lodging := lodging - nightly + coalesce(nullif(entry#>>'{accommodation,cost}','')::numeric, 0);
+        end if;
+        if sections ? 'stays' then
+          visible_day := jsonb_build_object('accommodation', jsonb_build_object(
+            'name',entry#>>'{accommodation,name}', 'address',entry#>>'{accommodation,address}',
+            'cost',case when show_budget then entry#>'{accommodation,cost}' end));
+        end if;
+      end if;
+      foreach slot in array array['attractions','reservations'] loop
+        items := '[]';
+        for item in select value from jsonb_array_elements(coalesce(entry->slot,'[]')) loop
+          if show_budget then
+            if slot = 'attractions' then activities := activities + coalesce(nullif(item->>'cost','')::numeric,0);
+            else bookings := bookings + coalesce(nullif(item->>'cost','')::numeric,0); end if;
+          end if;
+          if sections ? (case when slot = 'attractions' then 'itinerary' else 'reservations' end) then
+            items := items || jsonb_build_object('name', item->>'name', 'time', item->>'time',
+              'cost', case when show_budget then item->'cost' end,
+              'address', case when settings is not null and slot = 'attractions' then item->>'address' end,
+              'openingHours', case when settings is not null and slot = 'attractions' then item->>'openingHours' end,
+              'website', case when settings is not null and slot = 'attractions' then item->>'website' end);
+          end if;
+        end loop;
+        if items <> '[]' then visible_day := visible_day || jsonb_build_object(slot, items); end if;
+      end loop;
+      if visible_day <> '{}' then days := days || jsonb_build_object(day_id, visible_day); end if;
+    end loop;
+  end loop;
+
+  if sections ? 'flights' then result := result || jsonb_build_object('flightTickets', tickets); end if;
+  if sections ? 'transport' and jsonb_typeof(src->'lastStop') = 'object' then
+    result := result || jsonb_build_object('lastStop', jsonb_build_object('name',
+      case when src#>>'{lastStop,sameAsOrigin}' = 'true' then src#>>'{origin,name}' else src#>>'{lastStop,name}' end));
+  end if;
+  if show_budget then
+    select coalesce(sum(nullif(value->>'cost','')::numeric),0) into general
+      from jsonb_array_elements(coalesce(src->'generalExpenses','[]'));
+    -- Older links showed a total but never a category breakdown.
+    result := result || jsonb_build_object('currency',src->>'currency', 'budgetTotals',
+      jsonb_build_object('total', lodging + travel + activities + bookings + general) ||
+      case when settings is null then '{}'::jsonb else jsonb_build_object(
+        'sleeping',lodging, 'transport',travel, 'attractions',activities,
+        'reservations',bookings, 'general',general) end);
+  end if;
+  return jsonb_strip_nulls(result || jsonb_build_object('destinations', stops, 'days', days));
+end;
 $$;
 
 grant execute on function public.get_trip_by_share_token(uuid) to anon, authenticated;
+-- END selective sharing.
 
 -- --- 3. Let collaborators reach the trip itself ------------------------------
 

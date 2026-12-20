@@ -1,4 +1,6 @@
 import { modeColor } from "../lib/store.js";
+import { useI18n } from '../lib/i18n.js';
+import { visitPins } from '../lib/visitPins.js';
 
 const PAD = 16;
 const R = 9;
@@ -20,7 +22,11 @@ export default function RouteSketch({
   className = "h-32",
 }) {
   // Labels sit beside the pins; keep side room for them instead of below.
-  const box = { w: width, h: height, side: labels ? 72 : 0 };
+  const { rtl } = useI18n();
+  const pins = visitPins(stops, 22, rtl);
+  const extraX = Math.max(0, ...pins.map(pin => Math.abs(pin.x) - PAD));
+  const extraY = Math.max(0, ...pins.map(pin => Math.abs(pin.y) - PAD));
+  const box = { w: width, h: height, side: (labels ? 72 : 0) + extraX, extraY };
   const pts = project(stops, box);
 
   return (
@@ -51,7 +57,7 @@ export default function RouteSketch({
             );
           })}
           {pts.map(([x, y], i) => (
-            <g key={i}>
+            <g key={i} transform={`translate(${pins[i].x} ${pins[i].y})`}>
               <circle
                 cx={x}
                 cy={y}
@@ -128,7 +134,7 @@ function Placeholder({ w, h }) {
  * cosine of the mean latitude, so a north-south trip isn't stretched wide.
  * One scale for both axes keeps the route's real shape.
  */
-function project(stops, { w, h, side }) {
+function project(stops, { w, h, side, extraY }) {
   if (stops.length === 0) return [];
   const meanLat = stops.reduce((sum, s) => sum + s.lat, 0) / stops.length;
   const k = Math.cos((meanLat * Math.PI) / 180);
@@ -142,7 +148,7 @@ function project(stops, { w, h, side }) {
   const spanY = Math.max(...ys) - minY;
 
   const innerW = w - PAD * 2 - R * 2 - side * 2;
-  const innerH = h - PAD * 2 - R * 2;
+  const innerH = Math.max(1, h - (PAD + extraY) * 2 - R * 2);
   const span = Math.max(spanX / innerW, spanY / innerH);
   if (span === 0) return raw.map(() => [w / 2, h / 2]);
 

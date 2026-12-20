@@ -8,10 +8,11 @@ import {
 import { Flag, Home } from "lucide-react";
 import { arcPoints, splitArc } from "../lib/arc.js";
 import { TransportIcon } from "./TransportLeg.jsx";
-import { destName, formatDay, isPlaced, legOf, modeColor } from "../lib/store.js";
+import { destName, formatDay, legOf, modeColor } from "../lib/store.js";
 import { googleMapsKey } from "../lib/googlePlaces.js";
 import { useI18n } from "../lib/i18n.js";
 import { useTheme } from "../lib/theme.js";
+import { visitClass } from '../lib/visitPins.js';
 
 // A minimal dark styling so the "Google" basemap choice still respects the
 // app's theme rather than always rendering Google's default light roadmap.
@@ -91,7 +92,7 @@ function GooglePolyline({ path, color, casing, dashed }) {
  * this is the reactive counterpart, keeping the viewport in step every time
  * the geometry (whole trip vs. one day's route) actually changes.
  */
-function FitBounds({ stops, fallbackCenter, soloZoom, fitZoom, fitKey }) {
+function FitBounds({ stops, fallbackCenter, soloZoom, fitZoom, fitKey, padding }) {
   const map = useMap();
 
   useEffect(() => {
@@ -111,9 +112,9 @@ function FitBounds({ stops, fallbackCenter, soloZoom, fitZoom, fitKey }) {
 
     const bounds = new window.google.maps.LatLngBounds();
     stops.forEach((s) => bounds.extend({ lat: s.lat, lng: s.lng }));
-    map.fitBounds(bounds, 60);
+    map.fitBounds(bounds, padding);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, fitKey]);
+  }, [map, fitKey, padding]);
 
   return null;
 }
@@ -132,6 +133,7 @@ function ModeBadge({ position, mode, color }) {
 }
 
 function StopPin({
+  pin,
   stop,
   index,
   active,
@@ -142,9 +144,21 @@ function StopPin({
   isLastStop,
   t,
 }) {
+  const shared = pin.count > 1;
+  const badge = isOrigin || isLastStop ? (
+    <div className="pin pin-origin">
+      {isLastStop ? <Flag size={14} /> : <Home size={14} />}
+    </div>
+  ) : (
+    <div className={`pin ${inDayMode ? 'pin-sm' : ''} ${active ? 'pin-active' : ''}`}>
+      {index + 1}
+    </div>
+  );
   return (
     <AdvancedMarker
       position={{ lat: stop.lat, lng: stop.lng }}
+      anchorLeft={shared ? `${pin.x - 22}px` : '-50%'}
+      anchorTop={shared ? `${pin.y - 22}px` : '-100%'}
       onClick={() => {
         if (!inDayMode && !isOrigin && !isLastStop) onOpenDetails?.(stop.id);
       }}
@@ -155,20 +169,10 @@ function StopPin({
           ? destName(stop)
           : inDayMode
             ? stop.name || t("attractions.fallback")
-            : `${destName(stop)} — ${formatDay(stop.startDate)} – ${formatDay(stop.endDate)}`
+            : `${t('details.stop', { n: index + 1 })} · ${destName(stop)} — ${formatDay(stop.startDate)} – ${formatDay(stop.endDate)}`
       }
     >
-      {isOrigin || isLastStop ? (
-        <div className="pin pin-origin">
-          {isLastStop ? <Flag size={14} /> : <Home size={14} />}
-        </div>
-      ) : (
-        <div
-          className={`pin ${inDayMode ? "pin-sm" : ""} ${active ? "pin-active" : ""}`}
-        >
-          {index + 1}
-        </div>
-      )}
+      {shared ? <span className={visitClass(pin)}>{badge}</span> : badge}
     </AdvancedMarker>
   );
 }
@@ -181,9 +185,11 @@ function StopPin({
  * `AdvancedMarker` has no built-in hover popup.
  */
 export default function GoogleTripMap({
+  stops,
+  pins,
   destinations,
-  origin,
-  lastStop,
+  originStop,
+  lastStopStop,
   activeId,
   onHover,
   dayRoute,
@@ -193,21 +199,6 @@ export default function GoogleTripMap({
   const { theme } = useTheme();
 
   const inDayMode = Boolean(dayRoute);
-
-  // Same rule as the Leaflet map: opt-in, and only once it's a real place.
-  const originStop =
-    !inDayMode && origin?.showOnMap && isPlaced(origin) ? origin : null;
-  const lastStopStop =
-    !inDayMode && lastStop?.showOnMap && isPlaced(lastStop) ? lastStop : null;
-
-  const stops = useMemo(() => {
-    const base = inDayMode ? dayRoute.stops : destinations.filter(isPlaced);
-    return [
-      ...(originStop ? [originStop] : []),
-      ...base,
-      ...(lastStopStop ? [lastStopStop] : []),
-    ];
-  }, [inDayMode, dayRoute, destinations, originStop, lastStopStop]);
 
   // A stable primitive key so the geometry only rebuilds when the route
   // itself changes, not on every unrelated render. The centre rides along too
@@ -318,6 +309,7 @@ export default function GoogleTripMap({
           return (
             <StopPin
               key={stop.id}
+              pin={pins[i]}
               stop={stop}
               index={index}
               active={activeId === stop.id}
@@ -332,6 +324,7 @@ export default function GoogleTripMap({
         })}
         <FitBounds
           stops={stops}
+          padding={Math.max(60, ...pins.map(pin => Math.max(Math.abs(pin.x), Math.abs(pin.y)) + 24))}
           fitKey={routeKey}
           soloZoom={inDayMode ? 15 : 9}
           fitZoom={inDayMode ? 13 : 5}

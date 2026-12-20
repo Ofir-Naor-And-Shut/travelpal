@@ -1,5 +1,5 @@
 /**
- * Renders a static snapshot of the trip map for the PDF export: OSM standard
+ * Renders a static snapshot of the trip map for the PDF export: Minimal
  * basemap tiles (the app's default light basemap, legible on white paper), the
  * colour-per-segment route arcs, and numbered destination pins. It mirrors
  * TripMap's whole-trip view — origin/last stop are shown only when opted in and
@@ -10,17 +10,14 @@
  * the caller can simply omit the map rather than break the export.
  */
 import { arcPoints, splitArc } from "./arc.js";
+import { visitPins } from './visitPins.js';
+import { minimalMap } from './minimalMap.js';
+import { print } from './pdfTheme.js';
+import { currentLang, dirOf } from './i18n.js';
 import { effectiveLastStop, isPlaced, legOf, modeColor } from "./store.js";
 
 const TILE = 256;
-// CARTO's raster CDN now requires a paid API key; OSM's own tile server is
-// the key-free replacement (see TripMap's "voyager" basemap).
-const TILE_URL = "https://tile.openstreetmap.org";
 const PAD = 72; // px kept clear around the route so pins/labels aren't clipped
-const MAX_W = 1200;
-const MAX_H = 780;
-const MIN_W = 420;
-const MIN_H = 300;
 
 const worldSize = (zoom) => TILE * 2 ** zoom;
 const lngToWorldX = (lng, scale) => ((lng + 180) / 360) * scale;
@@ -36,8 +33,9 @@ function loadTile(url) {
   return new Promise((resolve) => {
     const img = new Image();
     img.crossOrigin = "anonymous";
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
+    const timeout = setTimeout(() => resolve(null), 4500);
+    img.onload = () => { clearTimeout(timeout); resolve(img); };
+    img.onerror = () => { clearTimeout(timeout); resolve(null); };
     img.src = url;
   });
 }
@@ -48,11 +46,9 @@ function collectStops(trip, destinations) {
   if (trip.origin?.showOnMap && isPlaced(trip.origin)) {
     stops.push({ point: trip.origin, kind: "origin", label: null });
   }
-  let n = 0;
-  for (const d of destinations) {
+  for (const [index, d] of destinations.entries()) {
     if (!isPlaced(d)) continue;
-    n += 1;
-    stops.push({ point: d, kind: "dest", label: String(n) });
+    stops.push({ point: d, kind: "dest", label: String(index + 1) });
   }
   const last = effectiveLastStop(trip);
   if (trip.lastStop?.showOnMap && last && isPlaced(last)) {
@@ -73,7 +69,7 @@ function buildLegs(stops) {
     if (segments.length === 0) {
       legs.push({
         points: arcPoints(a, b),
-        color: modeColor("train"),
+        color: modeColor("none"),
         mode: null,
       });
       continue;
@@ -93,7 +89,7 @@ function buildLegs(stops) {
   return legs;
 }
 
-export async function renderTripMapImage(trip, destinations) {
+export async function renderTripMapImage(trip, destinations, canvasW = 800, canvasH = 520) {
   const stops = collectStops(trip, destinations);
   if (stops.length === 0) return null;
 
@@ -120,12 +116,12 @@ export async function renderTripMapImage(trip, destinations) {
   // set a scale, so it's capped to a sensible city-level zoom.
   const distinct = new Set(stops.map((s) => `${s.point.lat},${s.point.lng}`))
     .size;
-  let zoom = 3;
-  for (let z = 16; z >= 2; z -= 1) {
+  let zoom = 0;
+  for (let z = minimalMap.maxZoom; z >= 1; z -= 1) {
     const scale = worldSize(z);
     const w = Math.abs(lngToWorldX(maxLng, scale) - lngToWorldX(minLng, scale));
     const h = Math.abs(latToWorldY(maxLat, scale) - latToWorldY(minLat, scale));
-    if (w <= MAX_W - PAD * 2 && h <= MAX_H - PAD * 2) {
+    if (w <= canvasW - PAD * 2 && h <= canvasH - PAD * 2) {
       zoom = z;
       break;
     }
@@ -143,22 +139,12 @@ export async function renderTripMapImage(trip, destinations) {
   const centerX = (minX + maxX) / 2;
   const centerY = (minY + maxY) / 2;
 
-  // The canvas is sized to the route's own aspect (clamped) so there's minimal
-  // empty margin — the snapshot "fits" the trip rather than a fixed rectangle.
-  const canvasW = Math.round(
-    Math.min(MAX_W, Math.max(MIN_W, maxX - minX + PAD * 2)),
-  );
-  const canvasH = Math.round(
-    Math.min(MAX_H, Math.max(MIN_H, maxY - minY + PAD * 2)),
-  );
-
   const canvas = document.createElement("canvas");
   canvas.width = canvasW;
   canvas.height = canvasH;
   const ctx = canvas.getContext("2d");
 
-  // Plain water-toned background shows through any tiles that fail to load.
-  ctx.fillStyle = "#dfe7ef";
+  ctx.fillStyle = print.linen;
   ctx.fillRect(0, 0, canvasW, canvasH);
 
   const originPxX = centerX - canvasW / 2;
@@ -175,17 +161,24 @@ export async function renderTripMapImage(trip, destinations) {
   const tyMin = Math.floor(originPxY / TILE);
   const tyMax = Math.floor((originPxY + canvasH) / TILE);
   const jobs = [];
+  let hasTiles = false;
   for (let tx = txMin; tx <= txMax; tx += 1) {
     for (let ty = tyMin; ty <= tyMax; ty += 1) {
       if (ty < 0 || ty >= tiles) continue;
       const wx = ((tx % tiles) + tiles) % tiles;
       const dx = tx * TILE - originPxX;
       const dy = ty * TILE - originPxY;
-      jobs.push(
-        loadTile(`${TILE_URL}/${zoom}/${wx}/${ty}.png`).then((img) => {
-          if (img) ctx.drawImage(img, dx, dy, TILE, TILE);
-        }),
+      if (navigator.onLine === false) continue;
+      const layers = [minimalMap.url, minimalMap.referenceUrl].map(template =>
+        loadTile(template.replace('{z}', zoom).replace('{x}', wx).replace('{y}', ty)),
       );
+      jobs.push(Promise.all(layers).then(images => {
+        for (const img of images) {
+          if (!img) continue;
+          ctx.drawImage(img, dx, dy, TILE, TILE);
+          hasTiles = true;
+        }
+      }));
     }
   }
   await Promise.all(jobs);
@@ -202,44 +195,51 @@ export async function renderTripMapImage(trip, destinations) {
       else ctx.lineTo(x, y);
     });
     // White halo under the colour keeps the line legible over busy tiles.
-    ctx.strokeStyle = "rgba(255,255,255,0.85)";
+    ctx.strokeStyle = print.paper;
     ctx.lineWidth = 8;
     ctx.stroke();
     ctx.strokeStyle = leg.color;
     ctx.lineWidth = 4.5;
+    if (!leg.mode || leg.mode === 'none') ctx.setLineDash([2, 10]);
     ctx.stroke();
+    ctx.setLineDash([]);
   }
 
   // --- Pins ----------------------------------------------------------------
-  const PIN = { origin: "#57A773", dest: "#6B6A99", last: "#C5573A" };
+  const PIN = { origin: print.muted, dest: print.evergreen, last: print.brass };
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  for (const stop of stops) {
-    const [x, y] = toCanvas(stop.point.lat, stop.point.lng);
-    const r = stop.kind === "dest" ? 13 : 10;
+  const pins = visitPins(stops.map(stop => stop.point), 42, dirOf(currentLang()) === 'rtl');
+  for (const [index, stop] of stops.entries()) {
+    const [cx, cy] = toCanvas(stop.point.lat, stop.point.lng);
+    const x = cx + pins[index].x;
+    const y = cy + pins[index].y;
+    const r = stop.kind === "dest" ? 19 : 12;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fillStyle = PIN[stop.kind];
     ctx.fill();
     ctx.lineWidth = 3;
-    ctx.strokeStyle = "#ffffff";
+    ctx.strokeStyle = print.paper;
     ctx.stroke();
     if (stop.label) {
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 15px Arial, sans-serif";
+      ctx.fillStyle = print.paper;
+      ctx.font = "bold 23px Arial, sans-serif";
       ctx.fillText(stop.label, x, y + 0.5);
     }
   }
 
   // --- Attribution (required by the tile provider) -------------------------
-  const credit = "© OpenStreetMap · © CARTO";
-  ctx.font = "11px Arial, sans-serif";
-  const tw = ctx.measureText(credit).width;
-  ctx.fillStyle = "rgba(255,255,255,0.75)";
-  ctx.fillRect(canvasW - tw - 12, canvasH - 20, tw + 12, 20);
-  ctx.fillStyle = "#4a4a55";
-  ctx.textAlign = "right";
-  ctx.fillText(credit, canvasW - 6, canvasH - 10);
+  if (hasTiles) {
+    const credit = minimalMap.attribution;
+    ctx.font = '17px Arial, sans-serif';
+    const tw = ctx.measureText(credit).width;
+    ctx.fillStyle = print.paper;
+    ctx.fillRect(canvasW - tw - 18, canvasH - 28, tw + 18, 28);
+    ctx.fillStyle = print.muted;
+    ctx.textAlign = 'right';
+    ctx.fillText(credit, canvasW - 9, canvasH - 14);
+  }
 
   // Unique modes actually used, in route order, so the caller can draw a legend.
   const modes = [];

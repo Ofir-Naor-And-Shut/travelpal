@@ -404,7 +404,41 @@ html[dir=rtl] input[type=email] { text-align: end; }
 }
 .leaflet-tooltip { background: var(--c-surface); color: var(--c-fg); border: 0; border-radius: var(--radius-md); box-shadow: var(--elev-md); }
 .leaflet-tooltip::before { display: none; }
-.leaflet-marker-icon:has(.pin, .leg-badge)::before { content:''; position:absolute; inset:-10px; }
+.leaflet-marker-icon:not(.visit-marker):has(.pin, .leg-badge)::before { content:''; position:absolute; inset:-10px; }
+
+/* One location, separate visit targets. Only the connector bridges the gap;
+   its direction is already resolved in map pixels by visitPins. */
+.visit-cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  direction: ltr;
+  inline-size: 44px;
+  block-size: 44px;
+}
+.visit-cell .pin { position: relative; }
+.visit-cell::before {
+  content: '';
+  position: absolute;
+  inset-inline: 50%;
+  inset-block: 6px;
+  border-block: 3px solid var(--c-surface);
+  background: var(--c-accent-soft);
+  pointer-events: none;
+}
+.visit-before::before { inset-inline-start: -2px; }
+.visit-after::before { inset-inline-end: -2px; }
+.visit-after::after {
+  content: '';
+  position: absolute;
+  inset-inline-end: -4px;
+  inline-size: 4px;
+  block-size: 4px;
+  border-radius: 50%;
+  background: var(--c-accent);
+  pointer-events: none;
+}
+.visit-marker:focus-visible { border-radius: 50%; }
 
 .leaflet-container a.leaflet-popup-close-button {
   color: var(--c-muted);

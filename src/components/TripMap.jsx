@@ -25,6 +25,8 @@ import { hasGoogleKey } from "../lib/googlePlaces.js";
 import { useI18n } from "../lib/i18n.js";
 import { useTheme } from "../lib/theme.js";
 import { minimalMap } from '../lib/minimalMap.js';
+import { visitPins } from '../lib/visitPins.js';
+import { placeVisitIcon } from '../lib/leafletVisit.js';
 
 /**
  * Basemaps. "Streets" (OSM standard) leads as the most familiar, legible
@@ -250,7 +252,7 @@ function AutoResize() {
  * the route actually changes, but not on every unrelated render, and the array
  * of points is a fresh reference each time.
  */
-function FitBounds({ points, fallback, soloZoom, maxZoom, fitKey }) {
+function FitBounds({ points, fallback, soloZoom, maxZoom, fitKey, paddingX, paddingY }) {
   const map = useMap();
 
   useEffect(() => {
@@ -281,13 +283,13 @@ function FitBounds({ points, fallback, soloZoom, maxZoom, fitKey }) {
         return;
       }
       map.fitBounds(L.latLngBounds(points), {
-        padding: [48, node.clientWidth < 480 ? 112 : 80],
+        padding: [paddingX, Math.max(paddingY, node.clientWidth < 480 ? 112 : 80)],
         maxZoom,
         animate: false,
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, fitKey]);
+  }, [map, fitKey, paddingX, paddingY]);
 
   return null;
 }
@@ -310,7 +312,7 @@ export default function TripMap({
   onOpenDetails,
   onClose,
 }) {
-  const { t } = useI18n();
+  const { t, rtl } = useI18n();
   const { theme } = useTheme();
   const reduced = useReducedMotion();
   const [styleId, setStyleId] = useState(
@@ -377,6 +379,7 @@ export default function TripMap({
       ...(lastStopStop ? [lastStopStop] : []),
     ];
   }, [inDayMode, dayRoute, destinations, originStop, lastStopStop]);
+  const pins = useMemo(() => visitPins(stops, 48, rtl), [stops, rtl]);
 
   // A stable primitive key stops the arcs and fitBounds from being rebuilt on
   // every unrelated render (renaming a stop, editing a cost, …). The centre is
@@ -501,9 +504,11 @@ export default function TripMap({
       {basemap.google ? (
         <Suspense fallback={<div className="h-full w-full bg-canvas" />}>
           <GoogleTripMap
+            stops={stops}
+            pins={pins}
             destinations={destinations}
-            origin={origin}
-            lastStop={lastStop}
+            originStop={originStop}
+            lastStopStop={lastStopStop}
             activeId={activeId}
             onHover={onHover}
             dayRoute={dayRoute}
@@ -617,33 +622,38 @@ export default function TripMap({
             const index = inDayMode
               ? i
               : destinations.findIndex((d) => d.id === stop.id);
+            const name = inDayMode ? stop.name : destName(stop);
+            const openStop = () => {
+              if (!inDayMode && !isOrigin && !isLastStop) onOpenDetails?.(stop.id);
+            };
+            const title = pins[i].count > 1 && !inDayMode && !isOrigin && !isLastStop
+              ? `${t('details.stop', { n: index + 1 })} · ${name} · ${formatDay(stop.startDate)} – ${formatDay(stop.endDate)}`
+              : name;
+            const icon = isOrigin
+              ? originIcon(activeId === stop.id, onDark)
+              : isLastStop
+                ? lastStopIcon(activeId === stop.id, onDark)
+                : numberedIcon(index, activeId === stop.id, onDark, inDayMode, !inDayMode);
             return (
               <Marker
-                key={stop.id}
-                title={inDayMode ? stop.name : destName(stop)}
+                key={`${stop.id}:${title}`}
+                title={title}
                 position={[stop.lat, stop.lng]}
-                icon={
-                  isOrigin
-                    ? originIcon(activeId === stop.id, onDark)
-                    : isLastStop
-                      ? lastStopIcon(activeId === stop.id, onDark)
-                      : numberedIcon(
-                          index,
-                          activeId === stop.id,
-                          onDark,
-                          inDayMode,
-                          !inDayMode,
-                        )
-                }
+                icon={placeVisitIcon(icon, pins[i])}
                 eventHandlers={{
+                  add: ({ target }) => target.getElement()?.setAttribute('aria-label', title),
                   mouseover: () => onHover?.(stop.id),
                   mouseout: () => onHover?.(null),
                   // A destination pin is a shortcut into its Details tab; the
                   // origin/last-stop and day pins (attractions) have no
                   // details of their own.
-                  click: () => {
-                    if (!inDayMode && !isOrigin && !isLastStop)
-                      onOpenDetails?.(stop.id);
+                  click: openStop,
+                  keydown: ({ originalEvent }) => {
+                    if (inDayMode || isOrigin || isLastStop) return;
+                    if (originalEvent.key === 'Enter' || originalEvent.key === ' ') {
+                      originalEvent.preventDefault();
+                      openStop();
+                    }
                   },
                 }}
               >
@@ -670,6 +680,7 @@ export default function TripMap({
                    navigate while the same information is still reachable. */
                   <Tooltip direction="top" offset={[0, -18]}>
                     <span className="text-sm font-medium">
+                      {pins[i].count > 1 && `${t('details.stop', { n: index + 1 })} · `}
                       {destName(stop)}
                     </span>
                     <span className="block text-xs text-muted">
@@ -693,6 +704,8 @@ export default function TripMap({
           <AutoResize />
           <FitBounds
             points={boundsPoints}
+            paddingX={Math.max(48, ...pins.map(pin => Math.abs(pin.x) + 24))}
+            paddingY={Math.max(0, ...pins.map(pin => Math.abs(pin.y) + 24))}
             fitKey={`${routeKey}#${refitNonce}`}
             // City work needs a much closer view than hopping between countries.
             soloZoom={inDayMode ? 15 : 9}

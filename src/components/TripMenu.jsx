@@ -16,7 +16,7 @@ import {
   useTripRole,
 } from "../lib/store.js";
 import { sessionEmail, signOut, useSession } from "../lib/auth.js";
-import { exportTripPdf } from "../lib/exportPdf.js";
+import ExportModal from './ExportModal.jsx';
 import { useClampToViewport } from "../lib/useClampToViewport.js";
 import ShareModal from "./ShareModal.jsx";
 import { useI18n } from "../lib/i18n.js";
@@ -74,17 +74,6 @@ export default function TripMenu({ trip, onBackToTrips, onOpenAssistant }) {
   const handleDownload = async () => {
     await downloadTripOffline(trip.id);
     setDownloaded(true);
-  };
-
-  const handleExport = async () => {
-    setExporting(true);
-    try {
-      await exportTripPdf(trip);
-    } catch (err) {
-      console.error("PDF export failed", err);
-    } finally {
-      setExporting(false);
-    }
   };
 
   const itemClass =
@@ -159,8 +148,7 @@ export default function TripMenu({ trip, onBackToTrips, onOpenAssistant }) {
           <button
             type="button"
             role="menuitem"
-            onClick={handleExport}
-            disabled={exporting}
+            onClick={() => { setOpen(false); setExporting(true); }}
             className={itemClass}
           >
             <FileDown size={16} className="shrink-0" />
@@ -206,7 +194,8 @@ export default function TripMenu({ trip, onBackToTrips, onOpenAssistant }) {
         </motion.div>
       )}
 
-      {sharing && <ShareModal trip={trip} onClose={() => setSharing(false)} />}
+      {exporting && <ExportModal key={trip.id} trip={trip} onClose={() => setExporting(false)} />}
+      {sharing && <ShareModal key={trip.id} trip={trip} onClose={() => setSharing(false)} />}
     </div>
   );
 }

@@ -1,37 +1,41 @@
-import { useLayoutEffect, useState } from 'react';
+import { useLayoutEffect, useMemo, useState } from 'react';
 import { ArrowRight, MessageCircle, Moon, Route, X } from 'lucide-react';
 import { MapContainer, Marker, Polyline, TileLayer, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { arcPoints } from '../lib/arc.js';
 import { useI18n } from '../lib/i18n.js';
 import { minimalMap } from '../lib/minimalMap.js';
+import { visitPins } from '../lib/visitPins.js';
+import { placeVisitIcon } from '../lib/leafletVisit.js';
 import { CURRENCIES } from '../lib/store.js';
 import Sheet from './Sheet.jsx';
 import Pip from './Pip.jsx';
 
 // A native dialog is hidden until showModal(). Fit once it has a size and
 // again when the map moves above the itinerary on a narrow screen.
-function FitRoute({ points }) {
+function FitRoute({ points, padding }) {
   const map = useMap();
   useLayoutEffect(() => {
     const observer = new ResizeObserver(() => {
       map.invalidateSize({ pan: false });
-      map.fitBounds(points, { padding: [35, 35], maxZoom: 10, animate: false });
+      map.fitBounds(points, { padding: [padding, 35], maxZoom: 10, animate: false });
     });
     observer.observe(map.getContainer());
     return () => observer.disconnect();
-  }, [map, points]);
+  }, [map, points, padding]);
   return null;
 }
 
-function RouteMap({ stops, active }) {
-  const [points] = useState(() => stops.map(d => [d.lat, d.lng]));
+export function RouteMap({ stops, active, className = 'h-[clamp(9rem,24dvh,14rem)] sm:h-auto' }) {
+  const { rtl } = useI18n();
+  const pins = visitPins(stops, 48, rtl);
+  const points = useMemo(() => stops.map(d => [d.lat, d.lng]), [stops]);
   return (
-    <div dir="ltr" aria-hidden="true" className="relative isolate h-[clamp(9rem,24dvh,14rem)] overflow-hidden rounded-2xl bg-raised sm:h-auto">
+    <div dir="ltr" aria-hidden="true" className={`relative isolate overflow-hidden rounded-2xl bg-raised ${className}`}>
       <MapContainer className="map-paper absolute inset-0 size-full" center={points[0]} zoom={5} zoomSnap={0.1}
         attributionControl={false} zoomControl={false} keyboard={false} dragging={false} touchZoom={false}
         doubleClickZoom={false} scrollWheelZoom={false} boxZoom={false}>
-        <FitRoute points={points} />
+        <FitRoute points={points} padding={Math.max(35, ...pins.map(pin => Math.abs(pin.x) + 24))} />
         <TileLayer url={minimalMap.url} />
         <TileLayer url={minimalMap.referenceUrl} />
         {points.slice(1).map((point, i) => (
@@ -40,7 +44,7 @@ function RouteMap({ stops, active }) {
         ))}
         {points.map((point, i) => (
           <Marker key={i} position={point} keyboard={false} interactive={false} zIndexOffset={i === active ? 1000 : 0}
-            icon={L.divIcon({ className: '', iconSize: [32, 32], html: `<span class="pin ${i === active ? 'pin-active' : ''}">${i + 1}</span>` })} />
+            icon={placeVisitIcon(L.divIcon({ className: '', iconSize: [32, 32], html: `<span class="pin ${i === active ? 'pin-active' : ''}">${Number.isInteger(stops[i].routeNumber) ? stops[i].routeNumber : i + 1}</span>` }), pins[i])} />
         ))}
       </MapContainer>
       <span className="absolute bottom-0 end-0 z-[500] rounded-ss-lg bg-surface/90 px-2 py-0.5 text-xs text-muted">{minimalMap.attribution}</span>
