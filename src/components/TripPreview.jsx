@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useState } from 'react';
 import { ArrowRight, MessageCircle, Moon, Route, X } from 'lucide-react';
-import { MapContainer, Marker, Polyline, TileLayer, useMap } from 'react-leaflet';
+import { MapContainer, Marker, TileLayer, useMap } from 'react-leaflet';
+import DirectionalPolyline from './DirectionalPolyline.jsx';
 import L from 'leaflet';
 import { arcPoints } from '../lib/arc.js';
 import { useI18n } from '../lib/i18n.js';
@@ -39,7 +40,7 @@ export function RouteMap({ stops, active, className = 'h-[clamp(9rem,24dvh,14rem
         <TileLayer url={minimalMap.url} />
         <TileLayer url={minimalMap.referenceUrl} />
         {points.slice(1).map((point, i) => (
-          <Polyline key={i} positions={arcPoints(points[i], point)} interactive={false} smoothFactor={0}
+          <DirectionalPolyline key={i} positions={arcPoints(points[i], point)} interactive={false} smoothFactor={0}
             pathOptions={{ color: 'var(--c-accent)', weight: 3, dashArray: '6 6' }} />
         ))}
         {points.map((point, i) => (

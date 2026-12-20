@@ -12,6 +12,7 @@ import {
 import L from "leaflet";
 import { Flag, Focus, Home, Minus, Plus, X } from "lucide-react";
 import { TransportIcon } from "./TransportLeg.jsx";
+import DirectionalPolyline from './DirectionalPolyline.jsx';
 import { arcPoints, splitArc } from "../lib/arc.js";
 import {
   TRANSPORT_MODES,
@@ -570,8 +571,9 @@ export default function TripMap({
           ))}
 
           {legs.map((leg) => (
-            <Polyline
+            <DirectionalPolyline
               key={leg.id}
+              hasBadge={Boolean(leg.badge)}
               positions={leg.points}
               pathOptions={{
                 color: leg.color,
@@ -586,7 +588,7 @@ export default function TripMap({
               <Popup>
                 <LegSummary leg={leg} t={t} />
               </Popup>
-            </Polyline>
+            </DirectionalPolyline>
           ))}
 
           {/* Mode badge sitting on each link, so the chosen transport is legible

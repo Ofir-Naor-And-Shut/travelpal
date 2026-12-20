@@ -368,6 +368,9 @@ html[dir=rtl] input[type=email] { text-align: end; }
   .day-content .basis-full > label { flex: 1; }
 }
 [data-theme=dark] .leg-badge { color: var(--c-fg) !important; }
+/* Leaflet owns SVG geometry. Even the global 0.01ms reduced-motion transition
+   otherwise interpolates d and exposes the old curve during arrow layout. */
+.leaflet-overlay-pane path { transition-property: none; }
 [data-theme=dark] .map-paper .leaflet-overlay-pane path[stroke-width="4"] { filter: brightness(1.65); }
 
 /* --- Leaflet overrides so the map reads as part of the app ---------------- */

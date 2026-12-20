@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo } from "react";
+import { useReducedMotion } from 'framer-motion';
+import { arrowShape, routeMotion } from '../lib/routeMotion.js';
 import {
   APIProvider,
   AdvancedMarker,
@@ -47,7 +49,7 @@ const darkStyle = () => [
  */
 function GooglePolyline({ path, color, casing, dashed }) {
   const map = useMap();
-  const lineRef = useRef(null);
+  const reduced = useReducedMotion();
 
   useEffect(() => {
     if (!map || !window.google) return undefined;
@@ -67,7 +69,7 @@ function GooglePolyline({ path, color, casing, dashed }) {
             repeat: "14px",
           },
         ]
-      : undefined;
+      : [];
 
     const line = new window.google.maps.Polyline({
       path: path.map(([lat, lng]) => ({ lat, lng })),
@@ -75,14 +77,35 @@ function GooglePolyline({ path, color, casing, dashed }) {
       strokeOpacity: dashed ? 0 : casing ? 0.85 : 0.95,
       strokeWeight: casing ? 8 : 4,
       icons: dashIcon,
+      clickable: !casing,
       zIndex: casing ? 1 : 2,
       map,
     });
-    lineRef.current = line;
+    if (casing) return () => line.setMap(null);
 
-    return () => line.setMap(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, color, casing, dashed, JSON.stringify(path)]);
+    const icon = { path: arrowShape, scale: 1, fillColor: color, fillOpacity: 1,
+      strokeColor: token('--color-on-photo'), strokeOpacity: 1, strokeWeight: 1.6 };
+    const motion = routeMotion(reduced, (progress, opacity) => {
+      line.set('icons', progress == null ? dashIcon : [...dashIcon, {
+        icon: { ...icon, fillOpacity: opacity, strokeOpacity: opacity }, offset: `${progress * 100}%`,
+      }]);
+    });
+    function layout() {
+      const projection = map.getProjection();
+      if (!projection) return;
+      const points = line.getPath();
+      const a = projection.fromLatLngToPoint(points.getAt(0));
+      const b = projection.fromLatLngToPoint(points.getAt(points.getLength() - 1));
+      motion.layout(Math.hypot(b.x - a.x, b.y - a.y) * 2 ** map.getZoom(), !dashed);
+    }
+    const idle = map.addListener('idle', layout);
+    layout();
+    return () => {
+      idle.remove();
+      motion.stop();
+      line.setMap(null);
+    };
+  }, [map, color, casing, dashed, path, reduced]);
 
   return null;
 }
@@ -207,7 +230,7 @@ export default function GoogleTripMap({
     inDayMode && dayRoute.center
       ? `@${dayRoute.center.lat},${dayRoute.center.lng}`
       : "",
-    ...stops.map((s) => `${s.id}:${s.lat},${s.lng}:${s.legOut?.mode ?? ""}`),
+    ...stops.map(s => `${s.id}:${s.lat},${s.lng}:${inDayMode ? s.legOut?.mode : legOf(s).map(seg => `${seg.id}:${seg.mode}`).join('+')}`),
   ].join("|");
 
   const legs = useMemo(() => {
