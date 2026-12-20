@@ -22,6 +22,9 @@ labels and amounts. Never encode a category or selected state by hue alone.
 Use `photo-panel` and `photo-caption` together: keep the dark scrim behind
 light captions even in light mode. Cards prefer a user cover, then Pexels,
 then route art. The bundled Venice image is [Pexels 208701](https://www.pexels.com/photo/208701/).
+The planner panorama is [Pexels 2662116](https://www.pexels.com/photo/2662116/).
+Keep its prompt inline above the gallery and mirror only the contrast overlay
+in Hebrew. Existing-trip chat uses the same input and confirmation in a `Sheet`.
 
 ## Type and rhythm
 

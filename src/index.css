@@ -233,7 +233,7 @@
   button, a, input, select, textarea { touch-action: manipulation; }
   input, textarea { min-inline-size: 0; }
   button svg { flex-shrink: 0; }
-  button:enabled:hover { background-color: var(--c-raised); }
+  :where(button:enabled:hover) { background-color: var(--c-raised); }
   button:enabled:active { opacity: .83; }
 
   /* Cards you can open: they rise a touch on hover (shadow only — no
@@ -335,6 +335,12 @@
   .photo-caption {
     @apply absolute inset-x-0 bottom-0 z-10 px-5 pb-6 pt-20 text-on-photo lg:px-8 lg:pb-8;
     background: linear-gradient(transparent, color-mix(in srgb,var(--color-photo-shade) 72%,transparent) 5rem,var(--color-photo-shade));
+  }
+  .planner-shade {
+    background: color-mix(in srgb, var(--color-photo-shade) 64%, transparent);
+    @media (width >= 64rem) {
+      background: linear-gradient(90deg, color-mix(in srgb, var(--color-photo-shade) 86%, transparent), color-mix(in srgb, var(--color-photo-shade) 65%, transparent) 42%, transparent 88%);
+    }
   }
   .empty-panel { @apply grid min-h-60 place-content-center justify-items-center gap-3 rounded-2xl bg-accent-soft px-6 py-10 text-center text-accent-ink; }
   .sheet { @apply w-full rounded-t-2xl border border-line bg-surface p-6 shadow-lg lg:rounded-2xl; }

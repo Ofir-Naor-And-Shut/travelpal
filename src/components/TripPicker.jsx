@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import AppControls from "./AppControls.jsx";
+import AgentChat from "./AgentChat.jsx";
 import Skeleton from './Skeleton.jsx';
 import RouteSketch from "./RouteSketch.jsx";
 import TripAvatar from "./TripAvatar.jsx";
@@ -64,7 +65,10 @@ export default function TripPicker({ onSelect }) {
   const { session } = useSession();
   const localOnly = useLocalOnly();
   const cloudMode = useCloudMode();
-  const [filter, setFilter] = useState("upcoming");
+  // Show saved journeys on arrival even if the last one has already ended.
+  const [filter, setFilter] = useState(() =>
+    trips.length && trips.every(trip => statusOf(trip) === 'past') ? 'past' : 'upcoming',
+  );
 
   // Greet first-time visitors with the landing-screen walkthrough.
   useEffect(() => {
@@ -139,7 +143,14 @@ export default function TripPicker({ onSelect }) {
         </div>
       </header>
 
-      <div className="mx-auto max-w-7xl px-gutter pb-16 pt-8 lg:pt-16">
+      <main className="mx-auto max-w-7xl px-gutter pb-16 pt-5 lg:pt-8">
+        {hasSupabase && (
+          <AgentChat
+            key={session?.user.id ?? 'local'}
+            onSelect={onSelect}
+            canPlan={Boolean(session && cloudMode)}
+          />
+        )}
         {invitations.length > 0 && (
           <section className="mb-12">
             <h2 className="text-lg font-medium text-fg">
@@ -204,12 +215,11 @@ export default function TripPicker({ onSelect }) {
 
         <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="text-display font-medium text-fg">
+            <h1 className="text-3xl font-medium text-fg lg:text-4xl">
               {t("picker.title")}
             </h1>
-            <p className="mt-1 text-sm text-muted">{t("picker.subtitle")}</p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <div
               role="group"
               className="flex items-center rounded-lg bg-raised p-1 text-sm"
@@ -242,7 +252,14 @@ export default function TripPicker({ onSelect }) {
           </div>
         </header>
 
-        {visibleTrips.length === 0 && (
+        {visibleTrips.length === 0 && (hasSupabase ? (
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-card border border-line bg-surface p-5 lg:p-7">
+            <p className="text-muted">{t(filter === 'past' ? 'picker.emptyPast' : 'picker.emptyUpcoming')}</p>
+            <button type="button" className="btn-soft" onClick={() => setFilter(filter === 'past' ? 'upcoming' : 'past')}>
+              {t(filter === 'past' ? 'picker.seeUpcoming' : 'picker.seePast')}
+            </button>
+          </div>
+        ) : (
           <div className="photo-panel flex min-h-80 flex-col justify-end lg:min-h-[26rem]">
             <img alt="" src="/venice.jpg" loading="lazy" className="absolute inset-0 size-full object-cover" />
             <div className="photo-caption">
@@ -252,7 +269,7 @@ export default function TripPicker({ onSelect }) {
               </button>
             </div>
           </div>
-        )}
+        ))}
 
         <ul
           data-tour="trip-grid"
@@ -340,8 +357,7 @@ export default function TripPicker({ onSelect }) {
             );
           })}
         </ul>
-      </div>
-
+      </main>
       <TourGuide name="picker" steps={PICKER_TOUR} />
     </div>
   );
@@ -438,7 +454,8 @@ function AccountBar({ session, localOnly, t }) {
       <button
         type="button"
         className="btn-ghost h-9 !py-0 text-xs lg:h-8"
-        onClick={signOut}
+          onClick={signOut}
+          aria-label={t('picker.signOut')}
       >
         <LogOut size={14} className="rtl:-scale-x-100" />
         <span className="hidden sm:inline">{t("picker.signOut")}</span>

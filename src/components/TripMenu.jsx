@@ -7,6 +7,7 @@ import {
   LayoutGrid,
   LogOut,
   Share2,
+  Sparkles,
 } from "lucide-react";
 import {
   checkTripDownloaded,
@@ -18,6 +19,8 @@ import { sessionEmail, signOut, useSession } from "../lib/auth.js";
 import { exportTripPdf } from "../lib/exportPdf.js";
 import { useClampToViewport } from "../lib/useClampToViewport.js";
 import ShareModal from "./ShareModal.jsx";
+import AgentChat from "./AgentChat.jsx";
+import { useOnline } from "../lib/network.js";
 import { useI18n } from "../lib/i18n.js";
 
 /**
@@ -41,6 +44,8 @@ export default function TripMenu({ trip, onBackToTrips }) {
   const [downloaded, setDownloaded] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [assisting, setAssisting] = useState(false);
+  const online = useOnline();
   const boxRef = useRef(null);
   const menuRef = useRef(null);
   const shift = useClampToViewport(open, menuRef);
@@ -127,6 +132,16 @@ export default function TripMenu({ trip, onBackToTrips }) {
             </button>
           )}
 
+          {session && cloudMode && online && (
+            <button type="button" role="menuitem" className={itemClass}
+              onClick={() => {
+                setOpen(false);
+                setAssisting(true);
+              }}>
+              <Sparkles size={16} /> {t("agent.title")}
+            </button>
+          )}
+
           {/* Sharing needs an account (to attribute the invite/link) and is
               owner-only — a collaborator can edit content but not manage who
               else can. */}
@@ -196,6 +211,9 @@ export default function TripMenu({ trip, onBackToTrips }) {
       )}
 
       {sharing && <ShareModal trip={trip} onClose={() => setSharing(false)} />}
+      {session && cloudMode && (
+        <AgentChat key={`${session.user.id}:${trip.id}`} open={assisting} onClose={() => setAssisting(false)} />
+      )}
     </div>
   );
 }
