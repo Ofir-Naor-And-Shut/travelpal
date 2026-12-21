@@ -1,0 +1,94 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { PGlite } from '@electric-sql/pglite';
+
+// Only the Supabase-owned interfaces are stand-ins. Postgres executes the
+// actual TravelPal schema, grants, triggers, policies and sharing functions.
+const platform = `
+  create role authenticated;
+  create role anon;
+  create schema auth;
+  create table auth.users (id uuid primary key, email text);
+  create function auth.uid() returns uuid language sql as $$
+    select nullif(current_setting('fixture.uid', true), '')::uuid;
+  $$;
+  create function auth.jwt() returns jsonb language sql as $$ select '{}'::jsonb $$;
+  create schema storage;
+  create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint);
+  create table storage.objects (bucket_id text, name text);
+  create function storage.foldername(text) returns text[] language sql as $$
+    select string_to_array($1, '/');
+  $$;
+  alter table storage.objects enable row level security;
+  grant usage on schema auth, storage to authenticated;
+  grant select, insert, update, delete on storage.objects to authenticated;
+`;
+
+test('trip permissions from invitation through acceptance, public sharing and revocation', async t => {
+  const db = new PGlite();
+  t.after(() => db.close());
+  await db.exec(platform);
+  const schema = await readFile(new URL('../supabase/schema.sql', import.meta.url), 'utf8');
+  await db.exec(schema);
+  await db.exec(schema); // Existing projects must be able to reapply the schema.
+
+  const owner = crypto.randomUUID();
+  const editor = crypto.randomUUID();
+  const other = crypto.randomUUID();
+  const trip = crypto.randomUUID();
+  const rows = async (sql, ...params) => (await db.query(sql, params)).rows;
+  async function asUser(id) {
+    await db.exec('reset role');
+    await rows("select set_config('fixture.uid', $1, false)", id ?? '');
+    await db.exec(id ? 'set role authenticated' : 'set role anon');
+  }
+  for (const id of [owner, editor, other]) {
+    await rows('insert into auth.users values ($1, $2)', id, `${id}@example.invalid`);
+  }
+  const preview = { title: 'Autumn', startDate: '2027-10-01', endDate: '2027-10-03' };
+  const data = { ...preview, destinations: [{ id: 'd', name: 'Rome', nights: 2,
+    notes: 'private note', sleepingDocs: [{ id: 'private file' }] }] };
+  await asUser(owner);
+  await rows('insert into trips (id, owner_id, data) values ($1,$2,$3)', trip, owner, data);
+  await rows('insert into trip_members (trip_id,user_id) values ($1,$2)', trip, editor);
+  await rows("insert into storage.objects values ('trip-documents',$1)", `${owner}/${trip}/doc`);
+  const [{ token }] = await rows(`insert into trip_share_links (trip_id,label,presentation)
+    values ($1,'private label','{"sections":["destinations"]}') returning token`, trip);
+
+  async function noTripAccess() {
+    assert.deepEqual(await rows('select id from trips'), []);
+    assert.deepEqual(await rows('select name from storage.objects'), []);
+  }
+  await asUser(other);
+  await noTripAccess();
+  assert.deepEqual(await rows('select * from list_trip_invitations()'), []);
+
+  await asUser(editor);
+  await noTripAccess();
+  assert.deepEqual(await rows('select * from list_trip_invitations()'), [{ id: trip, ...preview }]);
+  assert.equal((await rows("update trip_members set status='accepted' returning trip_id")).length, 1);
+  assert.deepEqual(await rows('select * from list_trip_invitations()'), []);
+  assert.equal((await rows('select name from storage.objects')).length, 1);
+  assert.deepEqual(await rows("update trips set data=data || '{\"title\":\"Winter\"}' returning id"), [{ id: trip }]);
+  assert.deepEqual(await rows('delete from trips returning id'), []);
+  assert.deepEqual(await rows('select token from trip_share_links'), []);
+
+  const sharedTrip = async () => (await rows('select get_trip_by_share_token($1) as trip', token))[0].trip;
+  await asUser(null);
+  const shared = await sharedTrip();
+  assert.equal(shared.title, 'Winter');
+  assert.equal(shared.destinations[0].name, 'Rome');
+  assert.equal(shared.budgetTotals, undefined);
+  assert.doesNotMatch(JSON.stringify(shared), /private (note|file|label)/);
+
+  await asUser(owner);
+  await rows('update trip_share_links set revoked_at=now() where token=$1', token);
+  await rows('delete from trip_members where user_id=$1', editor);
+  await asUser(null);
+  assert.equal(await sharedTrip(), null);
+  await asUser(editor);
+  await noTripAccess();
+  await asUser(owner);
+  assert.deepEqual(await rows('delete from trips returning id'), [{ id: trip }]);
+});

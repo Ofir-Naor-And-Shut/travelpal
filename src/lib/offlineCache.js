@@ -10,30 +10,36 @@ import { del, get, keys, set } from "idb-keyval";
  * so it's an explicit snapshot rather than a silent background mirror.
  */
 
-const PREFIX = "offline-trip:";
-const key = (tripId) => `${PREFIX}${tripId}`;
+// Legacy snapshots lack a verified account. Keep those bytes untouched; a
+// fresh download creates an account-specific copy instead of guessing ownership.
+function prefix(userId) {
+  if (!userId) throw new Error("Offline trips require an account");
+  return `offline-trip-v2:${userId}:`;
+}
+const key = (userId, tripId) => `${prefix(userId)}${tripId}`;
 
-export async function saveTripOffline(trip) {
-  await set(key(trip.id), trip);
+export async function saveTripOffline(userId, trip) {
+  await set(key(userId, trip.id), trip);
 }
 
-export async function loadOfflineTrip(tripId) {
-  return get(key(tripId));
+export async function loadOfflineTrip(userId, tripId) {
+  return get(key(userId, tripId));
 }
 
-export async function isTripDownloaded(tripId) {
-  return Boolean(await get(key(tripId)));
+export async function isTripDownloaded(userId, tripId) {
+  return Boolean(await loadOfflineTrip(userId, tripId));
 }
 
-export async function removeOfflineTrip(tripId) {
-  await del(key(tripId));
+export async function removeOfflineTrip(userId, tripId) {
+  await del(key(userId, tripId));
 }
 
 /** Every downloaded trip — the last resort when a cloud fetch fails outright. */
-export async function loadAllOfflineTrips() {
+export async function loadAllOfflineTrips(userId) {
+  const accountPrefix = prefix(userId);
   const allKeys = await keys();
   const tripKeys = allKeys.filter(
-    (k) => typeof k === "string" && k.startsWith(PREFIX),
+    (k) => typeof k === "string" && k.startsWith(accountPrefix),
   );
   const trips = await Promise.all(tripKeys.map((k) => get(k)));
   return trips.filter(Boolean);

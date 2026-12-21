@@ -142,16 +142,16 @@ mock.module(new URL("../src/lib/auth.js", import.meta.url), {
   },
 });
 
-mock.module(new URL("../src/lib/offlineCache.js", import.meta.url), {
+mock.module("idb-keyval", {
   exports: {
-    saveTripOffline: async (trip) => {
-      offlineMap.set(trip.id, trip);
-    },
-    isTripDownloaded: async (id) => offlineMap.has(id),
-    loadAllOfflineTrips: async () => [...offlineMap.values()],
+    set: async (key, value) => offlineMap.set(key, structuredClone(value)),
+    get: async (key) => structuredClone(offlineMap.get(key)),
+    keys: async () => [...offlineMap.keys()],
+    del: async (key) => offlineMap.delete(key),
   },
 });
 
+const cache = await import("../src/lib/offlineCache.js");
 const store = await import("../src/lib/store.js");
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -250,9 +250,15 @@ test("a background quote never replaces a collaborator's newer cloud edit", asyn
 });
 
 test("signing out falls back to local-only mode", async () => {
+  const cloudIds = store.getTripRegistry().trips.map((trip) => trip.id);
+  assert.ok(cloudIds.length > 0);
   signOut();
   await wait(20);
   assert.equal(store.isCloudMode(), false);
+  for (const id of cloudIds) {
+    assert.ok(!store.getTripRegistry().trips.some((trip) => trip.id === id));
+    assert.equal(localStorage.getItem(`project-travel:trip:${id}`), null);
+  }
   const { activeId } = store.getTripRegistry();
   assert.ok(
     localStorage.getItem(`project-travel:trip:${activeId}`),
@@ -262,7 +268,7 @@ test("signing out falls back to local-only mode", async () => {
 
 test("a failed cloud fetch on sign-in falls back to a downloaded offline copy", async () => {
   const offlineId = "offline-cached-trip";
-  offlineMap.set(offlineId, {
+  await cache.saveTripOffline("user-1", {
     id: offlineId,
     title: "Downloaded before going offline",
     destinations: [],
@@ -330,4 +336,47 @@ test("adoption keeps a trip locally when its cloud push fails (no silent data lo
     localStorage.getItem("project-travel:index"),
     "index kept when not all trips adopted",
   );
+});
+
+test("switching accounts loads the second account's trips and clears the first selection", async () => {
+  const firstId = store.createTrip({ title: "First account itinerary" });
+  assert.equal(store.getActiveTrip().id, firstId);
+  await wait(20);
+  assert.ok(cloudRows.some((row) => row.id === firstId));
+  signOut();
+  await wait(20);
+  signIn("user-2");
+  await wait(50);
+  assert.equal(store.isCloudMode(), true);
+  assert.notEqual(store.getActiveTrip().id, firstId);
+  assert.ok(!store.getTripRegistry().trips.some((trip) => trip.id === firstId));
+  const secondId = store.createTrip({ title: "Second account itinerary" });
+  await wait(20);
+  signOut();
+  await wait(20);
+  signIn("user-2");
+  await wait(50);
+  const ids = store.getTripRegistry().trips.map((trip) => trip.id);
+  assert.ok(ids.includes(secondId));
+  assert.ok(!ids.includes(firstId));
+});
+
+test("offline snapshots stay with the downloading account across direct switches and sign-out", async () => {
+  const id = store.getActiveTrip().id;
+  await store.downloadTripOffline(id);
+  assert.equal(await store.checkTripDownloaded(id), true);
+  offlineMap.set("offline-trip:legacy", { id: "legacy" });
+  failNextFetch = true;
+  signIn("user-1");
+  await wait(50);
+  assert.equal(await store.checkTripDownloaded(id), false);
+  assert.deepEqual(store.getTripRegistry().trips.map(t => t.id), ["offline-cached-trip"]);
+  localOnlyFlag = false;
+  signOut();
+  assert.ok(!store.getTripRegistry().trips.some(t => t.id === "offline-cached-trip"));
+  failNextFetch = true;
+  signIn("user-2");
+  await wait(50);
+  assert.equal(store.getActiveTrip().id, id);
+  assert.ok(offlineMap.has("offline-trip:legacy"));
 });

@@ -176,7 +176,11 @@ app's (public) key in the browser — the key can't bypass these rules.
   resolves itself automatically the moment that email signs up (a database
   trigger — the app never polls). A collaborator can edit content but can **never
   delete the trip or manage its sharing** — that stays owner-only. Invites start
-  as `pending` and become `accepted`.
+  as `pending` and become `accepted`. On the production-readiness branch,
+  `list_trip_invitations()` supplies only the caller's pending trip IDs,
+  titles and dates. The full trip is loaded after acceptance. Apply and
+  verify the current schema in staging before publishing this client; the
+  selective sharing block alone does not install invitation previews.
 - **View-only share links** (`trip_share_links`): a token anyone can open with no
   account, read-only, via the `get_trip_by_share_token` RPC. Each link stores a
   `presentation` (selected sections, optional public presenter and message).
@@ -198,7 +202,7 @@ unrestricted insert when saving presentation settings fails.
 
 The cross-table checks between `trips` and `trip_members` are wrapped in
 `SECURITY DEFINER` functions (`is_trip_owner`, `is_trip_editor`,
-`is_trip_member`) specifically to avoid **infinite-recursion errors** in
+`list_trip_invitations`) specifically to avoid **infinite-recursion errors** in
 Postgres RLS (a known trap — see the comments in the schema).
 
 ### 6.3 Invite emails — the one serverless function

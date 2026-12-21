@@ -76,8 +76,10 @@ export default function TripPicker({ onSelect }) {
   }, []);
 
   const meta = (trip) => {
+    if (!trip.startDate || !trip.endDate) return { dates: '', detail: '' };
     const start = parseISO(trip.startDate);
     const end = parseISO(trip.endDate);
+    if (Number.isNaN(+start) || Number.isNaN(+end)) return { dates: '', detail: '' };
     const nights = Math.max(0, differenceInCalendarDays(end, start));
     const opts = { locale: dateLocale };
     const stops = trip.stops?.length ?? 0;
@@ -85,8 +87,8 @@ export default function TripPicker({ onSelect }) {
       dates: `${format(start, "d MMM", opts)} – ${format(end, "d MMM yyyy", opts)}`,
       detail: [
         t("picker.nights", { count: nights }),
-        stops > 0 ? t("picker.stops", { count: stops }) : t("picker.noStops"),
-      ].join(" · "),
+        trip.stops && (stops > 0 ? t("picker.stops", { count: stops }) : t("picker.noStops")),
+      ].filter(Boolean).join(" · "),
     };
   };
 
@@ -165,11 +167,7 @@ export default function TripPicker({ onSelect }) {
                 return (
                   <li key={trip.id} className="card p-2">
                     <div className="h-32 overflow-hidden rounded-md bg-raised">
-                      <TripAvatar
-                        trip={trip}
-                        cover
-                        fallback={<RouteSketch stops={trip.stops} />}
-                      />
+                      <TripAvatar trip={trip} cover />
                     </div>
                     <div className="px-3 pb-3 pt-3">
                       <span className="block truncate text-base font-medium text-fg">

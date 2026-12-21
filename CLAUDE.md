@@ -1,5 +1,12 @@
 # TravelPal
 
+## Production readiness — current work
+
+For production work or “what next?”, read `PRODUCTION_READINESS.md` first.
+Keep its decisions, progress, external approvals and next step current. It
+supersedes older phase numbering and feature-status notes below and in
+`PRODUCTION_PLAN.md`. Work on `production-readiness`; ask before hosted changes.
+
 ## Who you are
 
 You are the lead engineer on **TravelPal**. The person you work with directs

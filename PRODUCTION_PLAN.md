@@ -1,5 +1,8 @@
 # TravelPal — Production Readiness Plan
 
+> Historical planning notes. Use [the current release tracker](PRODUCTION_READINESS.md)
+> for priorities, status, decisions and next steps.
+
 _Last updated: 2026-09-02_
 
 This is a prioritized plan for taking TravelPal from a personal, local-first app

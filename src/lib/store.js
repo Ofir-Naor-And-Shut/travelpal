@@ -725,7 +725,7 @@ function deleteTripRemote(id) {
  * the fetch itself fails (offline), fall back to whatever's been explicitly
  * downloaded for offline use rather than showing nothing.
  */
-async function enterCloudMode(previousMode) {
+async function enterCloudMode(previousMode, generation) {
   const session = getSession();
   if (!session) return;
 
@@ -740,6 +740,7 @@ async function enterCloudMode(previousMode) {
       ids.map((id) => upsertTripNow(trips.get(id))),
     );
     adoptedIds = new Set(ids.filter((_, i) => results[i]));
+    if (generation !== authGeneration) return;
   }
 
   const [{ data, error }, { data: memberships, error: membershipError }] =
@@ -754,9 +755,11 @@ async function enterCloudMode(previousMode) {
         .eq("user_id", session.user.id),
     ]);
 
+  if (generation !== authGeneration) return;
   if (error) {
     console.error("Cloud sync: failed to fetch trips", error);
-    const offline = await loadAllOfflineTrips();
+    const offline = await loadAllOfflineTrips(session.user.id);
+    if (generation !== authGeneration) return;
     if (offline.length > 0) {
       trips = new Map(offline.map((t) => [t.id, normalize(t)]));
       order = offline.map((t) => t.id);
@@ -781,40 +784,32 @@ async function enterCloudMode(previousMode) {
     console.error("Cloud sync: failed to fetch shared trips", membershipError);
   }
   const accepted = (memberships ?? []).filter((m) => m.status === "accepted");
-  const acceptedIds = new Set(accepted.map((m) => m.trip_id));
-  const allSharedIds = (memberships ?? []).map((m) => m.trip_id);
-
   let memberRows = [];
   let pendingRows = [];
-  if (allSharedIds.length > 0) {
+  if (accepted.length > 0) {
     const { data: shared, error: sharedError } = await supabase
       .from("trips")
       .select("id, data, updated_at")
-      .in("id", allSharedIds);
+      .in("id", accepted.map((m) => m.trip_id));
     if (sharedError) {
       console.error("Cloud sync: failed to fetch shared trips", sharedError);
     } else {
-      memberRows = (shared ?? []).filter((r) => acceptedIds.has(r.id));
-      pendingRows = (shared ?? []).filter((r) => !acceptedIds.has(r.id));
+      memberRows = shared ?? [];
     }
   }
+  if (memberships?.some((m) => m.status === "pending")) {
+    const { data: previews, error: previewError } = await supabase.rpc("list_trip_invitations");
+    if (previewError) console.error("Cloud sync: failed to load invitations", previewError.code);
+    else pendingRows = previews ?? [];
+  }
 
+  if (generation !== authGeneration) return;
   if (adopting) clearAdoptedLocalStorage(adoptedIds);
   cloudModeActive = true;
   tripsReady = true;
-  invitations = pendingRows.map((row) => {
-    const t = normalize(row.data);
-    return {
-      id: row.id,
-      title: t.title,
-      emoji: t.emoji,
-      photoUrl: t.photoUrl,
-      coverDoc: t.coverDoc,
-      startDate: t.startDate,
-      endDate: t.endDate,
-      stops: routeStops(t),
-    };
-  });
+  invitations = pendingRows.map(({ id, title, startDate, endDate }) => ({
+    id, title, startDate, endDate,
+  }));
 
   const ownedRows = data ?? [];
   if (ownedRows.length === 0 && memberRows.length === 0) {
@@ -893,13 +888,37 @@ function currentAuthMode() {
 }
 
 let activeMode = hasSupabase ? "pending" : "local";
+let activeAccount;
+let authGeneration = 0;
 
 function syncAuthMode() {
   const next = currentAuthMode();
-  if (next === activeMode) return;
+  const account = getSession()?.user.id;
+  if (next === activeMode && account === activeAccount) return;
   const previous = activeMode;
   activeMode = next;
-  if (next === "cloud") enterCloudMode(previous);
+  activeAccount = account;
+  authGeneration++;
+  if (previous === "cloud") {
+    // A session can change directly between accounts, without a local-mode
+    // transition. Drop the old view before awaiting the next network request.
+    for (const timer of pushTimers.values()) clearTimeout(timer);
+    pushTimers.clear();
+    if (next !== "local") {
+      state = normalize(seedTrip());
+      activeId = state.id;
+      trips = new Map([[activeId, state]]);
+      order = [activeId];
+      invitations = [];
+      tripRoles.clear();
+      tripsReady = false;
+      cloudModeActive = false;
+      listeners.forEach((l) => l());
+      refreshRegistry();
+      notifyInvitations();
+    }
+  }
+  if (next === "cloud") enterCloudMode(previous, authGeneration);
   else if (next === "local") enterLocalMode();
 }
 
@@ -983,8 +1002,7 @@ function migrateLegacy() {
 let cloudModeActive = false;
 // True once the ACTIVE trip set is real data rather than the placeholder
 // below — local-only apps have real data immediately; cloud apps flip this
-// once the first fetch (or fallback) completes. Never reset afterwards, so a
-// later sign-in/out swap doesn't re-blank the screen.
+// once the first fetch (or fallback) completes for this account.
 let tripsReady = !hasSupabase;
 let trips;
 let order;
@@ -995,7 +1013,7 @@ let state;
 let tripRoles = new Map();
 // Shared trips not yet accepted or declined — kept separate from `trips`/
 // `order` so they never show as editable until the user actually accepts.
-// `{ id, title, emoji, photoUrl, startDate, endDate, stops }[]`, cloud mode only.
+// `{ id, title, startDate, endDate }[]`, cloud mode only.
 let invitations = [];
 const invitationListeners = new Set();
 function notifyInvitations() {
@@ -1240,6 +1258,7 @@ export function deleteTrip(id) {
  */
 export async function acceptTripInvitation(tripId) {
   if (!hasSupabase) return;
+  const generation = authGeneration;
   const session = getSession();
   if (!session) return;
 
@@ -1248,6 +1267,7 @@ export async function acceptTripInvitation(tripId) {
     .update({ status: "accepted" })
     .eq("trip_id", tripId)
     .eq("user_id", session.user.id);
+  if (generation !== authGeneration) return;
   if (error) {
     console.error("Cloud sync: failed to accept trip invitation", error);
     return;
@@ -1261,6 +1281,7 @@ export async function acceptTripInvitation(tripId) {
     .select("id, data, updated_at")
     .eq("id", tripId)
     .single();
+  if (generation !== authGeneration || trips.has(tripId)) return;
   if (fetchError || !data) {
     console.error(
       "Cloud sync: accepted invitation but couldn't load the trip",
@@ -1285,6 +1306,7 @@ export async function acceptTripInvitation(tripId) {
  */
 export async function leaveSharedTrip(tripId) {
   if (!hasSupabase) return;
+  const generation = authGeneration;
   const session = getSession();
   if (!session) return;
 
@@ -1293,6 +1315,7 @@ export async function leaveSharedTrip(tripId) {
     .delete()
     .eq("trip_id", tripId)
     .eq("user_id", session.user.id);
+  if (generation !== authGeneration) return;
   if (error) {
     console.error("Cloud sync: failed to leave shared trip", error);
     return;
@@ -1337,12 +1360,12 @@ export async function leaveSharedTrip(tripId) {
 
 export async function downloadTripOffline(id = activeId) {
   const trip = trips.get(id);
-  if (!trip) return;
-  await saveTripOffline(trip);
+  if (!trip || !cloudModeActive || !activeAccount) return;
+  await saveTripOffline(activeAccount, trip);
 }
 
 export async function checkTripDownloaded(id = activeId) {
-  return isTripDownloaded(id);
+  return activeAccount ? isTripDownloaded(activeAccount, id) : false;
 }
 
 /* -------------------------------------------------------------------------- */

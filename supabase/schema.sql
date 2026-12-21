@@ -141,6 +141,30 @@ $$;
 
 grant execute on function public.is_trip_owner(uuid) to authenticated;
 
+create table if not exists public.trip_members (
+  trip_id    uuid not null references public.trips (id) on delete cascade,
+  user_id    uuid not null references auth.users (id) on delete cascade,
+  invited_by uuid references auth.users (id),
+  created_at timestamptz not null default now(),
+  primary key (trip_id, user_id)
+);
+
+create index if not exists trip_members_user_id_idx on public.trip_members (user_id);
+
+alter table public.trip_members enable row level security;
+grant select, insert, delete on public.trip_members to authenticated;
+
+-- Added after some deployments already had this table — backfill existing
+-- rows (shared before "accept" existed) as already-accepted, so a past share
+-- doesn't retroactively lose edit access. Every new row defaults to pending.
+alter table public.trip_members add column if not exists status text;
+update public.trip_members set status = 'accepted' where status is null;
+alter table public.trip_members alter column status set default 'pending';
+alter table public.trip_members alter column status set not null;
+alter table public.trip_members drop constraint if exists trip_members_status_check;
+alter table public.trip_members add constraint trip_members_status_check
+  check (status in ('pending', 'accepted'));
+
 create or replace function public.is_trip_editor(p_trip_id uuid)
 returns boolean
 language sql
@@ -156,48 +180,6 @@ $$;
 
 grant execute on function public.is_trip_editor(uuid) to authenticated;
 
--- Same check but ANY status — lets a not-yet-accepted invitee still read the
--- trip (title, dates) so the app can show them what they're being asked to
--- join, without granting edit access before they've actually accepted.
-create or replace function public.is_trip_member(p_trip_id uuid)
-returns boolean
-language sql
-security definer
-set search_path = public, pg_temp
-stable
-as $$
-  select exists (
-    select 1 from public.trip_members m
-    where m.trip_id = p_trip_id and m.user_id = auth.uid()
-  );
-$$;
-
-grant execute on function public.is_trip_member(uuid) to authenticated;
-
-create table if not exists public.trip_members (
-  trip_id    uuid not null references public.trips (id) on delete cascade,
-  user_id    uuid not null references auth.users (id) on delete cascade,
-  invited_by uuid references auth.users (id),
-  created_at timestamptz not null default now(),
-  primary key (trip_id, user_id)
-);
-
-create index if not exists trip_members_user_id_idx on public.trip_members (user_id);
-
-alter table public.trip_members enable row level security;
-grant select, insert, update, delete on public.trip_members to authenticated;
-
--- Added after some deployments already had this table — backfill existing
--- rows (shared before "accept" existed) as already-accepted, so a past share
--- doesn't retroactively lose edit access. Every new row defaults to pending.
-alter table public.trip_members add column if not exists status text;
-update public.trip_members set status = 'accepted' where status is null;
-alter table public.trip_members alter column status set default 'pending';
-alter table public.trip_members alter column status set not null;
-alter table public.trip_members drop constraint if exists trip_members_status_check;
-alter table public.trip_members add constraint trip_members_status_check
-  check (status in ('pending', 'accepted'));
-
 drop policy if exists trip_members_select on public.trip_members;
 create policy trip_members_select on public.trip_members
   for select using (
@@ -209,12 +191,28 @@ drop policy if exists trip_members_insert_owner on public.trip_members;
 create policy trip_members_insert_owner on public.trip_members
   for insert with check ( public.is_trip_owner(trip_id) );
 
--- The only self-update allowed is accepting an invitation (status only —
--- there's nothing else on this row worth protecting column-by-column).
+-- A member can accept once. Declining or leaving deletes the membership.
+revoke update on public.trip_members from authenticated;
+grant update (status) on public.trip_members to authenticated;
 drop policy if exists trip_members_update_self on public.trip_members;
 create policy trip_members_update_self on public.trip_members
-  for update using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  for update using (auth.uid() = user_id and status = 'pending')
+  with check (auth.uid() = user_id and status = 'accepted');
+
+-- An invitation card only needs a title and dates. Keep the editable JSON
+-- behind the accepted-editor policy, including during the preview request.
+create or replace function public.list_trip_invitations()
+returns table (id uuid, title text, "startDate" text, "endDate" text)
+language sql stable security definer
+set search_path = public, pg_temp
+as $$
+  select t.id, t.data->>'title', t.data->>'startDate', t.data->>'endDate'
+  from public.trip_members m join public.trips t on t.id = m.trip_id
+  where m.user_id = auth.uid() and m.status = 'pending'
+  order by m.created_at desc;
+$$;
+revoke execute on function public.list_trip_invitations() from public, anon;
+grant execute on function public.list_trip_invitations() to authenticated;
 
 drop policy if exists trip_members_delete on public.trip_members;
 create policy trip_members_delete on public.trip_members
@@ -558,7 +556,7 @@ drop policy if exists trips_select_own on public.trips;
 create policy trips_select_own on public.trips
   for select using (
     auth.uid() = owner_id
-    or public.is_trip_member(id)
+    or public.is_trip_editor(id)
   );
 
 drop policy if exists trips_update_own on public.trips;
@@ -605,7 +603,7 @@ drop policy if exists trips_select_own on public.trips;
 create policy trips_select_own on public.trips
   for select using (
     auth.uid() = owner_id
-    or public.is_trip_member(id)
+    or public.is_trip_editor(id)
     or public.is_admin()
   );
 
@@ -646,7 +644,7 @@ create policy trips_delete_own on public.trips
 --  storage.objects, reusing the same is_trip_owner/is_trip_editor helpers
 --  the trips table already uses — a doc is reachable by exactly whoever can
 --  edit its trip (owner or accepted editor), nothing more. NOT
---  is_trip_member: that also matches a still-pending invitee, who should see
+--  a still-pending invitee, who should see
 --  the trip's title/dates but not its documents before accepting.
 -- ============================================================================
 

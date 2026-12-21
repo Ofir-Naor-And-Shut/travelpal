@@ -1,0 +1,78 @@
+# TravelPal production readiness
+
+Branch: `production-readiness` (from `ui-polish`). Baseline: 2026-12-21.
+This is the working record for “what next?”. The older `PRODUCTION_PLAN.md`
+is background. Public release is pending. Track local, CI, staging and production
+evidence separately. Do not mark a hosted check complete based on local tests.
+
+## Resume here
+
+1. Confirm whether there is a separate Supabase **staging** project. Obtain approval
+   before applying SQL or deploying. Test with synthetic accounts and files only.
+   Verify `supabase/schema.sql` including selective sharing, invitations and Storage
+   before releasing the matching client. Old and new clients need a coordinated
+   rollout: older clients will not show pending invites under the new policies.
+2. In parallel, implement P0-04: private uploads including private metadata, explicit
+   share-with-editors control, scoped device caches and English/Hebrew UI. Decide
+   how to handle existing uploads with the owner before migrating any data.
+3. Complete P0-05: let a user clear their own downloads, test document caches,
+   offline revocation/reconnection and deletion, and communicate the upgrade.
+
+## Product decisions (approved 2026-12-21)
+
+- New documents are **private to the uploader by default**. Only explicit sharing
+  makes them available to accepted editors. Existing uploads: no migration approved.
+  Current Storage policies still implement shared documents. Do not launch private
+  uploads until both metadata and file access follow the new model.
+- **Keep offline copies per account** across sign-out; offer an explicit clear
+  action for shared devices. Preserve local-only trips and unsynced work. Older
+  unscoped trip downloads stay untouched and are not displayed: download again
+  while online before travel. Account separation in the app is not device encryption.
+- Ask before changing hosted infrastructure, spending money, publishing, or
+  migrating/deleting user data. Never request private keys or passwords.
+
+## Access contract
+
+| Role | Trip | Collaboration | Files |
+| --- | --- | --- | --- |
+| Owner | Read, edit, delete | Manage invitations and links | Own private and explicitly shared |
+| Accepted editor | Read and edit; no trip deletion | Leave | Own private and explicitly shared |
+| Pending invitee | ID, title and dates only | Accept or decline own invitation | None |
+| Link visitor | Read only the chosen presentation, no private labels or file metadata | None | None |
+| Unrelated account | None without an active shared link | None | None |
+| Administrator | Existing schema permits trip read/edit/delete | Review assignments and require MFA | No implicit file access |
+
+## Phase 1 — required before public launch
+
+| ID | Requirement | Evidence / remaining work |
+| --- | --- | --- |
+| P0-01 | Database and Storage policies | Local schema tested; confirm deployed policies and private bucket independently. |
+| P0-02 | Permission matrix | `test/permissions.test.js` runs actual SQL in memory using PGlite with simulated Supabase auth and storage interfaces. Test hosted flows and admin role in staging. |
+| P0-03 | Selective sharing | Local presentation and revocation tested. Confirm deployed upgrade, legacy links, optional budget and flights. |
+| P0-04 | Document privacy | Approved above; implement access, type/size validation and deletion lifecycle. |
+| P0-05 | Offline isolation | Account-keyed trip downloads, sign-out and account switch tests in `test/store.sync.test.js`. File caches and clear control remain. |
+| P0-06 | Email and recovery | Configure sender domain and SMTP; verify confirmation, reset, invitation delivery. |
+| P0-07 | Authentication | Confirm redirects, password settings, email confirmation, admin MFA and Google publishing or hide Google. |
+| P0-08 | Credentials | Verify public vs server configuration, provider restrictions and rotation procedure. |
+| P0-09 | Quotas | Confirm request limits, budget and usage alerts for auth, invites, flights, AI, maps, photos and storage. |
+| P0-10 | Privacy and deletion | Publish retention and privacy terms, implement account deletion and complete export. |
+| P0-11 | Hosting | Confirm domain, HTTPS, headers, allowed origins and production redirects. |
+| P0-12 | Recovery | Separate database and file backups, document and exercise a synthetic restore. |
+| P0-13 | GitHub | Local CI and Dependabot configuration; confirm remote runs, security updates and required checks. |
+| P0-14 | AI and third parties | Minimize and disclose provider data, exclude private identifiers, documents and credentials; verify approvals. |
+
+Local checks: `npm test`, `npm run lint`, `npm run build`. Focused SQL check:
+`node --test test/permissions.test.js`. No hosted database connection required.
+
+## Phase 2 — soon
+
+Separate staging and development (bring staging forward for Phase 1 verification),
+privacy-safe error monitoring, offline management, finer file visibility, link
+expiry and access overview, sync conflict handling, current architecture docs,
+incident response, browser regression tests, admin governance and restore drills.
+
+## Phase 3 — future
+
+Optional user MFA, passkeys, personal vault, device sessions, login notifications,
+sharing history, advanced offline controls, automated retention, admin tools,
+independent assessment and formal compliance planning.
