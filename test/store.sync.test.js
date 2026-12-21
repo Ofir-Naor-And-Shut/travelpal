@@ -156,6 +156,16 @@ const store = await import("../src/lib/store.js");
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+test('saved transport normalizes a null document list without losing valid attachments', () => {
+  const ticket = { id: 'ticket', name: 'Rail.pdf' };
+  const trip = store.normalize({
+    origin: { transportOut: { mode: 'train', documents: null } },
+    destinations: [{ transportOut: [{ mode: 'bus', documents: [ticket] }] }],
+  });
+  assert.deepEqual(trip.origin.transportOut[0].documents, []);
+  assert.deepEqual(trip.destinations[0].transportOut[0].documents, [ticket]);
+});
+
 test("local-only: creating a trip saves to localStorage, no cloud calls", async () => {
   assert.equal(store.isCloudMode(), false);
   const before = cloudRows.length;
