@@ -128,8 +128,10 @@ function SegmentRow({
   const panel = useId();
   const multiple = total > 1;
   const flight = segment.mode === 'plane';
-  const from = segment.origin.name;
-  const to = segment.destination.name;
+  const from = segment.origin.name || (index === 0 ? destName(originCenter) : '');
+  const to = segment.destination.name || (index === total - 1 ? destName(destinationCenter) : '');
+  const showRoute = segment.origin.name || segment.destination.name ||
+    (!multiple && segment.mode !== 'none' && (from || to));
   const color = modeColor(segment.mode);
 
   return (
@@ -149,7 +151,7 @@ function SegmentRow({
 
       <div className="relative flex items-center">
         <button type="button" aria-expanded={open} aria-controls={open ? panel : undefined} onClick={toggle}
-          className={`group flex min-h-11 min-w-0 items-center rounded-xl bg-transparent ps-3 text-start ${multiple || flight ? 'flex-1' : ''}`}>
+          className="group flex min-h-11 min-w-0 flex-1 items-center rounded-xl bg-transparent ps-3 text-start">
           <span aria-hidden className="relative me-3 grid size-8 shrink-0 place-items-center rounded-full border bg-surface ring-4 ring-canvas"
             style={{ borderColor: color, color: `color-mix(in srgb, ${color} 48%, var(--c-fg))` }}>
             <TransportIcon mode={segment.mode} size={17} />
@@ -159,22 +161,20 @@ function SegmentRow({
           {flight ? <FlightPass segment={segment} departureDate={departureDate}
             from={index === 0 ? originCenter : null} to={index === total - 1 ? destinationCenter : null}
             summary={summary} open={open} /> : (
-            <span className={`flex min-w-0 items-center gap-2 border px-3 transition-colors group-hover:bg-raised
-              ${multiple ? 'min-h-12 flex-1 rounded-xl py-2.5' : 'rounded-full py-1.5'}
+            <span className={`flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-xl border px-3 py-2.5 transition-colors group-hover:bg-raised
               ${open ? 'border-accent bg-accent-soft' : 'border-line bg-surface'}`}>
               <span className="min-w-0 flex-1 space-y-1 [overflow-wrap:anywhere]">
-                <span className={`flex flex-wrap items-center gap-x-2 gap-y-1 ${multiple ? 'text-sm' : 'text-xs'}`}>
-                  <span className={multiple ? 'font-semibold text-fg' : 'sr-only'}>{t(`mode.${segment.mode}`)}</span>
-                  {multiple && (from || to) && <span className="flex min-w-0 items-center gap-1.5 text-muted">
-                    <bdi>{from || (index === 0 && destName(originCenter)) || t('transport.originStation')}</bdi>
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                  <span className="font-semibold text-fg">{t(segment.mode === 'none' ? 'transport.add' : `mode.${segment.mode}`)}</span>
+                  {showRoute && <span className="flex min-w-0 items-center gap-1.5 text-muted">
+                    <bdi>{from || t('transport.originStation')}</bdi>
                     <ArrowRight aria-hidden size={14} className="shrink-0 rtl:-scale-x-100" />
-                    <bdi>{to || (index === total - 1 && destName(destinationCenter)) || t('transport.destinationStation')}</bdi>
+                    <bdi>{to || t('transport.destinationStation')}</bdi>
                   </span>}
-                  {!multiple && <span className="tabular font-medium text-accent-ink">{summary.join(' · ') || t('transport.addDetails')}</span>}
                 </span>
-                {multiple && summary.length > 0 && <span className="tabular block text-xs text-muted">{summary.join(' · ')}</span>}
+                {summary.length > 0 && <span className="tabular block text-xs text-muted">{summary.join(' · ')}</span>}
               </span>
-              {multiple && segment.documents.length > 0 && <span className="flex items-center gap-1 text-xs text-muted"><Paperclip size={13} />{segment.documents.length}</span>}
+              {segment.documents.length > 0 && <span className="flex items-center gap-1 text-xs text-muted"><Paperclip size={13} />{segment.documents.length}</span>}
               <ChevronDown aria-hidden size={15} className={`shrink-0 text-muted motion-safe:transition-transform ${open ? 'rotate-180' : ''}`} />
             </span>
           )}

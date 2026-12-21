@@ -106,14 +106,14 @@ const pickStation = (station) =>
  * than one lossy "plane".
  */
 export function makeSegment(partial = {}) {
-  const { origin, destination, ...rest } = partial;
+  const { origin, destination, documents, ...rest } = partial;
   return {
     id: uid(),
     mode: "train",
     durationMin: 0,
     distanceKm: 0,
     cost: 0,
-    documents: [],
+    documents: Array.isArray(documents) ? documents : [],
     ...rest,
     origin: { ...emptyStation(), ...origin },
     destination: { ...emptyStation(), ...destination },

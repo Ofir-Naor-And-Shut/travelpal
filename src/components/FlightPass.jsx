@@ -14,6 +14,9 @@ const airports = ['airport'];
 export function FlightPass({ segment, departureDate = segment.flight?.departureDate, from, to, summary, open }) {
   const { t, dateLocale } = useI18n();
   const flight = segment.flight ?? {};
+  // Only timeline passes toggle an editor. Standalone previews and shared
+  // itineraries have room for the full-size ticket.
+  const compact = open != null;
   const stub = ['boarding', 'gate', 'seat'].filter(key => flight[key]);
 
   function endpoint(place, city, side) {
@@ -21,16 +24,19 @@ export function FlightPass({ segment, departureDate = segment.flight?.departureD
     const date = parseISO((side === 'departure' ? departureDate : flight.arrivalDate) || '');
     const time = flight[`${side}Time`];
     const terminal = side === 'departure' ? flight.terminal : flight.arrivalTerminal;
+    const code = name.length <= 4;
     return <span className="min-w-0 space-y-0.5">
-      <bdi className={`block text-balance font-semibold [overflow-wrap:anywhere] ${name.length <= 4 ? 'text-2xl' : 'text-base'}`} title={name}>{name}</bdi>
-      {time && <bdi className="tabular block text-xl font-medium" dir="ltr">{time}</bdi>}
+      <span className={compact ? `flex flex-wrap items-baseline gap-x-1.5 ${side === 'arrival' ? 'justify-end' : ''}` : 'block space-y-0.5'}>
+        <bdi className={`block text-balance font-semibold [overflow-wrap:anywhere] ${code ? (compact ? 'text-lg leading-6' : 'text-2xl') : 'text-base'}`} title={name}>{name}</bdi>
+        {time && <bdi className={`tabular block font-medium ${compact ? 'text-base' : 'text-xl'}`} dir="ltr">{time}</bdi>}
+      </span>
       {isValid(date) && <span className="block text-xs text-muted">{format(date, 'd MMM yyyy', { locale: dateLocale })}</span>}
       {terminal && <span className="block text-xs font-medium text-accent-ink [overflow-wrap:anywhere]">{t('flight.terminal')} <bdi>{terminal}</bdi></span>}
     </span>;
   }
 
   return <span className="block w-full min-w-0 rounded-xl border border-line bg-surface text-start text-fg shadow-xs">
-    <span className="flex items-center gap-2 rounded-t-xl bg-accent px-3 py-2 text-sm font-medium text-on-accent">
+    <span className={`flex items-center gap-2 rounded-t-xl bg-accent px-3 text-sm font-medium text-on-accent ${compact ? 'py-1.5' : 'py-2'}`}>
       <Ticket size={17} aria-hidden />
       <span className="truncate">{flight.airline || t('flight.pass')}</span>
       <span className="ms-auto shrink-0 font-bold tracking-wide"><bdi dir="ltr">{flight.number}</bdi></span>
@@ -39,18 +45,18 @@ export function FlightPass({ segment, departureDate = segment.flight?.departureD
     {flight.referenceDate && <span className="block bg-accent-soft px-3 py-1.5 text-xs font-medium text-accent-ink">
       {t('flight.estimated', { date: format(parseISO(flight.referenceDate), 'd MMM yyyy', { locale: dateLocale }) })}
     </span>}
-    <span className="grid grid-cols-[1fr_18%_1fr] items-start gap-2 px-4 py-3 [&>:last-child]:text-end">
+    <span className={`grid items-start [&>:last-child]:text-end ${compact ? 'grid-cols-[1fr_14%_1fr] gap-1 px-3 py-2' : 'grid-cols-[1fr_18%_1fr] gap-2 px-4 py-3'}`}>
       {endpoint(segment.origin, from, 'departure')}
       <span aria-hidden className="relative grid place-items-center self-center text-accent">
         <span className="absolute w-full border-t border-dashed border-accent" />
-        <Plane size={26} className="relative rotate-45 bg-surface p-0.5 rtl:-rotate-[135deg]" />
+        <Plane size={compact ? 22 : 26} className="relative rotate-45 bg-surface p-0.5 rtl:-rotate-[135deg]" />
       </span>
       {endpoint(segment.destination, to, 'arrival')}
     </span>
-    {(stub.length > 0 || open != null || summary?.length > 0) && <span className="relative flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-dashed border-line-strong px-4 py-2 text-xs">
+    {(stub.length > 0 || compact || summary?.length > 0) && <span className={`relative flex flex-wrap items-center gap-x-3 border-t border-dashed border-line-strong px-4 text-xs ${compact ? 'gap-y-1 py-1.5' : 'gap-y-2 py-2'}`}>
       {['start', 'end'].map(edge => <span key={edge} aria-hidden className={`absolute -top-2 size-4 rounded-full border border-line bg-canvas ${edge === 'start' ? '-start-2' : '-end-2'}`} />)}
       {stub.length > 0 && <span className="flex grow flex-wrap justify-between gap-x-3 gap-y-1">
-        {stub.map(key => <span key={key} className="grid text-muted">{t(`flight.${key}`)}<bdi dir="ltr" className="font-semibold text-fg rtl:text-end">{flight[key]}</bdi></span>)}
+        {stub.map(key => <span key={key} className={`text-muted ${compact ? 'inline-flex gap-1' : 'grid'}`}>{t(`flight.${key}`)}<bdi dir="ltr" className="font-semibold text-fg rtl:text-end">{flight[key]}</bdi></span>)}
       </span>}
       {summary?.length > 0 && <span className="tabular text-muted">{summary.join(' · ')}</span>}
       {open != null && <span className="ms-auto font-medium text-accent-ink">{t(open ? 'flight.close' : 'flight.details')}</span>}
