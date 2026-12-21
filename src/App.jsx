@@ -22,6 +22,7 @@ import ResizeHandle from "./components/ResizeHandle.jsx";
 import AuthScreen from "./components/AuthScreen.jsx";
 import SetPasswordScreen from "./components/SetPasswordScreen.jsx";
 import TripPicker from "./components/TripPicker.jsx";
+import { CurrencyAccess } from './components/CurrencyAccess.jsx';
 import SharedTripView from "./components/SharedTripView.jsx";
 import PhotoLightbox from "./components/PhotoLightbox.jsx";
 import TourGuide from "./components/TourGuide.jsx";
@@ -188,6 +189,8 @@ function AppScreens() {
 
 function TripEditor({ onBackToTrips }) {
   const { session } = useSession();
+  const localOnly = useLocalOnly();
+  const signedIn = Boolean(session?.user && !localOnly);
   const [assisting, setAssisting] = useState(false);
   const reduce = useReducedMotion();
   const trip = useTrip();
@@ -198,8 +201,8 @@ function TripEditor({ onBackToTrips }) {
   const [view, setView] = useState("plan");
 
   useEffect(() => {
-    if (online) void refreshRates(trip.id);
-  }, [trip.id, online]);
+    if (signedIn && online) void refreshRates(trip.id);
+  }, [trip.id, online, signedIn]);
 
   // Keep the URL pointed at whichever trip is actually active, so switching
   // trips from the in-editor switcher (not just the picker) still leaves a
@@ -369,6 +372,7 @@ function TripEditor({ onBackToTrips }) {
   }, [view, openDayKey, days]);
 
   return (
+    <CurrencyAccess signedIn={signedIn} form={<AuthScreen embedded />}>
     <div className="flex h-full flex-col">
       {readOnly && (
         <p className="shrink-0 border-b border-line bg-raised px-4 py-2 text-center text-xs font-medium text-fg">
@@ -473,6 +477,7 @@ function TripEditor({ onBackToTrips }) {
 
       <TourGuide name="editor" steps={EDITOR_TOUR} onNavigate={setView} />
     </div>
+    </CurrencyAccess>
   );
 }
 

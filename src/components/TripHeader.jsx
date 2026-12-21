@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { addDays, format, parseISO } from "date-fns";
 import { CalendarDays, Check, HelpCircle, Moon, Pencil } from "lucide-react";
 import Pip from "./Pip.jsx";
+import { TripCurrencySelect } from './CurrencyAccess.jsx';
 import ProgressRing from "./ProgressRing.jsx";
 import AppControls from "./AppControls.jsx";
 import TripMenu from "./TripMenu.jsx";
 import TripPhotoControl from "./TripPhotoControl.jsx";
-import { CURRENCIES, updateTrip } from "../lib/store.js";
+import { updateTrip } from "../lib/store.js";
 import { hasSupabase } from "../lib/supabase.js";
-import { currencySymbol, formatMoney } from "../lib/money.js";
+import { formatMoney } from "../lib/money.js";
 import { startTour } from "../lib/tour.js";
 import { useClampToViewport } from "../lib/useClampToViewport.js";
 import { useI18n } from "../lib/i18n.js";
@@ -161,28 +162,10 @@ function BudgetProgressDetails({ trip, stats, t }) {
         <p className="tabular text-xl font-medium text-fg">
           {formatMoney(stats.total, trip.currency)}
         </p>
-        <label className="mt-0.5 flex items-center justify-end gap-1 text-xs text-muted">
+        <div className="mt-0.5 flex items-center justify-end gap-1 text-xs text-muted">
           {t("header.costIn")}
-          <select
-            value={trip.currency}
-            onChange={(e) => updateTrip({ currency: e.target.value })}
-            className="cursor-pointer rounded border-none bg-transparent py-1 font-medium text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/30 lg:py-0"
-            aria-label={t("header.currency")}
-          >
-            {CURRENCIES.map((c) => (
-              <option
-                key={c.code}
-                value={c.code}
-                style={{
-                  background: "var(--color-surface)",
-                  color: "var(--color-fg)",
-                }}
-              >
-                {c.code} {currencySymbol(c.code)}
-              </option>
-            ))}
-          </select>
-        </label>
+          <TripCurrencySelect currency={trip.currency} />
+        </div>
       </div>
 
       <div className="flex items-center gap-2.5 border-s border-line ps-4">

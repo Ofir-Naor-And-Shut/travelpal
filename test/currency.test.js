@@ -36,6 +36,25 @@ test('each price converts once, including origin, night override and general exp
   assert.equal(tripStats(getActiveTrip()).total, 232);
 });
 
+test('guest currency changes relabel every price without conversion, including after reload', () => {
+  createTrip({ currency: 'EUR', exchange,
+    origin: { transportOut: [{ cost: 10, currency: 'GBP' }] },
+    destinations: [{ id: 'city', nights: 2, sleeping: { cost: 30, currency: 'USD' },
+      transportOut: [{ cost: 12.50 }] }],
+    days: { 'city:0': { accommodation: { cost: 40, currency: 'THB' },
+      attractions: [{ cost: 5, currency: 'JPY' }], reservations: [{ cost: 20, currency: 'ILS' }] } },
+    generalExpenses: [{ cost: 3, currency: 'GBP' }],
+  });
+  for (const currency of ['USD', 'ILS']) {
+    updateTrip({ currency }, { convertCurrency: false });
+    const saved = normalize(JSON.parse(JSON.stringify(getActiveTrip())));
+    assert.equal(saved.currency, currency);
+    assert.equal(saved.exchange, undefined);
+    assert.equal(saved.days['city:0'].attractions[0].currency, undefined);
+    assert.equal(tripStats(saved).total, 120.5);
+  }
+});
+
 test('one daily request covers re-entry and switching trips, even after a partial response', async t => {
   let now = Date.UTC(2026, 11, 21);
   t.mock.method(Date, 'now', () => now);

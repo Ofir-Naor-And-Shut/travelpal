@@ -4,6 +4,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { CURRENCIES, expenseCost, num, startConversion, useTrip } from '../lib/store.js';
 import { formatMoney } from '../lib/money.js';
 import { useI18n } from '../lib/i18n.js';
+import { CurrencyControl } from './CurrencyAccess.jsx';
 
 export default function ExpenseField({ item, onChange, className = '', action, autoFocus }) {
   const trip = useTrip();
@@ -32,12 +33,14 @@ export default function ExpenseField({ item, onChange, className = '', action, a
           onChange={e => onChange({ cost: num(e.target.value) })} />
         <div className="relative flex items-center text-accent-ink">
           <span className="absolute start-0 h-5 border-s border-line-strong" />
+          <CurrencyControl currency={currency}>
           <select aria-label={t('field.currency')} value={currency}
             className="min-h-11 cursor-pointer appearance-none rounded-e-lg bg-transparent ps-2.5 pe-6 font-semibold transition-colors hover:bg-accent-soft"
             onChange={e => { onChange({ currency: e.target.value }); startConversion(); }}>
             {CURRENCIES.map(c => <option className="bg-surface text-fg" key={c.code} value={c.code}>{c.code}</option>)}
           </select>
           <ChevronDown aria-hidden size={13} className="pointer-events-none absolute end-2" />
+          </CurrencyControl>
         </div>
       </div>
     </div>

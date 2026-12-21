@@ -61,7 +61,7 @@ const DEMO_ROUTE = [
  * panel here is deliberately identical for every case that reaches it —
  * never revealing whether the account already existed.
  */
-export default function AuthScreen() {
+export default function AuthScreen({ embedded = false }) {
   const { t } = useI18n();
   const [mode, setMode] = useState("signin"); // signin | signup | forgot
   const [email, setEmail] = useState("");
@@ -168,10 +168,13 @@ export default function AuthScreen() {
     }
   };
 
+  const linkClass =
+    embedded ? 'min-h-11 text-sm font-semibold text-accent-ink hover:underline' :
+      "text-xs text-subtle underline-offset-2 transition-colors hover:text-muted hover:underline";
+
+  if (embedded) return renderForm();
   const demoNames = t("auth.demoTrip").split(" · ");
   const demoStops = DEMO_ROUTE.map((s, i) => ({ ...s, name: demoNames[i] }));
-  const linkClass =
-    "text-xs text-subtle underline-offset-2 transition-colors hover:text-muted hover:underline";
 
   return (
     <div className="flex min-h-full flex-col bg-canvas">
@@ -241,10 +244,20 @@ export default function AuthScreen() {
         </details>
 
         <section className="mx-auto w-full max-w-md self-center py-2 lg:col-start-2 lg:row-start-1 lg:py-8">
-          {!sent && <h2 className="display mb-2 text-2xl lg:text-4xl">{t(mode === 'signup' ? 'auth.signUp' : mode === 'forgot' ? 'auth.forgotPassword' : 'auth.passwordSignIn')}</h2>}
-          {!sent && (
+          {renderForm()}
+        </section>
+      </main>
+    </div>
+  );
+
+  function renderForm() {
+    return (
+      <>
+          {!sent && <h2 className={`display mb-2 text-2xl ${embedded ? 'pe-10' : 'lg:text-4xl'}`}>{t(mode === 'signup' ? 'auth.signUp' : mode === 'forgot' ? 'auth.forgotPassword' : 'auth.passwordSignIn')}</h2>}
+          {!sent && !embedded && (
             <p className="mb-5 hidden text-sm text-muted lg:block">{t("auth.welcomeSubtitle")}</p>
           )}
+          {!sent && embedded && mode !== 'forgot' && <p className="mb-5 text-sm text-muted">{t('currency.authHint')}</p>}
 
           {sent ? (
             <div className="text-center">
@@ -463,7 +476,7 @@ export default function AuthScreen() {
             </div>
           )}
 
-          <div className="mt-2 border-t border-line pt-3 lg:mt-6 lg:pt-5">
+          {!embedded && <div className="mt-2 border-t border-line pt-3 lg:mt-6 lg:pt-5">
             <button
               type="button"
               className="btn-soft h-11 w-full"
@@ -474,14 +487,13 @@ export default function AuthScreen() {
             <p className="mt-2 text-center text-xs text-subtle">
               {t("auth.localOnlyHint")}
             </p>
-          </div>
+          </div>}
 
-          <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-xs text-subtle">
+          {!embedded && <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-xs text-subtle">
             <Lock size={12} className="shrink-0" />
             {t("auth.trustNote")}
-          </p>
-        </section>
-      </main>
-    </div>
-  );
+          </p>}
+      </>
+    );
+  }
 }

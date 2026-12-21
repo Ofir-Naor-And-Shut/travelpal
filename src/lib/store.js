@@ -1323,26 +1323,29 @@ export async function checkTripDownloaded(id = activeId) {
 /*  Trip + destination mutations                                               */
 /* -------------------------------------------------------------------------- */
 
-export function updateTrip(patch) {
+export function updateTrip(patch, { convertCurrency = true } = {}) {
   if (patch.currency && patch.currency !== state.currency) {
-    // Legacy prices and agent-created costs implicitly used the old currency.
-    // Pin only priced items; blank fields should follow the new default.
     const next = structuredClone(state);
-    function pin(item) {
-      if (item?.cost && !item.currency) item.currency = state.currency;
+    // Guests use a single unit for every price, including legacy mixed trips.
+    // For conversions, keep implicit prices in their original currency.
+    function setUnit(item) {
+      if (!item) return;
+      if (!convertCurrency) delete item.currency;
+      else if (item.cost && !item.currency) item.currency = state.currency;
     }
     for (const stop of [next.origin, ...next.destinations]) {
-      pin(stop?.sleeping);
-      legOf(stop).forEach(pin);
+      setUnit(stop?.sleeping);
+      legOf(stop).forEach(setUnit);
     }
     for (const day of Object.values(next.days)) {
-      pin(day.accommodation);
-      day.attractions.forEach(pin);
-      day.reservations.forEach(pin);
+      setUnit(day.accommodation);
+      day.attractions.forEach(setUnit);
+      day.reservations.forEach(setUnit);
     }
-    next.generalExpenses.forEach(pin);
+    next.generalExpenses.forEach(setUnit);
+    if (!convertCurrency) delete next.exchange;
     commit({ ...next, ...patch });
-    startConversion();
+    if (convertCurrency) startConversion();
     return;
   }
   commit({ ...state, ...patch });
