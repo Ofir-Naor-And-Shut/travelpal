@@ -1,37 +1,45 @@
 @import "tailwindcss";
 @import "leaflet/dist/leaflet.css";
 
-/* ---------------------------------------------------------------------------
-   Brand ramp — the "wanderlust blue" from the Stitch redesign. Anchored on
-   its literal exported tones (primary-fixed/primary/primary-container/
-   on-primary-fixed-variant/on-primary-fixed); the gaps between them are
-   interpolated so every surface, border and state comes from one hue family.
-   --------------------------------------------------------------------------- */
+/* Grand Tour: evergreen, linen and brass. */
 @theme {
-  --color-brand-50: #eaf3ff;
-  --color-brand-100: #d8e2ff;
-  --color-brand-200: #bcd4ff;
-  --color-brand-300: #adc7ff;
-  --color-brand-400: #4da3ff;
-  --color-brand-500: #007bff;
-  --color-brand-600: #0070ea;
-  --color-brand-700: #0059bb;
-  --color-brand-800: #004493;
-  --color-brand-900: #002a5c;
-  --color-brand-950: #001a41;
+  --color-brand-50: #edf6f0;
+  --color-brand-100: #deeee6;
+  --color-brand-200: #aee2d1;
+  --color-brand-300: #86c9b6;
+  --color-brand-400: #59a793;
+  --color-brand-500: #358675;
+  --color-brand-600: #216756;
+  --color-brand-700: #164945;
+  --color-brand-800: #123c38;
+  --color-brand-900: #102b25;
+  --color-brand-950: #101b1a;
+  --font-sans: 'DM Sans Variable', 'Heebo Variable', system-ui, sans-serif;
+  --font-display: 'Fraunces Variable', 'IBM Plex Sans Hebrew', sans-serif;
+  --text-display: clamp(2.35rem, 4.6vw, 4rem);
+  --text-display--line-height: 1.1;
+  --text-city: clamp(1.35rem, 2vw, 1.625rem);
+  --spacing: .25rem;
+  --spacing-gutter: clamp(1rem, 3vw, 3rem);
 
-  /* Category tints (Stitch's own names) — constant across themes, reused for
-     budget categories and map transport-leg badges. */
-  --color-cat-sleeping: #a0d2eb; /* lodging-sky */
-  --color-cat-transport: #ffbf00; /* transport-amber */
-  --color-cat-attractions: #86a789; /* nature-sage */
-  --color-cat-reservations: #ff7f6b; /* reservation-coral */
+  /* The one size below text-xs: counts, units and meta inside tight chips. */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
 
-  --font-sans:
-    "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace;
+  /* Rounder, softer shapes across the board. Overriding Tailwind's own radius
+     steps (rather than adding new names) softens every rounded-* already in
+     the components in one place, and keeps nested radii in proportion. */
+  --radius-sm: .5rem;
+  --radius-md: .625rem;
+  --radius-lg: .75rem;
+  --radius-xl: 1.125rem;
+  --radius-2xl: 1.5rem;
+  --radius-3xl: 2rem;
+  --radius-card: 1.125rem;
 
-  --radius-card: 1rem;
+  --color-on-photo: #fffefa;
+  --color-photo-base: #123c38;
+  --color-photo-shade: #071c1b;
 }
 
 /* ---------------------------------------------------------------------------
@@ -40,40 +48,87 @@
    `dark:` twin.
    --------------------------------------------------------------------------- */
 :root {
-  --c-canvas: #f8f9fa;
-  --c-surface: #ffffff;
-  --c-raised: #f3f4f5;
-  --c-fg: #191c1d;
-  --c-muted: #585f6c;
-  --c-subtle: #717786;
-  --c-line: #e1e3e4;
-  --c-line-strong: #c1c6d7;
-  --c-accent: #007bff;
-  --c-accent-hover: #0059bb;
-  --c-accent-soft: #d8e2ff;
+  --google-blue: #4285f4;
+  --google-green: #34a853;
+  --google-yellow: #fbbc05;
+  --google-red: #ea4335;
+  /* A warm off-white page — paper rather than screen grey — with pure white
+     cards lifted off it by soft, layered shadows. Every text pair here is
+     measured at 4.5:1 or better against the surfaces it sits on. */
+  --motion-press: 150ms;
+  --motion-view: 220ms;
+  --motion-expand: 280ms;
+  --motion-image: 320ms;
+  --color-cat-sleeping: #2766a3;
+  --color-cat-transport: #087765;
+  --color-cat-attractions: #a45c00;
+  --color-cat-reservations: #93557e;
+  --c-brass: #ae8953;
+  --pip-sky: #bde6dc;
+  --pip-ink: #123c38;
+  --pip-down: #fff9e9;
+  --pip-gold: #f7b54c;
+  --pip-scarf: #d55b38;
+  --c-canvas: #f7f5ef;
+  --c-surface: #fffefa;
+  --c-raised: #efeee7;
+  --c-fg: #172d2a;
+  --c-muted: #485d59;
+  --c-subtle: #536461;
+  --c-line: #dfe4dc;
+  --c-line-strong: #bccbc4;
+  --c-accent: var(--color-brand-700);
+  --c-accent-hover: var(--color-brand-800);
+  --c-accent-soft: var(--color-brand-100);
+  --c-accent-ink: var(--color-brand-800);
   --c-on-accent: #ffffff;
-  --c-scrim: rgb(25 28 29 / 0.55);
-  --c-shadow: rgb(25 28 29 / 0.14);
+  --c-danger: #ad342f;
+  --c-positive: #18644e;
+  --c-scrim: rgb(7 28 27 / 0.55);
+  --c-shadow: rgb(16 43 37 / 0.12);
+
+  /* Layered shadows: a tight contact shadow plus a wide, faint ambient one,
+     tinted toward the ink so they read as soft depth, not grey smudges. */
+  --elev-xs: 0 1px 2px rgb(16 43 37 / .05);
+  --elev-sm: var(--elev-xs), 0 4px 16px rgb(16 43 37 / .06);
+  --elev-md: var(--elev-xs), 0 12px 36px var(--c-shadow);
+  --elev-lg: var(--elev-sm), 0 24px 64px rgb(16 43 37 / .18);
+  --elev-primary: 0 3px 10px var(--c-shadow);
+  --highlight: inset 0 1px 0 rgb(255 255 255 / 0.18);
 
   color-scheme: light;
 }
 
 [data-theme="dark"] {
-  --c-canvas: #111827;
-  --c-surface: #1f2937;
-  --c-raised: #232e3f;
-  --c-fg: #f3f4f6;
-  --c-muted: #9ca3af;
-  --c-subtle: #6b7280;
-  --c-line: #2b3648;
-  --c-line-strong: #374151;
-  /* Lifted off #007BFF so it keeps contrast against a dark surface. */
-  --c-accent: #4da3ff;
-  --c-accent-hover: #7cc0ff;
-  --c-accent-soft: #16324f;
-  --c-on-accent: #0b1622;
-  --c-scrim: rgb(3 6 12 / 0.7);
+  --color-cat-sleeping: #83bbef;
+  --color-cat-transport: #5fcfb2;
+  --color-cat-attractions: #f4b85b;
+  --color-cat-reservations: #e3a0ce;
+  --c-brass: #d8b780;
+  --c-canvas: var(--color-brand-950);
+  --c-surface: #182725;
+  --c-raised: #223532;
+  --c-fg: #f4f1e9;
+  --c-muted: #bdccc6;
+  --c-subtle: #a9bfb7;
+  --c-line: #304541;
+  --c-line-strong: #4b645e;
+  --c-accent: var(--color-brand-200);
+  --c-accent-hover: var(--color-brand-100);
+  --c-accent-soft: #24453c;
+  --c-accent-ink: var(--color-brand-100);
+  --c-on-accent: var(--color-brand-900);
+  --c-danger: #ff9690;
+  --c-positive: #4cc38a;
+  --c-scrim: rgb(0 0 0 / 0.6);
   --c-shadow: rgb(0 0 0 / 0.5);
+
+  --elev-xs: 0 1px 2px rgb(0 0 0 / 0.3);
+  --elev-sm: 0 1px 2px rgb(0 0 0 / 0.3), 0 2px 8px rgb(0 0 0 / 0.2);
+  --elev-md: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 20px rgb(0 0 0 / 0.3);
+  --elev-lg: 0 2px 6px rgb(0 0 0 / 0.35), 0 20px 48px rgb(0 0 0 / 0.45);
+  --elev-primary: var(--elev-sm);
+  --highlight: inset 0 1px 0 rgb(255 255 255 / 0.06);
 
   color-scheme: dark;
 }
@@ -81,6 +136,7 @@
 /* `inline` keeps the var reference in the generated utility, so the values
    above can be swapped at runtime. */
 @theme inline {
+  --color-brass: var(--c-brass);
   --color-canvas: var(--c-canvas);
   --color-surface: var(--c-surface);
   --color-raised: var(--c-raised);
@@ -92,8 +148,25 @@
   --color-accent: var(--c-accent);
   --color-accent-hover: var(--c-accent-hover);
   --color-accent-soft: var(--c-accent-soft);
+  --color-accent-ink: var(--c-accent-ink);
   --color-on-accent: var(--c-on-accent);
+  --color-danger: var(--c-danger);
+  --color-positive: var(--c-positive);
   --color-scrim: var(--c-scrim);
+  --color-shadow: var(--c-shadow);
+
+  /* Tailwind's shadow-* utilities now draw the soft, themed elevation scale,
+     so every existing shadow-sm/md/lg in the components follows the theme. */
+  --shadow-xs: var(--elev-xs);
+  --shadow-sm: var(--elev-sm);
+  --shadow-md: var(--elev-md);
+  --shadow-lg: var(--elev-lg);
+
+  /* One curve for every transition in the app; 200ms reads as smooth
+     without feeling slow. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  --default-transition-duration: var(--motion-press);
 }
 
 @layer base {
@@ -106,160 +179,218 @@
   body {
     @apply bg-canvas text-fg antialiased;
     margin: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Tailwind v4 resets buttons to the default arrow cursor; things you can
+     click should say so. */
+  button:not(:disabled),
+  [role="button"],
+  [role="tab"],
+  [role="option"],
+  [role="menuitem"],
+  summary,
+  select,
+  label:has(> input[type="checkbox"]),
+  input[type="file"] {
+    cursor: pointer;
+  }
+
+  :disabled {
+    cursor: not-allowed;
+  }
+
+  /* Hebrew final letters drop below the baseline; give headings room. */
+  [dir="rtl"] :is(h1, h2, h3) {
+    line-height: 1.25;
   }
 
   /* Numbers in steppers/dates shouldn't jitter as they change width. */
   .tabular {
     font-variant-numeric: tabular-nums;
   }
+
+  /* People who ask the OS for less motion get instant state changes. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
 }
 
 @layer components {
+  /* The basic container: white on the warm canvas, a hairline, and a soft
+     ambient shadow so it floats rather than being boxed in. */
   .card {
-    @apply rounded-card border border-line bg-surface;
+    @apply rounded-card border border-line bg-surface shadow-sm;
+  }
+  h1, .display, .tour-title {
+    font-family: var(--font-display);
+    letter-spacing: -.025em;
+    text-wrap: balance;
+  }
+  :lang(he) { letter-spacing: normal; }
+  button, a, input, select, textarea { touch-action: manipulation; }
+  input, textarea { min-inline-size: 0; }
+  button svg { flex-shrink: 0; }
+  :where(button:enabled:hover) { background-color: var(--c-raised); }
+  button:enabled:active { opacity: .83; }
+
+  /* Cards you can open: they rise a touch on hover (shadow only — no
+     movement, so nothing under the cursor shifts). */
+  .card-interactive {
+    @apply transition-[box-shadow,border-color] duration-200 hover:border-line-strong hover:shadow-md;
   }
 
-  /* Glassmorphic card — the "profile card" look, re-tinted into the brand
-     palette. A soft vertical gradient from the plain surface down into a faint
-     accent wash, a hairline accent-tinted border, and a diffuse coloured glow
-     instead of the flat drop shadow. Reads from tokens, so light/dark and RTL
-     all fall out for free (the gradient is top-to-bottom, so it never flips). */
-  .glass-card {
-    border-radius: 1.375rem;
-    border: 1px solid color-mix(in srgb, var(--c-accent) 16%, var(--c-line));
-    background: linear-gradient(
-      168deg,
-      var(--c-surface) 0%,
-      var(--c-surface) 44%,
-      color-mix(in srgb, var(--c-accent-soft) 62%, var(--c-surface)) 100%
-    );
-    box-shadow:
-      0 14px 32px -16px color-mix(in srgb, var(--c-accent) 45%, transparent),
-      0 6px 16px -10px var(--c-shadow);
-    transition:
-      box-shadow 0.2s ease,
-      border-color 0.2s ease,
-      transform 0.2s ease;
-  }
-
-  .glass-card:hover {
-    box-shadow:
-      0 20px 40px -16px color-mix(in srgb, var(--c-accent) 55%, transparent),
-      0 8px 20px -10px var(--c-shadow);
-  }
-
-  /* Selected / hovered-on-map state: lift the border to the full accent and
-     add a matching ring so the row reads as focused without changing size. */
-  .glass-card-active {
-    border-color: var(--c-accent);
-    box-shadow:
-      0 0 0 1px var(--c-accent),
-      0 20px 44px -16px color-mix(in srgb, var(--c-accent) 60%, transparent),
-      0 8px 20px -10px var(--c-shadow);
-  }
-
+  /* Primary action: the brand fill with a faint top highlight and a soft
+     brand-tinted lift. Presses sink slightly instead of jumping. */
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-full bg-accent px-4 py-2
-           text-sm font-medium text-on-accent transition hover:bg-accent-hover
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2
+           text-sm font-medium text-on-accent transition-[background-color,box-shadow,transform]
+           hover:bg-accent-hover active:scale-[0.98]
            focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent
-           disabled:opacity-40;
+           disabled:opacity-40 disabled:shadow-none lg:min-h-9;
+    box-shadow: var(--highlight), var(--elev-primary);
   }
 
+  /* Secondary action: white with a hairline and the lightest shadow, so only
+     the primary carries colour but this still reads as a button. */
   .btn-soft {
-    @apply inline-flex items-center justify-center gap-2 rounded-full bg-accent-soft px-4 py-2
-           text-sm font-medium text-accent transition hover:bg-line-strong
-           focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-4 py-2
+           text-sm font-medium text-fg shadow-xs transition-[background-color,border-color,box-shadow]
+           hover:border-line-strong hover:bg-raised active:scale-[0.98]
+           focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent lg:min-h-9;
   }
 
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 rounded-full px-3 py-2 text-sm
-           font-medium text-muted transition hover:bg-raised hover:text-fg
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm
+           font-medium text-muted transition-colors hover:bg-raised hover:text-fg
            focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
   }
 
-  /* Circular -/+ control used by the nights stepper. */
-  .stepper-btn {
-    @apply flex size-7 shrink-0 items-center justify-center rounded-full border border-line-strong
-           text-muted transition hover:border-accent hover:bg-raised hover:text-fg
+  /* Square icon-only button. 40px on touch screens (comfortable thumb
+     target), back to a compact 32px from lg where a mouse is the norm. */
+  .icon-btn {
+    @apply inline-grid size-10 shrink-0 place-items-center rounded-lg text-subtle transition-colors
+           hover:bg-raised hover:text-fg
            focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent
-           disabled:cursor-not-allowed disabled:opacity-30;
+           disabled:opacity-30 disabled:hover:bg-transparent lg:size-8;
   }
 
+  /* Circular -/+ control used by the nights stepper; the same touch sizing. */
+  .stepper-btn {
+    @apply flex size-9 shrink-0 items-center justify-center rounded-full border border-line bg-surface
+           text-muted shadow-xs transition-[background-color,color,border-color]
+           hover:border-line-strong hover:bg-raised hover:text-fg active:scale-95
+           focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent
+           disabled:opacity-30 disabled:shadow-none lg:size-7;
+  }
+
+  /* Inputs: soft fill at rest, white with a gentle brand halo on focus. */
   .field {
-    @apply w-full rounded-xl border border-line-strong bg-surface px-3 py-2 text-sm text-fg
-           placeholder:text-subtle focus:border-accent focus:outline-none
-           focus:ring-2 focus:ring-accent/25;
+    @apply w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-fg shadow-xs
+           transition-[border-color,box-shadow] placeholder:text-subtle
+           hover:border-line-strong focus:border-accent focus:outline-none
+           focus:ring-4 focus:ring-accent/15;
   }
 
+  /* Section and column labels: sentence case, quiet, no tracking — hierarchy
+     comes from size and colour, not shouting. */
   .col-head {
-    @apply flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted;
+    @apply flex items-center gap-1.5 text-xs font-medium text-subtle;
   }
 
-  /* Shared backdrop for the open, spacious screens (auth, trip picker) — soft
-     accent-tinted blobs plus a faint dotted grid. Left off the busy in-trip
-     editor tabs, where it would compete with dense content. Reads from the
-     theme tokens directly, so light/dark need no separate rule. */
-  .bg-wander {
-    background-color: var(--c-canvas);
-    background-image:
-      radial-gradient(
-        38rem 30rem at 88% -8%,
-        color-mix(in srgb, var(--c-accent) 20%, transparent),
-        transparent 60%
-      ),
-      radial-gradient(
-        30rem 26rem at -6% 68%,
-        color-mix(in srgb, var(--c-accent) 16%, transparent),
-        transparent 60%
-      ),
-      radial-gradient(
-        24rem 20rem at 62% 105%,
-        color-mix(in srgb, var(--color-cat-attractions) 14%, transparent),
-        transparent 60%
-      ),
-      radial-gradient(
-        color-mix(in srgb, var(--c-fg) 6%, transparent) 1px,
-        transparent 1px
-      );
-    background-repeat: no-repeat, no-repeat, no-repeat, repeat;
-    background-size:
-      100% 100%,
-      100% 100%,
-      100% 100%,
-      22px 22px;
+  /* Floating menus and popovers: the most lifted surface in the app. */
+  .popover {
+    @apply rounded-xl border border-line bg-surface shadow-lg;
   }
 
-  /* The same tint percentages read as almost nothing against a dark surface
-     — dark absorbs more of a blended colour — so boost them here instead of
-     duplicating the whole gradient stack per theme. */
-  [data-theme="dark"] .bg-wander {
-    background-image:
-      radial-gradient(
-        38rem 30rem at 88% -8%,
-        color-mix(in srgb, var(--c-accent) 30%, transparent),
-        transparent 60%
-      ),
-      radial-gradient(
-        30rem 26rem at -6% 68%,
-        color-mix(in srgb, var(--c-accent) 24%, transparent),
-        transparent 60%
-      ),
-      radial-gradient(
-        24rem 20rem at 62% 105%,
-        color-mix(in srgb, var(--color-cat-attractions) 20%, transparent),
-        transparent 60%
-      ),
-      radial-gradient(
-        color-mix(in srgb, var(--c-fg) 8%, transparent) 1px,
-        transparent 1px
-      );
+  /* Kept as names because components use them. A soft card; the active state
+     (selected / hovered on the map) adds the brand ring and a faint tint. */
+  .glass-card {
+    @apply rounded-card border border-line bg-surface shadow-sm
+           transition-[box-shadow,border-color,background-color] duration-200;
+  }
+
+  .glass-card-active {
+    @apply border-accent;
+    box-shadow: var(--elev-md);
+    background: color-mix(in srgb, var(--c-accent-soft) 30%, var(--c-surface));
+  }
+
+  /* A selected item in a list or segmented control: the brand, softly. */
+  .is-selected {
+    @apply bg-accent-soft text-accent-ink;
   }
 }
+
+@layer components {
+  .btn-primary, .btn-soft { @apply min-h-11 rounded-full px-5 font-semibold; }
+  .field { @apply min-h-11 rounded-lg bg-canvas text-base shadow-none lg:text-sm; }
+  .col-head { @apply text-sm font-semibold text-muted; }
+  .photo-panel {
+    @apply relative isolate overflow-hidden rounded-2xl bg-photo-base text-on-photo;
+    background-image: repeating-radial-gradient(ellipse at 80% 25%,transparent 0 17px, color-mix(in srgb,var(--c-brass) 24%,transparent) 18px,transparent 19px),linear-gradient(140deg,var(--color-photo-base),var(--color-photo-shade));
+  }
+  .photo-caption {
+    @apply absolute inset-x-0 bottom-0 z-10 px-5 pb-6 pt-20 text-on-photo lg:px-8 lg:pb-8;
+    background: linear-gradient(transparent, color-mix(in srgb,var(--color-photo-shade) 72%,transparent) 5rem,var(--color-photo-shade));
+  }
+  .planner-shade {
+    background: color-mix(in srgb, var(--color-photo-shade) 64%, transparent);
+    @media (width >= 64rem) {
+      background: linear-gradient(90deg, color-mix(in srgb, var(--color-photo-shade) 86%, transparent), color-mix(in srgb, var(--color-photo-shade) 65%, transparent) 42%, transparent 88%);
+    }
+  }
+  .empty-panel { @apply grid min-h-60 place-content-center justify-items-center gap-3 rounded-2xl bg-accent-soft px-6 py-10 text-center text-accent-ink; }
+  .sheet { @apply w-full rounded-t-2xl border border-line bg-surface p-6 shadow-lg lg:rounded-2xl; }
+}
+:focus-visible { outline: 2px solid var(--c-accent) !important; outline-offset: 2px; }
+dialog::backdrop { background: var(--c-scrim); backdrop-filter: blur(6px); }
+body:has(dialog[open]) { overflow: hidden; }
+@media (width < 64rem) {
+  :is(button:not(.photo-panel),select,input:not([type=file],[type=hidden],[type=checkbox]),a.btn-soft) {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+  input:not([type=checkbox],[type=file],.text-city), textarea,select { font-size: 1rem; }
+  label:has(>input[type=checkbox]) { min-inline-size:44px; min-block-size:44px; }
+}
+html[dir=rtl] input[type=email] { text-align: end; }
+.day-content { container-type: inline-size; }
+@container (width < 32rem) {
+  .day-content :is(.order-3,.order-4).basis-full { flex-basis:100%; order:4; }
+  .day-content .basis-full > label { flex: 1; }
+}
+[data-theme=dark] .leg-badge { color: var(--c-fg) !important; }
+/* Leaflet owns SVG geometry. Even the global 0.01ms reduced-motion transition
+   otherwise interpolates d and exposes the old curve during arrow layout. */
+.leaflet-overlay-pane path { transition-property: none; }
+[data-theme=dark] .map-paper .leaflet-overlay-pane path[stroke-width="4"] { filter: brightness(1.65); }
 
 /* --- Leaflet overrides so the map reads as part of the app ---------------- */
 .leaflet-container {
   background: var(--c-raised);
   font-family: var(--font-sans);
+}
+
+.leaflet-control-zoom a {
+  background: var(--c-surface) !important;
+  color: var(--c-fg) !important;
+  border-color: var(--c-line) !important;
+}
+
+/* Leaflet pins the zoom control to the *physical* top-left, but our own map
+   chrome anchors with logical properties — so the top-left corner is taken by
+   the day-route badge in LTR and by the basemap picker in RTL. Drop the zoom
+   control below that top chrome row so it never sits under either one. */
+.leaflet-top.leaflet-left .leaflet-control-zoom {
+  margin-top: 3.25rem;
 }
 
 .leaflet-popup-content-wrapper,
@@ -270,8 +401,47 @@
 }
 
 .leaflet-popup-content-wrapper {
-  border-radius: 0.75rem;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--c-line);
+  box-shadow: var(--elev-lg);
 }
+.leaflet-tooltip { background: var(--c-surface); color: var(--c-fg); border: 0; border-radius: var(--radius-md); box-shadow: var(--elev-md); }
+.leaflet-tooltip::before { display: none; }
+.leaflet-marker-icon:not(.visit-marker):has(.pin, .leg-badge)::before { content:''; position:absolute; inset:-10px; }
+
+/* One location, separate visit targets. Only the connector bridges the gap;
+   its direction is already resolved in map pixels by visitPins. */
+.visit-cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  direction: ltr;
+  inline-size: 44px;
+  block-size: 44px;
+}
+.visit-cell .pin { position: relative; }
+.visit-cell::before {
+  content: '';
+  position: absolute;
+  inset-inline: 50%;
+  inset-block: 6px;
+  border-block: 3px solid var(--c-surface);
+  background: var(--c-accent-soft);
+  pointer-events: none;
+}
+.visit-before::before { inset-inline-start: -2px; }
+.visit-after::before { inset-inline-end: -2px; }
+.visit-after::after {
+  content: '';
+  position: absolute;
+  inset-inline-end: -4px;
+  inline-size: 4px;
+  block-size: 4px;
+  border-radius: 50%;
+  background: var(--c-accent);
+  pointer-events: none;
+}
+.visit-marker:focus-visible { border-radius: 50%; }
 
 .leaflet-container a.leaflet-popup-close-button {
   color: var(--c-muted);
@@ -286,34 +456,32 @@
   border-radius: 9999px;
   background: var(--c-surface);
   color: var(--c-fg);
-  border: 2.5px solid var(--c-accent);
+  border: 2px solid var(--c-accent);
   font-size: 13px;
-  font-weight: 700;
-  box-shadow: 0 2px 10px var(--c-shadow);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 3px var(--c-surface), var(--elev-md);
   transition:
-    transform 0.18s ease,
-    background 0.18s ease,
-    color 0.18s ease,
-    box-shadow 0.18s ease;
+    transform 0.18s var(--ease-out),
+    background-color 0.18s var(--ease-out),
+    color 0.18s var(--ease-out);
 }
 
+/* The selected stop is the one place the brand fills a pin. */
 .pin-active {
   background: var(--c-accent);
   color: var(--c-on-accent);
-  transform: scale(1.25);
+  transform: scale(1.2);
 }
 
-/* Destination pins open their Details tab, so they read as buttons. */
+/* Destination pins open their Details tab, so they read as buttons — a
+   surface step on hover rather than growing under the cursor. */
 .pin-clickable {
   cursor: pointer;
 }
 
-.pin-clickable:hover {
-  transform: scale(1.15);
-}
-
-.pin-clickable.pin-active:hover {
-  transform: scale(1.3);
+.pin-clickable:hover:not(.pin-active) {
+  background: var(--c-accent-soft);
 }
 
 /* The trip's optional starting point: dashed and toneless, since it isn't a
@@ -338,13 +506,8 @@
   border-radius: 9999px;
   background: var(--c-surface);
   /* `color` is set inline per mode; the ring follows it. */
-  border: 2px solid currentColor;
-  box-shadow: 0 1px 6px var(--c-shadow);
-  transition: transform 0.15s ease;
-}
-
-.leg-badge:hover {
-  transform: scale(1.15);
+  border: 1px solid currentColor;
+  box-shadow: 0 0 0 2px var(--c-surface), var(--elev-sm);
 }
 
 /* Attraction pins on a day route sit closer together than city pins. */
@@ -365,8 +528,9 @@
 /* Dark theme: knock back the glare of light raster tiles. Leaflet puts the
    layer's `className` on the container (`.leaflet-layer`), not on each tile
    image — so a natively dark tileset opts out here rather than per-tile. */
-[data-theme="dark"] .leaflet-layer:not(.tile-no-dim) {
-  filter: brightness(0.78) contrast(1.05) saturate(0.85);
+.map-paper .leaflet-tile-pane { filter: sepia(.12) saturate(.65); }
+[data-theme="dark"] .map-paper .leaflet-tile-pane {
+  filter: invert(.91) hue-rotate(165deg) saturate(.55) brightness(1.1);
 }
 
 ::selection {
@@ -374,7 +538,10 @@
   color: var(--c-fg);
 }
 
-/* --- Guided tour (spotlight coach marks) ---------------------------------- */
+/* --- Guided tour (spotlight coach marks) ----------------------------------
+   Same mechanics as before — a dimmed page with a cut-out around the target
+   and a card beside it — drawn in the app's quiet register: a hairline accent
+   ring instead of a glow, no looping pulse, one ease-out curve. */
 .tour-root {
   position: fixed;
   inset: 0;
@@ -392,59 +559,36 @@
   position: absolute;
   inset: 0;
   background: var(--c-scrim);
-  animation: tour-fade 0.25s ease both;
 }
 
 /* The cutout: a transparent window whose enormous box-shadow dims everything
-   around it, with a bright accent ring. Transitioning position + size makes it
-   glide smoothly from one target to the next. */
+   around it. It glides between targets; transform-free because it has to
+   match the target's real box. */
 .tour-spotlight {
   position: absolute;
-  border-radius: 0.9rem;
+  border-radius: 0.75rem;
   box-shadow:
     0 0 0 9999px var(--c-scrim),
-    0 0 0 2px var(--c-accent),
-    0 0 0 6px color-mix(in srgb, var(--c-accent) 35%, transparent);
+    0 0 0 2px var(--c-accent);
   pointer-events: none;
-  transition:
-    top 0.4s cubic-bezier(0.4, 0, 0.2, 1),
-    left 0.4s cubic-bezier(0.4, 0, 0.2, 1),
-    width 0.4s cubic-bezier(0.4, 0, 0.2, 1),
-    height 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-/* Soft pulsing halo around the highlighted element. */
-.tour-spotlight::after {
-  content: "";
-  position: absolute;
-  inset: -6px;
-  border-radius: 1.1rem;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--c-accent) 60%, transparent);
-  animation: tour-pulse 1.8s ease-in-out infinite;
 }
 
 .tour-tip {
   position: absolute;
-  width: min(20rem, calc(100vw - 20px));
-  border-radius: 1.1rem;
-  border: 1px solid color-mix(in srgb, var(--c-accent) 22%, var(--c-line));
+  width: min(23rem, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  border-radius: var(--radius-2xl);
+  border: 1px solid var(--c-line);
   background: var(--c-surface);
   color: var(--c-fg);
-  padding: 1rem 1.1rem 0.9rem;
-  box-shadow:
-    0 20px 48px -18px color-mix(in srgb, var(--c-accent) 45%, transparent),
-    0 10px 24px -12px var(--c-shadow);
-  transition:
-    top 0.4s cubic-bezier(0.4, 0, 0.2, 1),
-    left 0.4s cubic-bezier(0.4, 0, 0.2, 1),
-    opacity 0.35s ease,
-    transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+  padding: 1.25rem;
+  box-shadow: var(--elev-lg);
 }
 
-/* Folded up at the plane's landing point; unfolds like paper into the card. */
+/* Folded up at the plane's landing point, then opens into the card. */
 .tour-tip-hidden {
   opacity: 0;
-  transform: scale(0.12) rotate(-8deg);
   pointer-events: none;
 }
 
@@ -454,9 +598,6 @@
   color: var(--c-accent);
   pointer-events: none;
   will-change: transform, opacity;
-  filter: drop-shadow(
-    0 4px 10px color-mix(in srgb, var(--c-accent) 55%, transparent)
-  );
 }
 
 .tour-trail {
@@ -468,11 +609,14 @@
   pointer-events: none;
 }
 
+/* The plane's path is a route line, like the legs on the map. */
 .tour-trail path {
   fill: none;
-  stroke: color-mix(in srgb, var(--c-accent) 55%, transparent);
+  stroke: var(--c-accent);
+  stroke-opacity: 0.5;
   stroke-width: 2;
   stroke-linecap: round;
+  stroke-dasharray: 3 5;
 }
 
 .tour-tip-head {
@@ -483,22 +627,20 @@
 }
 
 .tour-progress {
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--c-accent);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-subtle);
 }
 
 .tour-close {
   display: grid;
   place-items: center;
-  border-radius: 9999px;
+  border-radius: 0.375rem;
   padding: 0.25rem;
-  color: var(--c-muted);
+  color: var(--c-subtle);
   transition:
-    background 0.15s ease,
-    color 0.15s ease;
+    background-color 0.15s var(--ease-out),
+    color 0.15s var(--ease-out);
 }
 
 .tour-close:hover {
@@ -507,38 +649,35 @@
 }
 
 .tour-title {
-  margin-top: 0.35rem;
-  font-size: 1.05rem;
-  font-weight: 700;
-  line-height: 1.25;
+  margin-top: 0.5rem;
+  font-size: 1.5rem;
+  font-weight: 500;
+  line-height: 1.3;
 }
 
 .tour-body {
-  margin-top: 0.35rem;
-  font-size: 0.85rem;
+  margin-top: 0.25rem;
+  font-size: 0.875rem;
   line-height: 1.5;
   color: var(--c-muted);
 }
 
 .tour-dots {
   display: flex;
-  gap: 0.3rem;
-  margin: 0.85rem 0;
+  gap: 0.25rem;
+  margin: 0.75rem 0;
 }
 
 .tour-dot {
-  width: 0.4rem;
-  height: 0.4rem;
+  width: 0.375rem;
+  height: 0.375rem;
   border-radius: 9999px;
   background: var(--c-line-strong);
-  transition:
-    width 0.3s ease,
-    background 0.3s ease;
+  transition: background-color 0.3s var(--ease-out);
 }
 
 .tour-dot-on {
-  width: 1.1rem;
-  background: var(--c-accent);
+  background: var(--c-fg);
 }
 
 .tour-actions {
@@ -554,35 +693,12 @@
   transform: scaleX(-1);
 }
 
-@keyframes tour-fade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes tour-pulse {
-  0%,
-  100% {
-    opacity: 0.9;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.2;
-    transform: scale(1.04);
-  }
-}
-
-/* Respect users who ask for less motion: no glide, no pulse, no pop. */
+/* Respect users who ask for less motion: no glide, no flight. */
 @media (prefers-reduced-motion: reduce) {
   .tour-spotlight,
   .tour-tip {
     transition: none;
   }
-  .tour-spotlight::after,
-  .tour-tip,
   .tour-scrim {
     animation: none;
   }

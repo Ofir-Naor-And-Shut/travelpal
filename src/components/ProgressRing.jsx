@@ -1,3 +1,5 @@
+import { motion, useReducedMotion } from 'framer-motion';
+
 export default function ProgressRing({
   value,
   total,
@@ -7,11 +9,12 @@ export default function ProgressRing({
   label,
 }) {
   const radius = (size - stroke) / 2;
+  const reduced = useReducedMotion();
   const circumference = 2 * Math.PI * radius;
   const ratio = total > 0 ? Math.min(1, value / total) : 0;
-  // Small rings (the mobile budget widget) need a smaller font, or two-digit
-  // nights ("12/12") push past the circle's edge.
-  const fontSize = size < 40 ? 8 : 11;
+  // Small rings (the mobile budget widget) are too small to hold "12/12" at a
+  // readable size, so they drop the inner count and the caller shows it beside.
+  const showCount = size >= 40;
 
   return (
     <div
@@ -29,25 +32,25 @@ export default function ProgressRing({
           strokeWidth={stroke}
           className="stroke-line"
         />
-        <circle
+        <motion.circle
           cx={size / 2}
           cy={size / 2}
           r={radius}
           fill="none"
           strokeWidth={stroke}
           strokeLinecap="round"
+          initial={{strokeDashoffset: circumference}}
+          animate={{strokeDashoffset: circumference * (1 - ratio)}}
+          transition={{duration: reduced ? 0 : .32}}
           strokeDasharray={circumference}
-          strokeDashoffset={circumference * (1 - ratio)}
           className={over ? "stroke-subtle" : "stroke-accent"}
-          style={{ transition: "stroke-dashoffset .35s ease" }}
         />
       </svg>
-      <span
-        className="tabular absolute inset-0 grid place-items-center whitespace-nowrap font-semibold leading-none text-fg"
-        style={{ fontSize }}
-      >
-        {value}/{total}
-      </span>
+      {showCount && (
+        <span className="tabular absolute inset-0 grid place-items-center whitespace-nowrap text-2xs font-medium leading-none text-fg">
+          {value}/{total}
+        </span>
+      )}
     </div>
   );
 }

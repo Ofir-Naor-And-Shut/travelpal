@@ -17,6 +17,23 @@ sync across devices and can be shared. There is **no traditional server we
 write or run** — the app is static files plus a managed backend. That is the
 single most important fact for keeping costs and maintenance low.
 
+### Optional flight lookup (AeroDataBox via RapidAPI)
+
+For local development set `RAPIDAPI_KEY` in `.env.local` and restart Vite.
+The local proxy accepts same-origin localhost POSTs only. For production,
+set `RAPIDAPI_KEY` in Supabase Edge Function secrets, deploy with
+`npx supabase functions deploy flight-lookup`, then build the frontend with
+`VITE_FLIGHT_LOOKUP=true`. Only signed-in users can use the deployed function.
+Never put the key itself in a `VITE_` variable. Without lookup, manual entry works.
+
+Each Find or Refresh sends only the flight number and local departure date.
+When no schedule is available at least 30 days out, up to two extra requests
+look for the same weekday about two and four weeks from today. Estimates
+retain their reference date and omit live assignments such as the gate.
+No background polling. The preview shows live status and changes; confirmation
+saves the scheduled itinerary. Keep the AeroDataBox attribution and review
+[plan rights](https://aerodatabox.com/pricing) before commercial use.
+
 ---
 
 ## 2. The mental model — "local-first with an optional cloud backup"
@@ -161,7 +178,23 @@ app's (public) key in the browser — the key can't bypass these rules.
   delete the trip or manage its sharing** — that stays owner-only. Invites start
   as `pending` and become `accepted`.
 - **View-only share links** (`trip_share_links`): a token anyone can open with no
-  account, read-only, via the `get_trip_by_share_token` RPC.
+  account, read-only, via the `get_trip_by_share_token` RPC. Each link stores a
+  `presentation` (selected sections, optional public presenter and message).
+  The private label is visible only to the owner. The RPC projects the current
+  trip on each load; it never sends the original trip object or file metadata.
+  Budget totals are calculated independently of the visible sections.
+  `flights` selects read-only ticket cards (including seat and gate) independently
+  of `transport`. Only `budget` enables prices. After upgrading from the original
+  section picker, re-run the block below to enable `flightTickets` on public links.
+
+**Upgrade existing projects before publishing the new client:** in Supabase
+SQL Editor, run the whole `BEGIN selective sharing` through `END selective
+sharing` block of [supabase/schema.sql](supabase/schema.sql) together. This adds
+one nullable column and replaces the public read function. Existing tokens
+retain the old destinations, daily plans, reservations and total; edit a link
+to opt into the new sections. Without this upgrade, the old RPC still returns
+the full trip, and new scoped links cannot be created. Never fall back to an
+unrestricted insert when saving presentation settings fails.
 
 The cross-table checks between `trips` and `trip_members` are wrapped in
 `SECURITY DEFINER` functions (`is_trip_owner`, `is_trip_editor`,

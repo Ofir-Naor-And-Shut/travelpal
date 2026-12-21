@@ -1,21 +1,26 @@
 import { useEffect, useState } from "react";
+import { Image as ImageIcon } from "lucide-react";
 import { objectUrlFor } from "../lib/docs.js";
 
 /**
  * A trip's picture, in order of preference: an uploaded cover (a blob in
- * IndexedDB/Storage), then a Pexels photo URL, then the emoji.
+ * IndexedDB/Storage), then a Pexels photo URL, then `fallback` if given,
+ * else a flat placeholder tile.
  *
  * `cover` fills the parent (the picker card banner); otherwise it's a small
  * rounded thumbnail sized by `size`. A remote photo that fails to load falls
- * back to the emoji rather than showing a broken image.
+ * back to the same no-photo rendering rather than showing a broken image.
+ *
+ * `emojiClassName` is still accepted for older callers but no longer styles
+ * anything — the placeholder is a neutral tile, not an emoji.
  */
 export default function TripAvatar({
   trip,
   size = 20,
   cover = false,
-  emojiClassName = "",
   className = "",
   onUrl,
+  fallback,
 }) {
   const [failedUrl, setFailedUrl] = useState("");
   const [blobUrl, setBlobUrl] = useState("");
@@ -64,6 +69,8 @@ export default function TripAvatar({
       return (
         <img
           src={url}
+          loading="lazy"
+          decoding="async"
           alt=""
           aria-hidden
           onError={onError}
@@ -74,6 +81,7 @@ export default function TripAvatar({
     return (
       <img
         src={url}
+        loading="lazy"
         alt=""
         aria-hidden
         onError={onError}
@@ -83,9 +91,26 @@ export default function TripAvatar({
     );
   }
 
+  if (fallback !== undefined) return fallback;
+
+  if (cover) {
+    return (
+      <span
+        aria-hidden
+        className={`grid h-full w-full place-items-center bg-raised text-subtle ${className}`}
+      >
+        <ImageIcon size={20} />
+      </span>
+    );
+  }
+
   return (
-    <span aria-hidden className={emojiClassName}>
-      {trip?.emoji}
+    <span
+      aria-hidden
+      style={{ width: size, height: size }}
+      className={`grid shrink-0 place-items-center rounded-md bg-raised text-subtle ${className}`}
+    >
+      <ImageIcon size={Math.max(12, Math.round(size * 0.5))} />
     </span>
   );
 }

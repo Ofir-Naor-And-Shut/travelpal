@@ -1,34 +1,39 @@
 import { useEffect, useRef, useState } from "react";
 import { addDays, format, parseISO } from "date-fns";
 import { CalendarDays, Check, HelpCircle, Moon, Pencil } from "lucide-react";
+import Pip from "./Pip.jsx";
+import { TripCurrencySelect } from './CurrencyAccess.jsx';
 import ProgressRing from "./ProgressRing.jsx";
 import AppControls from "./AppControls.jsx";
 import TripMenu from "./TripMenu.jsx";
 import TripPhotoControl from "./TripPhotoControl.jsx";
-import { CURRENCIES, updateTrip } from "../lib/store.js";
-import { currencySymbol, formatMoney } from "../lib/money.js";
+import { updateTrip } from "../lib/store.js";
+import { hasSupabase } from "../lib/supabase.js";
+import { formatMoney } from "../lib/money.js";
 import { startTour } from "../lib/tour.js";
 import { useClampToViewport } from "../lib/useClampToViewport.js";
 import { useI18n } from "../lib/i18n.js";
 
-export default function TripHeader({ trip, stats, onBackToTrips }) {
+export default function TripHeader({ trip, stats, onBackToTrips, assisting, onAssistantChange }) {
   const [editing, setEditing] = useState(false);
-  const { t } = useI18n();
+  const { t, dateLocale } = useI18n();
 
-  // Fixed dd/MM/yy on purpose — the trip range reads the same in both
-  // languages (the digits carry it), so it isn't run through dateLocale.
-  const range = `${format(parseISO(trip.startDate), "dd/MM/yy")} – ${format(
+  // One date style across the app (picker, rows, header): day and short month,
+  // with the year once at the end of the range.
+  const opts = { locale: dateLocale };
+  const range = `${format(parseISO(trip.startDate), "d MMM", opts)} – ${format(
     parseISO(trip.endDate),
-    "dd/MM/yy",
+    "d MMM yyyy",
+    opts,
   )}`;
 
   return (
-    <header className="border-b border-line bg-surface ps-5 pe-20 pt-6 md:ps-8 md:pe-24 lg:px-8">
+    <header className="@container shrink-0 border-b border-line bg-surface px-3 pb-3 pt-2 lg:border-none lg:px-6 lg:pt-4">
       {/* Language + theme sit at the inline-start of the header; the app menu
           (with the way back to All trips) sits alongside it. */}
-      <div className="mb-3 flex items-center gap-2">
+      <div className="mb-1 flex flex-wrap items-center gap-1 lg:mb-3 lg:gap-2">
         <span data-tour="trip-menu" className="inline-flex">
-          <TripMenu trip={trip} onBackToTrips={onBackToTrips} />
+          <TripMenu trip={trip} onBackToTrips={onBackToTrips} onOpenAssistant={() => onAssistantChange(true)} />
         </span>
         <AppControls />
         <button
@@ -36,20 +41,31 @@ export default function TripHeader({ trip, stats, onBackToTrips }) {
           onClick={() => startTour("editor")}
           aria-label={t("tour.help")}
           title={t("tour.help")}
-          className="inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-surface px-2.5 py-2
-                     text-xs font-semibold text-fg transition hover:border-accent lg:py-1.5
+          className="inline-grid size-9 place-items-center rounded-lg border border-line bg-surface
+                     text-muted transition-colors hover:bg-raised hover:text-fg lg:size-8
                      focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           <HelpCircle size={14} />
         </button>
+        {hasSupabase && (
+          <button type="button" onClick={() => onAssistantChange(!assisting)} aria-haspopup="dialog" aria-expanded={assisting}
+            data-assistant-launcher data-tour={assisting ? undefined : 'pip'}
+            aria-label={t('agent.button')} title={t('agent.button')}
+            className={`btn-primary gap-1.5 py-1 ps-1 pe-2.5 text-xs lg:fixed lg:bottom-6 lg:end-20 lg:z-[840] lg:pe-5 lg:text-sm lg:shadow-lg ${assisting ? 'lg:hidden' : ''}`}>
+            <Pip size={36} />
+            <span className="@[480px]:hidden">{t('agent.short')}</span>
+            <span className="hidden @[480px]:inline">{t('agent.button')}</span>
+          </button>
+        )}
+        <MobileBudgetWidget trip={trip} stats={stats} t={t} />
       </div>
 
-      <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
-        <div className="min-w-0">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0 flex-1">
           {editing ? (
             <div className="flex flex-wrap items-end gap-2">
               <input
-                className="field !w-auto max-w-[16rem] text-lg font-semibold"
+                className="field !w-auto max-w-64 text-lg font-medium"
                 value={trip.title}
                 autoFocus
                 onChange={(e) => updateTrip({ title: e.target.value })}
@@ -94,20 +110,20 @@ export default function TripHeader({ trip, stats, onBackToTrips }) {
             </div>
           ) : (
             <>
-              <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight text-accent md:text-2xl">
-                <span className="truncate">{trip.title}</span>
+              <h1 className="flex items-center gap-2 text-2xl font-medium text-fg lg:text-3xl">
                 <TripPhotoControl trip={trip} />
+                <span className="truncate" dir="auto">{trip.title}</span>
                 <button
                   type="button"
-                  className="btn-ghost !px-2 !py-1"
+                  className="icon-btn"
                   onClick={() => setEditing(true)}
                   aria-label={t("header.editTrip")}
                 >
-                  <Pencil size={15} />
+                  <Pencil size={16} />
                 </button>
               </h1>
-              <p className="tabular mt-1 flex items-center gap-1.5 text-sm text-muted">
-                <CalendarDays size={14} />
+              <p className="tabular ms-[3.25rem] flex items-center gap-1.5 text-xs text-muted lg:text-sm">
+                <CalendarDays size={14} className="text-subtle" />
                 {range}
               </p>
             </>
@@ -118,16 +134,15 @@ export default function TripHeader({ trip, stats, onBackToTrips }) {
             floating corner widget below so it doesn't crowd the title. */}
         <div
           data-tour="budget-card"
-          className="glass-card hidden items-center gap-4 px-4 py-2.5 lg:flex"
+          className="hidden shrink-0 items-center gap-3 rounded-xl bg-accent-soft px-3 py-2 lg:@[640px]:flex"
         >
           <BudgetProgressDetails trip={trip} stats={stats} t={t} />
         </div>
       </div>
 
-      <MobileBudgetWidget trip={trip} stats={stats} t={t} />
 
       {stats.overplanned && (
-        <p className="mt-3 rounded-lg bg-accent-soft px-3 py-2 text-xs text-fg">
+        <p className="mt-3 rounded-lg border border-line bg-raised px-3 py-2 text-xs text-fg">
           {t("header.overplanned", {
             planned: stats.plannedNights,
             total: stats.totalNights,
@@ -144,31 +159,13 @@ function BudgetProgressDetails({ trip, stats, t }) {
   return (
     <>
       <div className="text-end">
-        <p className="tabular text-xl font-semibold text-fg">
+        <p className="tabular text-xl font-medium text-fg">
           {formatMoney(stats.total, trip.currency)}
         </p>
-        <label className="mt-0.5 flex items-center justify-end gap-1 text-xs text-muted">
+        <div className="mt-0.5 flex items-center justify-end gap-1 text-xs text-muted">
           {t("header.costIn")}
-          <select
-            value={trip.currency}
-            onChange={(e) => updateTrip({ currency: e.target.value })}
-            className="cursor-pointer rounded border-none bg-transparent py-1 font-medium text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/30 lg:py-0"
-            aria-label={t("header.currency")}
-          >
-            {CURRENCIES.map((c) => (
-              <option
-                key={c.code}
-                value={c.code}
-                style={{
-                  background: "var(--color-surface)",
-                  color: "var(--color-fg)",
-                }}
-              >
-                {c.code} {currencySymbol(c.code)}
-              </option>
-            ))}
-          </select>
-        </label>
+          <TripCurrencySelect currency={trip.currency} />
+        </div>
       </div>
 
       <div className="flex items-center gap-2.5 border-s border-line ps-4">
@@ -182,8 +179,8 @@ function BudgetProgressDetails({ trip, stats, t }) {
           })}
         />
         <div className="text-sm leading-tight">
-          <p className="flex items-center gap-1 font-semibold text-fg">
-            <Moon size={13} className="text-muted" />
+          <p className="flex items-center gap-1 font-medium text-fg">
+            <Moon size={14} className="text-subtle" />
             {t("header.nights")}
           </p>
           <p className="text-muted">{t("header.planned")}</p>
@@ -220,14 +217,14 @@ function MobileBudgetWidget({ trip, stats, t }) {
   }, [open]);
 
   return (
-    <div ref={boxRef} className="fixed end-3 top-3 z-40 lg:hidden">
+    <div ref={boxRef} className="relative z-40 ms-auto lg:@[640px]:hidden">
       <button
         type="button"
         data-tour="budget-card"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-label={t("header.budgetSummary")}
-        className="glass-card flex items-center gap-2 rounded-full px-2.5 py-1.5 shadow-md shadow-brand-950/10
+        className="flex items-center gap-1 rounded-full bg-accent-soft px-2 py-1.5
                    focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         <span aria-hidden="true">
@@ -239,7 +236,10 @@ function MobileBudgetWidget({ trip, stats, t }) {
             stroke={3}
           />
         </span>
-        <span className="tabular pe-0.5 text-xs font-semibold text-fg">
+        <span className={`tabular pe-0.5 text-xs font-medium text-fg ${hasSupabase ? 'hidden @[350px]:inline' : ''}`}>
+          <span className={`text-muted ${hasSupabase ? 'hidden @[420px]:inline' : ''}`}>
+            {stats.plannedNights}/{stats.totalNights} ·{" "}
+          </span>
           {formatMoney(stats.total, trip.currency)}
         </span>
       </button>
@@ -248,8 +248,7 @@ function MobileBudgetWidget({ trip, stats, t }) {
         <div
           ref={panelRef}
           style={{ transform: `translate(${shift.x}px, ${shift.y}px)` }}
-          className="absolute top-full end-0 mt-2 flex items-center gap-4 rounded-2xl border border-line
-                     bg-surface p-4 shadow-lg shadow-brand-950/20"
+          className="popover absolute top-full end-0 mt-2 flex items-center gap-4 p-4"
         >
           <BudgetProgressDetails trip={trip} stats={stats} t={t} />
         </div>

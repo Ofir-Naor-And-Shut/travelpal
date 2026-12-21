@@ -47,12 +47,12 @@ export default function SetPasswordScreen() {
         <AppControls />
       </div>
 
-      <div className="card w-full max-w-sm p-7 shadow-xl shadow-brand-950/10">
+      <div className="card mt-10 w-full max-w-md overflow-hidden p-6 lg:p-9">
         <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 grid size-12 place-items-center rounded-2xl bg-accent-soft text-2xl">
-            <KeyRound size={24} className="text-accent" />
+          <div className="mx-auto mb-5 grid size-14 place-items-center rounded-full bg-accent-soft text-accent-ink">
+            <KeyRound size={20} />
           </div>
-          <h1 className="text-xl font-semibold tracking-tight text-fg">
+          <h1 className="text-3xl font-medium text-fg">
             {t("auth.setPasswordTitle")}
           </h1>
           <p className="mt-1 text-sm text-muted">{t("auth.setPasswordBody")}</p>
@@ -102,7 +102,7 @@ export default function SetPasswordScreen() {
           />
 
           {status === "error" && (
-            <p role="alert" className="mt-1.5 text-sm text-accent">
+            <p role="alert" className="mt-1.5 text-sm text-danger">
               {t(errorKey)}
             </p>
           )}
@@ -112,7 +112,7 @@ export default function SetPasswordScreen() {
             className="btn-primary mt-4 w-full"
             disabled={status === "saving"}
           >
-            <KeyRound size={15} />
+            <KeyRound size={16} />
             {status === "saving"
               ? t("auth.setPasswordSaving")
               : t("auth.setPasswordButton")}

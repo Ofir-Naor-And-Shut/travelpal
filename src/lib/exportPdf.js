@@ -1,468 +1,399 @@
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
-import { format } from "date-fns";
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import { format, isValid, parseISO } from 'date-fns';
+import { flightTickets } from './flightTickets.js';
+import { formatDuration } from './money.js';
 import {
-  destinationCost,
-  effectiveLastStop,
-  legOf,
-  legTotals,
-  modeColor,
-  modeLabel,
-  tripDays,
-  tripStats,
-  withDates,
-  destCountry,
-  destName,
-} from "./store.js";
-import { getSession, sessionEmail } from "./auth.js";
-import { currentDateLocale, currentLang, dirOf, translate } from "./i18n.js";
-import { renderTripMapImage } from "./staticMap.js";
-import hebrewFontUrl from "../assets/fonts/NotoSansHebrew.ttf?url";
+  destinationCost, destCountry, destName, effectiveLastStop, expenseCost, legOf, legTotals,
+  modeColor, tripDays, tripStats, withDates,
+} from './store.js';
+import { getSession, sessionEmail } from './auth.js';
+import { currentDateLocale, currentLang, currentLocale, dirOf, translate } from './i18n.js';
+import { renderTripMapImage } from './staticMap.js';
+import { pdfCover } from './pdfCover.js';
+import { print as ink } from './pdfTheme.js';
+import { dayPlans, presets, stayFor } from './tripSections.js';
+import bodyFont from '../assets/fonts/NotoSansHebrew-Book.ttf?inline';
+import displayFont from '../assets/fonts/Fraunces-Medium.ttf?inline';
+import hebrewDisplay from '../assets/fonts/IBMPlexSansHebrew-Medium.ttf?inline';
 
-const HEBREW_FONT = "NotoSansHebrew";
-const HEBREW_RE = /[\u0590-\u05FF]/;
+const BODY = 'NotoSansHebrew';
+const DISPLAY = 'Fraunces';
+const HEBREW = 'PlexHebrew';
+const margin = 36;
+const top = 60;
+const bottom = 56;
 
-/** The document follows whatever language is currently selected in the app. */
-const t = (key, vars) => translate(currentLang(), key, vars);
-const fmtDate = (date, pattern) =>
-  toVisualOrder(format(date, pattern, { locale: currentDateLocale() }));
+function registerFonts(doc, rtl) {
+  // jsPDF needs TrueType rather than the browser's WOFF2 fonts. Inline the
+  // local subsets so the export also works after losing connectivity.
+  for (const [name, data] of [[BODY, bodyFont], [DISPLAY, displayFont], [HEBREW, hebrewDisplay]]) {
+    doc.addFileToVFS(`${name}.ttf`, data.split(',')[1]);
+    doc.addFont(`${name}.ttf`, name, 'normal');
+  }
 
-/** One cohesive palette, used everywhere instead of ad-hoc colors per call. */
-const THEME = {
-  accent: [98, 96, 255], // brand purple — title, rules, section headings
-  headerFill: [40, 38, 61], // dark slate table header, not saturated brand purple
-  headerText: [255, 255, 255],
-  bodyText: [26, 26, 32], // near-black — was reading too light, especially for Hebrew
-  stripeFill: [243, 242, 250],
-  muted: [110, 108, 122],
-};
-
-/**
- * Money as "1,234 EUR" rather than a symbol — the embedded font covers
- * Hebrew + Latin but currency glyphs (€, ₪, ¥…) are still unreliable outside
- * a full Unicode font, so the ISO code is clearer than a symbol anyway.
- */
-function money(amount, code) {
-  const value = Number.isFinite(amount) ? amount : 0;
-  return `${value.toLocaleString("en-US", { maximumFractionDigits: 0 })} ${code}`;
+  // AutoTable wraps logical text first. Reorder each finished line exactly
+  // once, keeping embedded times, prices and Latin place names intact.
+  const text = doc.text.bind(doc);
+  doc.text = (value, x, y, options, transform) => text(value, x, y, {
+    ...options, isInputVisual: false, isOutputVisual: true,
+    isInputRtl: rtl && /[\u0590-\u05ff]/.test(String(value)),
+    isOutputRtl: false, isSymmetricSwapping: true,
+  }, transform);
 }
 
-const containsHebrew = (text) => HEBREW_RE.test(String(text ?? ""));
-
-/** "#RRGGBB" -> [r, g, b] for jsPDF's numeric colour setters. */
-function hexToRgb(hex) {
-  const h = String(hex).replace("#", "");
-  return [
-    parseInt(h.slice(0, 2), 16),
-    parseInt(h.slice(2, 4), 16),
-    parseInt(h.slice(4, 6), 16),
-  ];
+function displayFace(text) {
+  if (/^[\u0590-\u05ff\s-]+$/.test(text)) return HEBREW;
+  // Mixed-script titles need the full body face, including punctuation.
+  return /^[\x20-\xff\u2010-\u2026]+$/.test(text) ? DISPLAY : BODY;
 }
 
-/**
- * Only strips characters that are actually illegal in a filename
- * (`\ / : * ? " < > |`) plus trailing dots/spaces (Windows disallows
- * both). Anything else — including Hebrew, or any other script — is left
- * alone, so the save dialog shows the trip's real name instead of a
- * `\w`-stripped, Hebrew-erased placeholder.
- */
 function sanitizeFilename(name) {
-  const cleaned = (name || "trip")
-    .trim()
-    .replace(/[\\/:*?"<>|]+/g, "-")
-    .replace(/[. ]+$/, "");
-  return cleaned || "trip";
+  return name.trim().replace(/[\\/:*?"<>|]+/g, '-').replace(/[. ]+$/, '') || 'trip';
 }
 
-/**
- * jsPDF draws glyphs in string order, left to right — it doesn't do Unicode
- * bidi reordering. Hebrew has no letter-shaping (unlike Arabic), so a simple
- * "reverse each Hebrew run, then reverse the run order" gets ordinary
- * Hebrew/Hebrew+digits text to render right-to-left correctly, while leaving
- * embedded numbers and Latin text in their own natural order.
- */
-function toVisualOrder(text) {
-  const str = String(text ?? "");
-  if (!containsHebrew(str)) return str;
-  // Whitespace must be its own run, not lumped into the adjacent Hebrew or
-  // number run — otherwise reversing run order shifts a space from one side
-  // of a number to the other (e.g. "דבש 2026" -> "2026שבד", eating the gap
-  // and reading as if the space moved past the digits).
-  const runs = str.match(/[\u0590-\u05FF]+|\s+|[^\u0590-\u05FF\s]+/g) ?? [];
-  return runs
-    .map((run) => (containsHebrew(run) ? [...run].reverse().join("") : run))
-    .reverse()
-    .join("");
+function roundedImage(doc, image, kind, x, y, width, height, radius) {
+  doc.saveGraphicsState();
+  doc.roundedRect(x, y, width, height, radius, radius, null);
+  doc.clip();
+  doc.discardPath();
+  doc.addImage(image, kind, x, y, width, height);
+  doc.restoreGraphicsState();
 }
 
-let hebrewFontBase64Promise = null;
-
-async function arrayBufferToBase64(buffer) {
-  const bytes = new Uint8Array(buffer);
-  let binary = "";
-  const chunkSize = 8192;
-  for (let i = 0; i < bytes.length; i += chunkSize) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
-  }
-  return btoa(binary);
-}
-
-/** Fetched once per session and reused for every export after that. */
-function loadHebrewFontBase64() {
-  if (!hebrewFontBase64Promise) {
-    hebrewFontBase64Promise = fetch(hebrewFontUrl)
-      .then((r) => r.arrayBuffer())
-      .then(arrayBufferToBase64);
-  }
-  return hebrewFontBase64Promise;
-}
-
-/**
- * Registers Noto Sans Hebrew (SIL OFL, see assets/fonts/NotoSansHebrew-OFL.txt)
- * on this document and makes it the active font. It covers Hebrew + Latin +
- * digits, so it's used for the whole document rather than switching fonts
- * per string.
- */
-async function registerUnicodeFont(doc) {
-  const base64 = await loadHebrewFontBase64();
-  doc.addFileToVFS("NotoSansHebrew.ttf", base64);
-  doc.addFont("NotoSansHebrew.ttf", HEBREW_FONT, "normal");
-  doc.setFont(HEBREW_FONT);
-}
-
-/**
- * jsPDF runs every text() through its own bidi engine (postProcessText),
- * defaulting isInputVisual=true, which re-reorders our already-visual strings
- * and reverses embedded numbers ("2026" -> "6202"). We do our own logical->
- * visual conversion in toVisualOrder, so force the engine to an identity
- * (isInputVisual + isOutputVisual) on every call — including autoTable's
- * internal ones, which pass no options — by injecting the flags here.
- */
-function neutralizeBuiltInBidi(doc) {
-  const original = doc.text.bind(doc);
-  doc.text = (text, x, y, options, transform) => {
-    const opts = options && typeof options === "object" ? options : {};
-    if (opts.isInputVisual === undefined) opts.isInputVisual = true;
-    if (opts.isOutputVisual === undefined) opts.isOutputVisual = true;
-    return original(text, x, y, opts, transform);
-  };
-}
-
-/** Every line of free text (title, meta, footer) is centered on the page. */
-function centerLine(doc, text, y, { color = THEME.bodyText, pageWidth } = {}) {
-  doc.setTextColor(...color);
-  doc.text(toVisualOrder(text), pageWidth / 2, y, { align: "center" });
-}
-
-function drawFooter(doc, { pageWidth, pageHeight }) {
-  const totalPages = doc.internal.getNumberOfPages();
-  for (let page = 1; page <= totalPages; page += 1) {
-    doc.setPage(page);
-    doc.setDrawColor(...THEME.accent);
-    doc.setLineWidth(0.75);
-    doc.line(
-      pageWidth / 2 - 60,
-      pageHeight - 38,
-      pageWidth / 2 + 60,
-      pageHeight - 38,
-    );
-    doc.setFontSize(9);
-    centerLine(doc, t("pdf.footer", { app: t("app.name") }), pageHeight - 22, {
-      color: THEME.muted,
-      pageWidth,
-    });
-  }
-}
-
-/**
- * Builds and downloads a PDF summary: overview, destinations + transport,
- * every day of the trip, and a budget breakdown.
- */
-export async function exportTripPdf(trip) {
+/** A4 travel guide. All layout dimensions are in points, measured from the
+ * reading edge. Map geography and photographs themselves never mirror. */
+export async function exportTripPdf(trip, selected = presets.full) {
+  const show = id => selected.includes(id);
+  const lang = currentLang();
+  const rtl = dirOf(lang) === 'rtl';
+  const t = (key, vars) => translate(lang, key, vars);
+  const locale = currentDateLocale();
+  const date = (value, pattern = 'd MMM yyyy') => format(value, pattern, { locale });
+  const numbers = new Intl.NumberFormat(currentLocale(), { maximumFractionDigits: trip.currency === 'JPY' ? 0 : 2 });
+  const money = amount => `${numbers.format(amount)} ${trip.currency}`;
+  const title = trip.title?.trim() || t('pdf.untitledTrip');
   const destinations = withDates(trip);
   const days = tripDays(trip, destinations);
   const stats = tripStats(trip);
-  const doc = new jsPDF({ unit: "pt" });
-  await registerUnicodeFont(doc);
-  neutralizeBuiltInBidi(doc);
+  const doc = new jsPDF({ unit: 'pt', format: 'a4', compress: true });
+  registerFonts(doc, rtl);
+  doc.setProperties({ title, creator: t('app.name') });
+  doc.setLanguage(lang);
 
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
-  const marginX = 40;
-  const username = sessionEmail(getSession()) || t("pdf.localDevice");
+  const width = doc.internal.pageSize.getWidth();
+  const height = doc.internal.pageSize.getHeight();
+  const content = width - margin * 2;
+  const start = rtl ? 'right' : 'left';
+  const end = rtl ? 'left' : 'right';
+  const at = (offset, size = 0) => rtl ? width - margin - offset - size : margin + offset;
+  const line = (offset, y, length, color = ink.line) => {
+    doc.setDrawColor(color).setLineWidth(.7).line(at(offset), y, at(offset + length), y);
+  };
+  const write = (value, offset, y, size, color = ink.ink, face = BODY, align = start) => {
+    doc.setFont(face, 'normal').setFontSize(size).setTextColor(color);
+    doc.text(String(value), at(offset), y, { align });
+  };
+  const heading = (label, offset, y) => {
+    line(offset, y - 6, 16, ink.brass);
+    write(label, offset + 23, y, 18, ink.evergreen, displayFace(label));
+  };
 
-  let y = 46;
+  const dateRange = `${date(parseISO(trip.startDate))} – ${date(parseISO(trip.endDate))}`;
+  const generated = show('author') ? t('pdf.generatedBy', {
+    date: date(new Date(), 'd MMM yyyy, HH:mm'),
+    username: sessionEmail(getSession()) || t('pdf.localDevice'),
+  }) : t('pdf.summary');
+  const stopsLabel = destinations.length === 1 ? t('planner.oneStop') : t('picker.stops', { count: destinations.length });
+  const nightsLabel = t('header.nightsPlanned', { value: stats.plannedNights, total: stats.totalNights });
+  const categories = [
+    ['sleeping', t('budget.sleeping')], ['transport', t('budget.transport')],
+    ['attractions', t('budget.attractions')], ['reservations', t('budget.reserved')],
+    ...(stats.general ? [['general', t('budget.general')]] : []),
+  ];
 
-  // --- Generated-on / by, then the trip title + range, all centered ------
-  doc.setFontSize(9);
-  centerLine(
-    doc,
-    t("pdf.generatedBy", {
-      date: format(new Date(), "d MMM yyyy, HH:mm", {
-        locale: currentDateLocale(),
-      }),
-      username,
-    }),
-    y,
-    { color: THEME.muted, pageWidth },
-  );
-  y += 24;
-
-  doc.setFontSize(20);
-  centerLine(doc, trip.title || t("pdf.untitledTrip"), y, {
-    color: THEME.accent,
-    pageWidth,
+  // Capture the translated data before waiting for the cover or map.
+  const onward = stop => legOf(stop).map(seg => {
+    const stations = [seg.origin?.name, seg.destination?.name].filter(Boolean).join(' – ');
+    return [t(`mode.${seg.mode}`), stations].filter(Boolean).join(': ');
+  }).join('\n') || '–';
+  const place = (stop, fallback = '–') => [destName(stop) || fallback, destCountry(stop)].filter(Boolean).join('\n');
+  const last = effectiveLastStop(trip);
+  const tickets = show('flights') ? flightTickets(trip, destinations) : [];
+  const route = [
+    ...(show('transport') && trip.origin ? [['', place(trip.origin, t('budget.origin')), '–', '–', '–', onward(trip.origin), money(legTotals(trip.origin, trip).cost)]] : []),
+    ...destinations.map((stop, i) => [
+      String(i + 1), place(stop), String(stop.nights), date(stop.startDate, 'd MMM'),
+      date(stop.endDate, 'd MMM'), onward(stop), money(destinationCost(trip, stop)),
+    ]),
+    ...(show('transport') && last ? [['', place(last, t('budget.lastStop')), '–', '–', '–', '–', '–']] : []),
+  ];
+  const daily = days.map((day, i) => {
+    const stay = stayFor(day);
+    const plans = dayPlans(day.entry, show).map(({ item, booking }) =>
+      [item.time, item.name || t(booking ? 'pdf.reservation' : 'pdf.attraction')].filter(Boolean).join('  '));
+    return [String(i + 1), date(day.date, 'EEE d MMM'), destName(day.dest) || '–',
+      [stay?.name, stay?.address].filter(Boolean).join('\n') || '–', plans.join('\n') || t('pdf.noPlans')];
   });
-  y += 8;
 
-  doc.setDrawColor(...THEME.accent);
-  doc.setLineWidth(1.5);
-  doc.line(pageWidth / 2 - 50, y, pageWidth / 2 + 50, y);
-  y += 22;
+  const face = displayFace(title);
+  let size = 34;
+  doc.setFont(face, 'normal').setFontSize(size);
+  let lines = doc.splitTextToSize(title, content - 48);
+  while (lines.length > 2 && size > 16) {
+    size -= 2;
+    doc.setFontSize(size);
+    lines = doc.splitTextToSize(title, content - 48);
+  }
+  if (lines.length > 4) {
+    lines = lines.slice(0, 4);
+    lines[3] = `${lines[3].slice(0, -3)}...`;
+  }
+  const coverHeight = show('photos') ? 178 : 70 + lines.length * size * 1.2;
+  const mapWidth = show('budget') ? 264 : content;
+  const mapHeight = show('budget') ? 160 : 202;
+  const [cover, map] = await Promise.all([
+    show('photos') && pdfCover(trip, content, coverHeight, rtl).catch(() => null),
+    show('map') && renderTripMapImage(
+      show('transport') ? trip : {},
+      show('transport') ? destinations : destinations.map(d => ({ ...d, transportOut: [] })),
+      Math.round(mapWidth * 2.5), mapHeight * 2.5,
+    ).catch(() => null),
+  ]);
+  if (cover) roundedImage(doc, cover, 'JPEG', margin, top, content, coverHeight, 14);
+  else doc.setFillColor(ink.evergreen).roundedRect(margin, top, content, coverHeight, 14, 14, 'F');
+  let y = top + coverHeight;
+  lines.forEach((text, i) => write(text, 24, y - 48 - (lines.length - i - 1) * size * 1.2, size, ink.paper, face));
+  write(dateRange, 24, y - 22, 11, ink.paper);
+  if (show('destinations')) write(nightsLabel, content - 24, y - 22, 10, ink.paper, BODY, end);
 
-  doc.setFontSize(11);
-  // centerLine already runs toVisualOrder on the whole line — using fmtDate
-  // (which does the same) here would reorder each date twice and scramble
-  // the digits, so format the raw dates instead.
-  centerLine(
-    doc,
-    `${format(new Date(trip.startDate), "d MMM yyyy", { locale: currentDateLocale() })} - ${format(new Date(trip.endDate), "d MMM yyyy", { locale: currentDateLocale() })}`,
-    y,
-    { color: THEME.bodyText, pageWidth },
-  );
-  y += 30;
-
-  const ensureSpace = (needed) => {
-    if (y + needed <= pageHeight - 60) return;
-    doc.addPage();
-    y = 50;
-  };
-
-  const sectionTitle = (text) => {
-    ensureSpace(60);
-    doc.setFontSize(13);
-    centerLine(doc, text, y, { color: THEME.accent, pageWidth });
-    y += 10;
-  };
-
-  // A centered row of swatch + label per transport mode used on the map, so the
-  // arc colours can be read back. Mirrors the layout direction of the language.
-  const drawLegend = (modes) => {
-    if (!modes?.length) return;
-    const rtl = dirOf(currentLang()) === "rtl";
-    const sw = 11; // swatch size
-    const gap = 5; // swatch-to-label
-    const itemGap = 18; // between legend items
-    doc.setFontSize(9);
-    const items = modes.map((m) => {
-      const label = toVisualOrder(t(`mode.${m}`));
-      return {
-        color: modeColor(m),
-        label,
-        width: sw + gap + doc.getTextWidth(label),
-      };
+  // Map and spending share one spread. An unplaced trip gets a full-width
+  // budget instead of an empty map or a placeholder page.
+  y += 36;
+  const budgetOffset = map ? mapWidth + 23 : 0;
+  const budgetWidth = content - budgetOffset;
+  if (map) {
+    heading(t('pdf.map'), 0, y);
+    roundedImage(doc, map.dataUrl, 'PNG', at(0, mapWidth), y + 12, mapWidth, mapHeight, 10);
+    let offset = 0;
+    let legendY = y + mapHeight + 27;
+    for (const mode of map.modes) {
+      const label = t(`mode.${mode}`);
+      doc.setFont(BODY, 'normal').setFontSize(9);
+      const itemWidth = doc.getTextWidth(label) + 29;
+      if (offset + itemWidth > mapWidth) { offset = 0; legendY += 14; }
+      doc.setFillColor(modeColor(mode)).roundedRect(at(offset, 11), legendY - 5, 11, 3, 1, 1, 'F');
+      write(label, offset + 16, legendY, 9, ink.muted);
+      offset += itemWidth;
+    }
+  }
+  if (show('budget')) {
+    heading(t('tab.budget'), budgetOffset, y);
+    doc.setFillColor(ink.linen).roundedRect(at(budgetOffset, budgetWidth), y + 12, budgetWidth, 190, 10, 10, 'F');
+    const inset = budgetOffset + 16;
+    write(t('budget.total'), inset, y + 33, 9, ink.muted);
+    const total = money(stats.total);
+    doc.setFont(DISPLAY, 'normal').setFontSize(23);
+    write(total, inset, y + 58, Math.min(23, 23 * (budgetWidth - 32) / doc.getTextWidth(total)), ink.evergreen, DISPLAY);
+    const barWidth = budgetWidth - 32;
+    doc.setFillColor(ink.line).rect(at(inset, barWidth), y + 69, barWidth, 6, 'F');
+    let progress = 0;
+    categories.forEach(([key, label], i) => {
+      const share = stats.total ? stats[key] / stats.total : 0;
+      const length = share * barWidth;
+      doc.setFillColor(ink[key]);
+      if (length > 0) doc.rect(at(inset + progress, length), y + 69, length, 6, 'F');
+      progress += length;
+      const rowY = y + 95 + i * (categories.length === 5 ? 22 : 28);
+      doc.circle(at(inset + 3), rowY - 3, 3, 'F');
+      write(label, inset + 12, rowY, 9.5);
+      write(`${Math.round(share * 100)}%`, inset + barWidth * .54, rowY, 8.5, ink.muted, BODY, end);
+      write(money(stats[key]), content - 16, rowY, 9.5, ink.ink, BODY, end);
     });
-    const total =
-      items.reduce((sum, it) => sum + it.width, 0) +
-      itemGap * (items.length - 1);
-    ensureSpace(sw + 20);
-    doc.setTextColor(...THEME.bodyText);
-    let x = (pageWidth - total) / 2;
-    for (const it of rtl ? [...items].reverse() : items) {
-      const [r, g, b] = hexToRgb(it.color);
-      const labelW = doc.getTextWidth(it.label);
-      const baseline = y + sw - 1.5;
-      if (rtl) {
-        doc.text(it.label, x, baseline);
-        doc.setFillColor(r, g, b);
-        doc.roundedRect(x + labelW + gap, y, sw, sw, 2, 2, "F");
-      } else {
-        doc.setFillColor(r, g, b);
-        doc.roundedRect(x, y, sw, sw, 2, 2, "F");
-        doc.text(it.label, x + sw + gap, baseline);
-      }
-      x += it.width + itemGap;
-    }
-    y += sw + 16;
-  };
+  }
+  if (map || show('budget')) y += map && !show('budget') ? mapHeight + 62 : 237;
 
-  const tableTheme = {
-    margin: { left: marginX, right: marginX },
-    styles: {
-      font: HEBREW_FONT,
-      fontSize: 9,
-      halign: "center",
-      textColor: THEME.bodyText,
-    },
-    // autotable's default theme bolds headers; only the "normal" weight of the
-    // Hebrew font is registered, so bold silently fell back to a font with no
-    // Hebrew glyphs — hence headers alone rendering garbled.
-    headStyles: {
-      fillColor: THEME.headerFill,
-      textColor: THEME.headerText,
-      fontStyle: "normal",
-    },
-    alternateRowStyles: { fillColor: THEME.stripeFill },
-  };
-
-  // --- Destinations + transport -----------------------------------------
-  sectionTitle(t("tab.destinations"));
-  autoTable(doc, {
-    ...tableTheme,
-    startY: y,
-    head: [
-      [
-        toVisualOrder(t("plan.destination")),
-        toVisualOrder(t("pdf.country")),
-        toVisualOrder(t("plan.nights")),
-        toVisualOrder(t("pdf.from")),
-        toVisualOrder(t("pdf.to")),
-        toVisualOrder(t("pdf.cost")),
-        toVisualOrder(t("pdf.onwardTransport")),
-      ],
-    ],
-    body: [
-      // The optional starting point, if any — no nights/dates of its own,
-      // just the leg that carries into destination 1.
-      ...(trip.origin
-        ? [
-            [
-              toVisualOrder(trip.origin.name) ||
-                toVisualOrder(t("budget.origin")),
-              toVisualOrder(trip.origin.country) || "-",
-              "-",
-              "-",
-              "-",
-              money(legTotals(trip.origin).cost, trip.currency),
-              legOf(trip.origin).length
-                ? legOf(trip.origin)
-                    .map((s) => modeLabel(s.mode))
-                    .join(" + ")
-                : "-",
-            ],
-          ]
-        : []),
-      ...destinations.map((d) => {
-        const leg = legOf(d);
-        return [
-          toVisualOrder(destName(d)) || "-",
-          toVisualOrder(destCountry(d)) || "-",
-          String(d.nights),
-          fmtDate(d.startDate, "d MMM"),
-          fmtDate(d.endDate, "d MMM"),
-          money(destinationCost(trip, d), trip.currency),
-          leg.length ? leg.map((s) => modeLabel(s.mode)).join(" + ") : "-",
-        ];
-      }),
-      // The optional final stop, if any — nothing leaves it, and its own
-      // leg cost already sits on the destination before it.
-      ...(trip.lastStop
-        ? [
-            [
-              toVisualOrder(effectiveLastStop(trip)?.name) ||
-                toVisualOrder(t("budget.lastStop")),
-              toVisualOrder(effectiveLastStop(trip)?.country) || "-",
-              "-",
-              "-",
-              "-",
-              "-",
-              "-",
-            ],
-          ]
-        : []),
-    ],
-  });
-  y = doc.lastAutoTable.finalY + 26;
-
-  // --- Day-by-day plan — every night of the trip, plans or not ------------
-  sectionTitle(t("tab.dayByDay"));
-  autoTable(doc, {
-    ...tableTheme,
-    startY: y,
-    columnStyles: { 3: { cellWidth: pageWidth - marginX * 2 - 260 } },
-    head: [
-      [
-        toVisualOrder(t("pdf.date")),
-        toVisualOrder(t("pdf.stop")),
-        toVisualOrder(t("plan.accommodationCol")),
-        toVisualOrder(t("pdf.plan")),
-      ],
-    ],
-    body: days.map((d) => {
-      const items = [
-        ...d.entry.attractions.map(
-          (a) =>
-            `${a.time ? `${a.time} ` : ""}${toVisualOrder(a.name) || toVisualOrder(t("pdf.attraction"))}`,
-        ),
-        ...d.entry.reservations.map(
-          (r) =>
-            `${r.time ? `${r.time} ` : ""}${toVisualOrder(r.name) || toVisualOrder(t("pdf.reservation"))}`,
-        ),
-      ];
-      const sleepingName = d.entry.accommodation?.name || d.dest.sleeping?.name;
-      return [
-        fmtDate(d.date, "EEE d MMM"),
-        toVisualOrder(destName(d.dest)) || "-",
-        toVisualOrder(sleepingName) || "-",
-        items.length > 0 ? items.join("\n") : toVisualOrder(t("pdf.noPlans")),
-      ];
-    }),
-  });
-  y = doc.lastAutoTable.finalY + 26;
-
-  // --- Budget ---------------------------------------------------------------
-  sectionTitle(t("tab.budget"));
-  autoTable(doc, {
-    ...tableTheme,
-    startY: y,
-    styles: { ...tableTheme.styles, fontSize: 10 },
-    head: [[toVisualOrder(t("pdf.category")), toVisualOrder(t("pdf.cost"))]],
-    body: [
-      [
-        toVisualOrder(t("budget.sleeping")),
-        money(stats.sleeping, trip.currency),
-      ],
-      [
-        toVisualOrder(t("budget.transport")),
-        money(stats.transport, trip.currency),
-      ],
-      [
-        toVisualOrder(t("budget.attractions")),
-        money(stats.attractions, trip.currency),
-      ],
-      [
-        toVisualOrder(t("budget.reserved")),
-        money(stats.reservations, trip.currency),
-      ],
-      [toVisualOrder(t("budget.total")), money(stats.total, trip.currency)],
-    ],
-  });
-  y = doc.lastAutoTable.finalY + 26;
-
-  // --- Route map snapshot + leg-colour legend (best-effort: a failed tile
-  // fetch or canvas export must never abort the rest of the summary) --------
-  try {
-    const map = await renderTripMapImage(trip, destinations);
-    if (map) {
-      sectionTitle(t("pdf.map"));
-      let imgW = pageWidth - marginX * 2;
-      let imgH = (map.height / map.width) * imgW;
-      const capH = 300;
-      if (imgH > capH) {
-        imgH = capH;
-        imgW = (map.width / map.height) * imgH;
-      }
-      ensureSpace(imgH + 40);
-      doc.addImage(map.dataUrl, "PNG", (pageWidth - imgW) / 2, y, imgW, imgH);
-      y += imgH + 18;
-      drawLegend(map.modes);
-    }
-  } catch {
-    // Snapshot is a nice-to-have; keep the rest of the export intact.
+  // Reverse the actual columns, not just the text alignment. AutoTable keeps
+  // a day's items together when possible and repeats headers across pages.
+  function table(label, headers, widths, rows, { caption, schedule = false, prices = false } = {}) {
+    if (!rows.length) return;
+    const minimum = schedule ? 41 + Math.min(3, rows.length) * 42 : 94;
+    if (y + minimum > height - bottom) { doc.addPage(); y = top + 12; }
+    const order = row => rtl ? [...row].reverse() : row;
+    const columns = order(widths);
+    const numberColumn = rtl ? widths.length - 1 : 0;
+    const section = baseline => {
+      heading(label, 0, baseline);
+      if (caption) write(caption, content, baseline, 10, ink.muted, BODY, end);
+    };
+    section(y);
+    autoTable(doc, {
+      theme: 'plain',
+      startY: y + 13,
+      margin: { top: top + 25, bottom, left: margin, right: margin },
+      head: [order(headers)], body: rows.map(order),
+      rowPageBreak: 'avoid',
+      styles: {
+        font: BODY, fontStyle: 'normal', fontSize: 9.5, textColor: ink.ink,
+        halign: start, valign: 'middle', cellPadding: { horizontal: 6, vertical: 8 },
+        minCellHeight: schedule ? 40 : 32, overflow: 'linebreak',
+      },
+      columnStyles: Object.fromEntries(columns.map((cellWidth, i) => [i, { cellWidth }])),
+      headStyles: { fillColor: ink.evergreen, textColor: ink.paper, fontStyle: 'normal', fontSize: 9, minCellHeight: 28 },
+      alternateRowStyles: { fillColor: ink.linen },
+      willDrawPage: data => { if (data.pageNumber > 1) section(top + 12); },
+      didParseCell({ column, cell, section }) {
+        if (column.index === numberColumn) cell.styles.halign = 'center';
+        if (column.index === (rtl ? 0 : widths.length - 1)) {
+          if (prices) cell.styles.halign = end;
+          else if (schedule && section === 'body' && cell.raw === t('pdf.noPlans')) cell.styles.textColor = ink.muted;
+        }
+      },
+      willDrawCell({ section, column, cell }) {
+        if (section !== 'body' || column.index !== numberColumn || !cell.text[0]) return;
+        // Paint the cell ourselves so copying a row doesn't copy its number twice.
+        if (cell.styles.fillColor === ink.linen) {
+          doc.setFillColor(ink.linen).rect(cell.x, cell.y, cell.width, cell.height, 'F');
+        }
+        const center = cell.x + cell.width / 2;
+        const mid = cell.y + cell.height / 2;
+        doc.setFillColor(schedule ? ink.mint : ink.evergreen).circle(center, mid, 10, 'F');
+        doc.setTextColor(schedule ? ink.evergreen : ink.paper).setFont(BODY, 'normal').setFontSize(9);
+        doc.text(cell.text[0], center, mid + 3, { align: 'center' });
+        return false;
+      },
+    });
+    y = doc.lastAutoTable.finalY + 34;
   }
 
-  drawFooter(doc, { pageWidth, pageHeight });
+  // Remove hidden columns entirely, including prices embedded in the route.
+  function selectedTable(label, columns, rows, options) {
+    const visible = columns.filter(column => column.enabled !== false);
+    const fixed = visible.reduce((sum, column) => sum + (column.width || 0), 0);
+    const flexible = visible.filter(column => !column.width).length;
+    table(label, visible.map(column => column.label),
+      visible.map(column => column.width || (content - fixed) / flexible),
+      rows.map(row => visible.map(column => row[column.index])), options);
+  }
+  if (show('destinations') || show('transport')) {
+    selectedTable(t(show('destinations') ? 'tab.destinations' : 'sections.transport'), [
+      { index: 0, label: '', width: 32 },
+      { index: 1, label: t('plan.destination') },
+      { index: 2, label: t('plan.nights'), width: 46, enabled: show('destinations') },
+      { index: 3, label: t('pdf.from'), width: 56, enabled: show('destinations') },
+      { index: 4, label: t('pdf.to'), width: 56, enabled: show('destinations') },
+      { index: 5, label: t('pdf.onwardTransport'), enabled: show('transport') },
+      { index: 6, label: t('pdf.cost'), width: 92, enabled: show('budget') && show('destinations') },
+    ], route, { caption: stopsLabel, prices: show('budget') && show('destinations') });
+  }
+  if (show('destinations') && !route.length) {
+    heading(t('tab.destinations'), 0, y);
+    write(t('plan.emptyTitle'), 0, y + 24, 11, ink.muted);
+    y += 55;
+  }
+  // Each pass is a single printable unit. Use text and vector paths so
+  // airport codes and times stay searchable even on a monochrome printout.
+  function ticketCard(ticket, first) {
+    const { flight, origin, destination } = ticket;
+    const flightDate = value => isValid(parseISO(value || '')) ? date(parseISO(value)) : '';
+    const fields = ['boarding', 'gate', 'seat'].filter(key => flight[key]);
+    const summary = [ticket.durationMin && formatDuration(ticket.durationMin),
+      ticket.distanceKm && `${ticket.distanceKm} ${t('unit.km')}`,
+      show('budget') && ticket.cost && money(expenseCost(trip, ticket))].filter(Boolean).join(' · ');
+    const estimate = flightDate(flight.referenceDate);
+    const endpoints = [origin.name || t('flight.departure'), destination.name || t('flight.arrival')];
+    const names = endpoints.map(name => {
+      const size = name.length <= 4 ? 20 : 12;
+      doc.setFont(BODY, 'normal').setFontSize(size);
+      return { size, lines: doc.splitTextToSize(name, content / 2 - 70) };
+    });
+    const extra = (Math.max(...names.map(name => name.lines.length)) - 1) * 15;
+    const terminalRow = flight.terminal || flight.arrivalTerminal ? 15 : 0;
+    const body = 110 + extra + terminalRow + (estimate ? 19 : 0);
+    const cardHeight = body + (fields.length || summary ? 40 : 0);
+    if (y + cardHeight + (first ? 16 : 0) > height - bottom) {
+      doc.addPage(); y = top + 12; first = true;
+    }
+    if (first) {
+      heading(t('sections.flights'), 0, y);
+      if (tickets.some(item => item.flight.source === 'aerodatabox')) {
+        write('AeroDataBox', content, y, 9, ink.muted, BODY, end);
+        doc.link(at(content - 65, 65), y - 11, 65, 14, { url: 'https://aerodatabox.com/' });
+      }
+      y += 16;
+    }
+    doc.setFillColor(ink.linen).roundedRect(margin, y, content, cardHeight, 10, 10, 'F');
+    doc.setFillColor(ink.evergreen).roundedRect(margin, y, content, 30, 10, 10, 'F');
+    doc.rect(margin, y + 15, content, 15, 'F');
+    const airline = flight.airline || t('flight.pass');
+    doc.setFont(BODY, 'normal').setFontSize(12);
+    write(airline, 16, y + 20, Math.min(12, 12 * (content - 130) / doc.getTextWidth(airline)), ink.paper);
+    write(flight.number || '', content - 16, y + 20, 12, ink.paper, BODY, end);
+    if (estimate) write(t('flight.estimated', { date: estimate }), content / 2, y + 45, 9, ink.evergreen, BODY, 'center');
+    const base = y + body - terminalRow;
+    names.forEach(({ lines, size }, i) => {
+      const x = i ? content - 16 : 16;
+      const align = i ? end : start;
+      const side = i ? 'arrival' : 'departure';
+      const terminal = i ? flight.arrivalTerminal : flight.terminal;
+      lines.forEach((text, j) => write(text, x, base - 54 - extra + j * 15, size, ink.evergreen, BODY, align));
+      write(flight[`${side}Time`] || '', x, base - 32, 16, ink.ink, BODY, align);
+      write(flightDate(flight[`${side}Date`]), x, base - 14, 10, ink.muted, BODY, align);
+      if (terminal) write(`${t('flight.terminal')} ${terminal}`, x, base + 1, 10, ink.evergreen, BODY, align);
+    });
+    const mid = content / 2;
+    const planeY = base - 39;
+    doc.setLineDashPattern([3, 3], 0);
+    line(mid - 46, planeY, 32, ink.brass); line(mid + 14, planeY, 32, ink.brass);
+    if (fields.length || summary) line(0, y + body, content);
+    doc.setLineDashPattern([], 0);
+    const sign = rtl ? -1 : 1;
+    doc.setFillColor(ink.evergreen).lines([[8,-1],[ -4,-8],[2,0],[7,8],[5,0],[2,1],[-2,1],[-5,0],[-7,8],[-2,0],[4,-8],[-8,-1]], at(mid - 10), planeY, [sign,1], 'F', true);
+    if (fields.length || summary) {
+      const stub = y + body;
+      for (const edge of [0, content]) doc.setFillColor(ink.paper).circle(at(edge), stub, 5, 'F');
+      fields.forEach((key, i) => {
+        write(t(`flight.${key}`), 16 + i * 84, stub + 14, 8, ink.muted);
+        write(flight[key], 16 + i * 84, stub + 29, 10, ink.ink);
+      });
+      write(summary, content - 16, stub + 24, 9, ink.evergreen, BODY, end);
+    }
+    y += cardHeight + 14;
+  }
+  tickets.forEach((ticket, index) => ticketCard(ticket, index === 0));
+  if (tickets.length) y += 18;
+  const plans = show('itinerary') || show('reservations');
+  if (plans || show('stays')) {
+    selectedTable(t(plans ? 'tab.dayByDay' : 'sections.stays'), [
+      { index: 0, label: t('pdf.day'), width: 32 },
+      { index: 1, label: t('pdf.date'), width: 82 },
+      { index: 2, label: t('pdf.stop'), width: 90 },
+      { index: 3, label: t('plan.accommodationCol'), enabled: show('stays') },
+      { index: 4, label: t(show('itinerary') ? 'pdf.plan' : 'sections.reservations'), enabled: plans },
+    ], daily, { schedule: true });
+  }
+  if (show('notes')) {
+    const notes = destinations.flatMap((d, i) => d.notes?.trim() ? [[String(i + 1), destName(d), d.notes]] : []);
+    table(t('sections.notes'), ['', t('pdf.stop'), t('details.notes')], [32, 125, content - 157], notes);
+  }
 
-  const filename = `${sanitizeFilename(trip.title)}.pdf`;
-  doc.save(filename);
+  const pages = doc.getNumberOfPages();
+  for (let page = 1; page <= pages; page++) {
+    doc.setPage(page);
+    const cx = at(11);
+    const sign = rtl ? -1 : 1;
+    doc.setFillColor(ink.evergreen).circle(cx, 33, 11, 'F');
+    doc.setDrawColor(ink.paper).setLineWidth(1.1);
+    doc.lines([[11 * sign, -6], [-5 * sign, 11], [-1.5 * sign, -4.5], [-4.5 * sign, -.5]], cx - 5.5 * sign, 33.5);
+    doc.line(cx - sign, 34, cx + 5.5 * sign, 27.5);
+    write(t('app.name'), 29, 39, 17, ink.evergreen, DISPLAY);
+    doc.setFont(BODY, 'normal').setFontSize(8.5);
+    const byline = doc.splitTextToSize(generated, content - 140);
+    byline.forEach((part, i) => write(part, content, 36 + (i - (byline.length - 1) / 2) * 10, 8.5, ink.muted, BODY, end));
+    line(0, height - 42, content);
+    line(0, height - 42, 28, ink.brass);
+    write(t('pdf.footer', { app: t('app.name') }), 0, height - 24, 9, ink.muted);
+    write(t('pdf.page', { page, pages }), content, height - 24, 9, ink.evergreen, BODY, end);
+  }
+  doc.save(`${sanitizeFilename(title)}.pdf`);
 }

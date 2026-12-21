@@ -56,11 +56,11 @@ export default function AppControls() {
           aria-expanded={open}
           aria-haspopup="listbox"
           aria-label={t("lang.change")}
-          className="inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-surface px-2.5 py-2
-                     text-xs font-semibold text-fg transition hover:border-accent lg:py-1.5
+          className="inline-flex items-center gap-1.5 h-9 rounded-lg border border-line bg-surface px-2.5
+                     text-xs font-medium text-fg transition-colors hover:bg-raised lg:h-8
                      focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
-          <Globe size={14} />
+          <Globe size={14} className="text-muted" />
           <span className="hidden lg:inline">{active?.native}</span>
         </button>
 
@@ -72,8 +72,7 @@ export default function AppControls() {
             style={{
               transform: `translate(${langShift.x}px, ${langShift.y}px)`,
             }}
-            className="absolute top-full z-50 mt-1 min-w-[9rem] overflow-hidden rounded-xl border border-line
-                       bg-surface shadow-lg shadow-brand-950/20 start-0"
+            className="popover absolute start-0 top-full z-50 mt-1 min-w-36 p-1"
           >
             {LANGUAGES.map((l) => (
               <li key={l.code} role="option" aria-selected={l.code === lang}>
@@ -84,9 +83,9 @@ export default function AppControls() {
                     setOpen(false);
                   }}
                   dir={l.dir}
-                  className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-start text-sm transition ${
+                  className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-start text-sm transition-colors ${
                     l.code === lang
-                      ? "bg-accent-soft font-semibold text-fg"
+                      ? "is-selected font-medium"
                       : "text-muted hover:bg-raised hover:text-fg"
                   }`}
                 >
@@ -107,11 +106,11 @@ export default function AppControls() {
           aria-haspopup="listbox"
           aria-label={t("theme.change")}
           title={t(`theme.${theme}`)}
-          className="inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-surface px-2.5 py-2
-                     text-xs font-semibold text-fg transition hover:border-accent lg:py-1.5
+          className="inline-flex items-center gap-1.5 h-9 rounded-lg border border-line bg-surface px-2.5
+                     text-xs font-medium text-fg transition-colors hover:bg-raised lg:h-8
                      focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
-          <ThemeIcon size={14} />
+          <ThemeIcon size={14} className="text-muted" />
           <span className="hidden lg:inline">{t(`theme.${theme}`)}</span>
         </button>
 
@@ -123,8 +122,7 @@ export default function AppControls() {
             style={{
               transform: `translate(${themeShift.x}px, ${themeShift.y}px)`,
             }}
-            className="absolute top-full z-50 mt-1 min-w-[9rem] overflow-hidden rounded-xl border border-line
-                       bg-surface shadow-lg shadow-brand-950/20 end-0"
+            className="popover absolute end-0 top-full z-50 mt-1 min-w-36 p-1"
           >
             {THEMES.map((mode) => {
               const Icon = THEME_ICON[mode];
@@ -137,9 +135,9 @@ export default function AppControls() {
                       setTheme(mode);
                       setThemeOpen(false);
                     }}
-                    className={`flex w-full items-center gap-2.5 px-3 py-2 text-start text-sm transition ${
+                    className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-sm transition-colors ${
                       selected
-                        ? "bg-accent-soft font-semibold text-fg"
+                        ? "is-selected font-medium"
                         : "text-muted hover:bg-raised hover:text-fg"
                     }`}
                   >

@@ -1,63 +1,66 @@
-import {
-  Bed,
-  CalendarCheck,
-  Flag,
-  Home,
-  Landmark,
-  Receipt,
-  Route,
-  Wallet,
-} from "lucide-react";
+import { Bed, CalendarCheck, Flag, Home, Landmark, Receipt, Route } from "lucide-react";
+import { animate, motion, useReducedMotion } from 'framer-motion';
+import { useEffect, useRef } from 'react';
 import {
   dayKey,
   destinationCost,
   effectiveLastStop,
   getDay,
   legTotals,
-  num,
+  expenseCost,
   sleepingCost,
   destName,
 } from "../lib/store.js";
 import { formatMoney } from "../lib/money.js";
-import { useI18n } from "../lib/i18n.js";
+import { currentLocale, useI18n } from "../lib/i18n.js";
 
-/* Each category keeps its own tint everywhere in the app (day cards, docs,
-   this chart) rather than walking the brand ramp — one consistent legend. */
+const categoryIcons = { sleeping: Bed, transport: Route, attractions: Landmark, reservations: CalendarCheck, general: Receipt };
+
+function Amount({ value, currency }) {
+  const reduced = useReducedMotion();
+  const { lang } = useI18n();
+  const output = useRef(null);
+  const last = useRef(0);
+  const formatted = formatMoney(value, currency);
+  useEffect(() => {
+    // A tab switch can detach the ref before Motion's final frame runs.
+    const element = output.current;
+    if (!element) return;
+    if (reduced) {
+      element.textContent = formatted;
+      last.current = value;
+      return;
+    }
+    const animation = animate(last.current, value, {
+      duration: .32, ease: 'easeOut',
+      onUpdate(amount) {
+        last.current = amount;
+        element.textContent = formatMoney(amount === value ? value : Math.round(amount), currency);
+      },
+    });
+    return () => animation.stop();
+  }, [value, currency, lang, reduced, formatted]);
+  return (
+    <span className="relative inline-block">
+      <span className="opacity-0">{formatted}</span>
+      <span aria-hidden ref={output} className="absolute inset-0 whitespace-nowrap">{formatted}</span>
+    </span>
+  );
+}
 const CATEGORIES = [
-  {
-    id: "sleeping",
-    key: "budget.sleeping",
-    icon: Bed,
-    color: "var(--color-cat-sleeping)",
-  },
-  {
-    id: "transport",
-    key: "budget.transport",
-    icon: Route,
-    color: "var(--color-cat-transport)",
-  },
-  {
-    id: "attractions",
-    key: "budget.attractions",
-    icon: Landmark,
-    color: "var(--color-cat-attractions)",
-  },
-  {
-    id: "reservations",
-    key: "budget.reserved",
-    icon: CalendarCheck,
-    color: "var(--color-cat-reservations)",
-  },
+  { id: "sleeping", key: "budget.sleeping", color: "var(--color-cat-sleeping)" },
+  { id: "transport", key: "budget.transport", color: "var(--color-cat-transport)" },
+  { id: "attractions", key: "budget.attractions", color: "var(--color-cat-attractions)" },
+  { id: "reservations", key: "budget.reserved", color: "var(--color-cat-reservations)" },
 ];
 
 /* Trip-wide costs with no single destination (insurance, visas, licences).
    Only shown in the summary once there is one, so the four-category layout is
-   untouched for trips that never use it. */
+   untouched for trips that never use it. A neutral step, not another hue. */
 const GENERAL_CATEGORY = {
   id: "general",
   key: "budget.general",
-  icon: Receipt,
-  color: "var(--color-accent)",
+  color: "var(--c-muted)",
 };
 
 /** A stop's cost split the same way the trip-wide stats are, for the
@@ -68,16 +71,22 @@ function categoryCosts(trip, dest) {
   );
   return {
     sleeping: sleepingCost(trip, dest),
-    transport: legTotals(dest).cost,
+    transport: legTotals(dest, trip).cost,
     attractions: days.reduce(
-      (s, day) => s + day.attractions.reduce((s2, a) => s2 + num(a.cost), 0),
+      (s, day) => s + day.attractions.reduce((s2, a) => s2 + expenseCost(trip, a), 0),
       0,
     ),
     reservations: days.reduce(
-      (s, day) => s + day.reservations.reduce((s2, r) => s2 + num(r.cost), 0),
+      (s, day) => s + day.reservations.reduce((s2, r) => s2 + expenseCost(trip, r), 0),
       0,
     ),
   };
+}
+
+function RateDetails({ trip }) {
+  const { t } = useI18n();
+  const date = new Date(`${trip.exchange.date}T00:00:00`).toLocaleDateString(currentLocale(), { dateStyle: 'medium' });
+  return <p className="mt-2 text-xs text-muted">{t('budget.rates', { date })}</p>;
 }
 
 export default function BudgetView({ trip, destinations, stats }) {
@@ -94,32 +103,35 @@ export default function BudgetView({ trip, destinations, stats }) {
     stats.general > 0 ? [...CATEGORIES, GENERAL_CATEGORY] : CATEGORIES;
   const perNight = stats.plannedNights ? stats.total / stats.plannedNights : 0;
 
+  const th = "px-4 py-3 text-end text-xs font-medium text-subtle";
+
   return (
-    <div className="mx-auto max-w-5xl space-y-6 px-5 py-5 md:px-8">
-      <section className="card p-5 md:p-6">
+    <div className="mx-auto max-w-5xl space-y-6 px-3 py-4 lg:px-8 lg:py-10">
+      <section className="card p-5 lg:p-9">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h2 className="col-head">
-              <Wallet size={13} /> {t("budget.total")}
-            </h2>
-            <div className="mt-1 flex flex-wrap items-baseline gap-3">
-              <p className="tabular text-3xl font-bold tracking-tight text-fg md:text-4xl">
-                {formatMoney(stats.total, currency)}
-              </p>
-              <span className="tabular rounded-full bg-raised px-3 py-1 text-sm font-medium text-muted">
-                {formatMoney(perNight, currency)} {t("budget.perNight")}
-              </span>
-            </div>
-          </div>
-          {stats.unplannedNights > 0 && (
-            <p className="tabular text-end text-sm text-muted">
-              {t("budget.unplannedNights", { n: stats.unplannedNights })}
+            <h2 className="col-head">{t("budget.total")}</h2>
+            <p className="tabular mt-2 text-display font-medium text-accent">
+              <Amount value={stats.total} currency={currency} />
             </p>
-          )}
+            {trip.exchange && <RateDetails trip={trip} />}
+          </div>
+          <div className="tabular text-end text-sm text-muted">
+            <span className="block text-base font-medium text-fg">
+              <Amount value={perNight} currency={currency} />
+            </span>
+            {t("budget.perNight")}
+            {stats.unplannedNights > 0 && (
+              <span className="mt-1 block text-xs text-subtle">
+                {t("budget.unplannedNights", { n: stats.unplannedNights })}
+              </span>
+            )}
+          </div>
         </div>
 
-        {/* Share-of-total bar */}
-        <div className="mt-5 flex h-3 overflow-hidden rounded-full bg-accent-soft shadow-[inset_0_1px_2px_rgb(0_0_0_/_0.12)]">
+        {/* Share-of-total bar: the one chart on this screen. A hairline gap
+            between slices keeps adjacent colours from bleeding together. */}
+        <motion.div initial={{scaleX:0}} animate={{scaleX:1}} className="mt-7 flex h-5 gap-1 overflow-hidden rounded-lg bg-raised">
           {summaryCategories.map((cat) => {
             const share = stats.total
               ? (totals[cat.id] / stats.total) * 100
@@ -133,78 +145,65 @@ export default function BudgetView({ trip, destinations, stats }) {
               />
             );
           })}
-        </div>
-      </section>
+        </motion.div>
 
-      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {summaryCategories.map((cat) => {
-          const share = stats.total
-            ? Math.round((totals[cat.id] / stats.total) * 100)
-            : 0;
-          const Icon = cat.icon;
-          return (
-            <div
-              key={cat.id}
-              className="card p-4 transition hover:shadow-md"
-              style={{
-                borderInlineStartWidth: 4,
-                borderInlineStartColor: cat.color,
-              }}
-            >
-              <div className="flex items-start justify-between">
-                <span
-                  aria-hidden
-                  className="grid size-10 place-items-center rounded-full"
-                  style={{
-                    background: `color-mix(in srgb, ${cat.color} 22%, transparent)`,
-                    color: "var(--color-fg)",
-                  }}
-                >
-                  <Icon size={18} />
+        <ul className="mt-5 grid gap-x-10 lg:grid-cols-2">
+          {summaryCategories.map((cat) => {
+            const Icon = categoryIcons[cat.id];
+            const share = stats.total
+              ? Math.round((totals[cat.id] / stats.total) * 100)
+              : 0;
+            return (
+              <li
+                key={cat.id}
+                className="flex min-h-14 items-center gap-2 border-b border-line text-sm"
+              >
+                <Icon size={18} aria-hidden className="shrink-0" style={{ color: cat.color }} />
+                <span className="min-w-0 flex-1 text-fg">
+                  {t(cat.key)}
                 </span>
-                {stats.total > 0 && (
-                  <span className="tabular text-sm font-semibold text-muted">
-                    {share}%
-                  </span>
-                )}
-              </div>
-              <h3 className="mt-3 text-sm font-semibold text-fg">
-                {t(cat.key)}
-              </h3>
-              <p className="tabular mt-0.5 text-lg font-semibold text-fg">
-                {formatMoney(totals[cat.id], currency)}
-              </p>
-            </div>
-          );
-        })}
+                <span className="tabular shrink-0 text-xs text-subtle">
+                  {t("budget.shareOfTotal", { n: share })}
+                </span>
+                <span className="tabular w-20 shrink-0 text-end font-medium text-fg">
+                  {formatMoney(totals[cat.id], currency)}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
       </section>
 
       <section className="card overflow-hidden">
-        <h2 className="col-head border-b border-line px-5 py-3">
+        <h2 className="display border-b border-line px-5 py-5 text-2xl">
           {t("budget.byDestination")}
         </h2>
 
         {destinations.length === 0 ? (
-          <p className="px-5 py-8 text-center text-sm text-muted">
+          <p className="px-6 py-8 text-center text-sm text-muted">
             {t("budget.empty")}
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[620px] text-start text-sm">
+            <table className="w-full min-w-[620px] text-start text-sm max-lg:[&_tr>*:first-child]:sticky max-lg:[&_tr>*:first-child]:start-0 max-lg:[&_tr>*:first-child]:bg-surface max-lg:[&_tr>*:first-child]:px-3">
               <thead>
-                <tr className="border-b border-line bg-raised text-[11px] font-semibold uppercase tracking-wider text-muted">
-                  <th className="px-5 py-3 text-start font-semibold">
+                <tr className="border-b border-line">
+                  <th className="px-6 py-3 text-start text-xs font-medium text-subtle">
                     {t("budget.destination")}
                   </th>
                   {CATEGORIES.map((cat) => (
-                    <th
-                      key={cat.id}
-                      className="px-4 py-3 text-end font-semibold"
-                    >
-                      {t(cat.key)}
+                    <th key={cat.id} className={th}>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span
+                          aria-hidden
+                          className="size-2 rounded-full"
+                          style={{ background: cat.color }}
+                        />
+                        {t(cat.key)}
+                      </span>
                     </th>
                   ))}
-                  <th className="px-5 py-3 text-end font-semibold text-fg">
+                  <th className="px-6 py-3 text-end text-xs font-medium text-fg">
                     {t("budget.total")}
                   </th>
                 </tr>
@@ -212,9 +211,11 @@ export default function BudgetView({ trip, destinations, stats }) {
               <tbody className="tabular divide-y divide-line">
                 {trip.origin && (
                   <tr>
-                    <td className="px-5 py-3">
-                      <span className="flex items-center gap-2 font-semibold text-muted">
-                        <Home size={13} className="shrink-0" />
+                    <td className="px-6 py-3">
+                      <span className="flex items-center gap-2 text-muted">
+                        <span className="grid size-6 shrink-0 place-items-center rounded-full border border-dashed border-line-strong text-subtle">
+                          <Home size={12} />
+                        </span>
                         <span className="truncate">
                           {trip.origin.name || t("budget.origin")}
                         </span>
@@ -222,12 +223,12 @@ export default function BudgetView({ trip, destinations, stats }) {
                     </td>
                     <td className="px-4 py-3 text-end text-subtle">–</td>
                     <td className="px-4 py-3 text-end text-muted">
-                      {formatMoney(legTotals(trip.origin).cost, currency)}
+                      {formatMoney(legTotals(trip.origin, trip).cost, currency)}
                     </td>
                     <td className="px-4 py-3 text-end text-subtle">–</td>
                     <td className="px-4 py-3 text-end text-subtle">–</td>
-                    <td className="px-5 py-3 text-end font-semibold text-muted">
-                      {formatMoney(legTotals(trip.origin).cost, currency)}
+                    <td className="px-6 py-3 text-end font-medium text-muted">
+                      {formatMoney(legTotals(trip.origin, trip).cost, currency)}
                     </td>
                   </tr>
                 )}
@@ -239,9 +240,9 @@ export default function BudgetView({ trip, destinations, stats }) {
                       key={dest.id}
                       className="transition-colors hover:bg-raised"
                     >
-                      <td className="px-5 py-3">
-                        <span className="flex items-center gap-2 font-semibold text-fg">
-                          <span className="tabular grid size-5 shrink-0 place-items-center rounded-full bg-accent-soft text-[10px] font-bold text-fg">
+                      <td className="px-6 py-3">
+                        <span className="flex items-center gap-2 font-medium text-fg">
+                          <span className="tabular grid size-6 shrink-0 place-items-center rounded-full border border-line-strong text-2xs font-medium">
                             {i + 1}
                           </span>
                           <span className="truncate">{destName(dest)}</span>
@@ -259,7 +260,7 @@ export default function BudgetView({ trip, destinations, stats }) {
                       <td className="px-4 py-3 text-end text-muted">
                         {formatMoney(c.reservations, currency)}
                       </td>
-                      <td className="px-5 py-3 text-end font-bold text-fg">
+                      <td className="px-6 py-3 text-end font-medium text-fg">
                         {formatMoney(total, currency)}
                       </td>
                     </tr>
@@ -267,9 +268,11 @@ export default function BudgetView({ trip, destinations, stats }) {
                 })}
                 {trip.lastStop && (
                   <tr>
-                    <td className="px-5 py-3">
-                      <span className="flex items-center gap-2 font-semibold text-muted">
-                        <Flag size={13} className="shrink-0" />
+                    <td className="px-6 py-3">
+                      <span className="flex items-center gap-2 text-muted">
+                        <span className="grid size-6 shrink-0 place-items-center rounded-full border border-dashed border-line-strong text-subtle">
+                          <Flag size={12} />
+                        </span>
                         <span className="truncate">
                           {effectiveLastStop(trip)?.name ||
                             t("budget.lastStop")}
@@ -282,28 +285,28 @@ export default function BudgetView({ trip, destinations, stats }) {
                     >
                       {t("budget.lastStopNote")}
                     </td>
-                    <td className="px-5 py-3 text-end text-subtle">–</td>
+                    <td className="px-6 py-3 text-end text-subtle">–</td>
                   </tr>
                 )}
               </tbody>
               <tfoot>
-                <tr className="tabular border-t-2 border-line bg-raised">
-                  <td className="px-5 py-3 font-semibold text-fg">
+                <tr className="tabular border-t border-line-strong bg-raised">
+                  <td className="px-6 py-3 font-medium text-fg">
                     {t("budget.total")}
                   </td>
-                  <td className="px-4 py-3 text-end font-semibold text-muted">
+                  <td className="px-4 py-3 text-end text-muted">
                     {formatMoney(stats.sleeping, currency)}
                   </td>
-                  <td className="px-4 py-3 text-end font-semibold text-muted">
+                  <td className="px-4 py-3 text-end text-muted">
                     {formatMoney(stats.transport, currency)}
                   </td>
-                  <td className="px-4 py-3 text-end font-semibold text-muted">
+                  <td className="px-4 py-3 text-end text-muted">
                     {formatMoney(stats.attractions, currency)}
                   </td>
-                  <td className="px-4 py-3 text-end font-semibold text-muted">
+                  <td className="px-4 py-3 text-end text-muted">
                     {formatMoney(stats.reservations, currency)}
                   </td>
-                  <td className="px-5 py-3 text-end text-base font-bold text-accent">
+                  <td className="px-6 py-3 text-end font-medium text-fg">
                     {formatMoney(stats.total, currency)}
                   </td>
                 </tr>

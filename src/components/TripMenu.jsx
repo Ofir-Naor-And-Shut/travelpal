@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { motion } from 'framer-motion';
 import {
   Check,
   Download,
@@ -6,6 +7,7 @@ import {
   LayoutGrid,
   LogOut,
   Share2,
+  Sparkles,
 } from "lucide-react";
 import {
   checkTripDownloaded,
@@ -14,7 +16,7 @@ import {
   useTripRole,
 } from "../lib/store.js";
 import { sessionEmail, signOut, useSession } from "../lib/auth.js";
-import { exportTripPdf } from "../lib/exportPdf.js";
+import ExportModal from './ExportModal.jsx';
 import { useClampToViewport } from "../lib/useClampToViewport.js";
 import ShareModal from "./ShareModal.jsx";
 import { useI18n } from "../lib/i18n.js";
@@ -29,7 +31,7 @@ import { useI18n } from "../lib/i18n.js";
  * click-away + Escape dismissal of AppControls, and uses logical
  * properties so it anchors to the inline-start edge in both languages.
  */
-export default function TripMenu({ trip, onBackToTrips }) {
+export default function TripMenu({ trip, onBackToTrips, onOpenAssistant }) {
   const { t } = useI18n();
   const { session } = useSession();
   const email = sessionEmail(session);
@@ -74,19 +76,8 @@ export default function TripMenu({ trip, onBackToTrips }) {
     setDownloaded(true);
   };
 
-  const handleExport = async () => {
-    setExporting(true);
-    try {
-      await exportTripPdf(trip);
-    } catch (err) {
-      console.error("PDF export failed", err);
-    } finally {
-      setExporting(false);
-    }
-  };
-
   const itemClass =
-    "flex w-full items-center gap-2.5 px-3 py-2.5 text-start text-sm transition " +
+    "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-sm transition-colors " +
     "text-muted hover:bg-raised hover:text-fg disabled:opacity-60";
 
   return (
@@ -97,20 +88,19 @@ export default function TripMenu({ trip, onBackToTrips }) {
         aria-expanded={open}
         aria-haspopup="menu"
         aria-label={t("header.menu")}
-        className="btn-ghost !px-2.5 !py-2 text-xs lg:!py-1.5"
+        className="btn-ghost h-9 !px-2.5 !py-0 text-xs lg:h-8"
       >
         <LayoutGrid size={14} />
         <span className="hidden lg:inline">{t("header.menu")}</span>
       </button>
 
       {open && (
-        <div
+        <motion.div initial={{opacity:0}} animate={{opacity:1}}
           ref={menuRef}
           role="menu"
           aria-label={t("header.menu")}
           style={{ transform: `translate(${shift.x}px, ${shift.y}px)` }}
-          className="absolute top-full z-50 mt-1 min-w-[13rem] overflow-hidden rounded-xl
-                     border border-line bg-surface shadow-lg shadow-brand-950/20 start-0"
+          className="popover absolute start-0 top-full z-50 mt-2 min-w-60 p-2"
         >
           {onBackToTrips && (
             <button
@@ -124,6 +114,16 @@ export default function TripMenu({ trip, onBackToTrips }) {
             >
               <LayoutGrid size={16} className="shrink-0" />
               {t("header.allTrips")}
+            </button>
+          )}
+
+          {session && cloudMode && onOpenAssistant && (
+            <button type="button" role="menuitem" className={itemClass}
+              onClick={() => {
+                setOpen(false);
+                onOpenAssistant();
+              }}>
+              <Sparkles size={16} /> {t("agent.title")}
             </button>
           )}
 
@@ -148,8 +148,7 @@ export default function TripMenu({ trip, onBackToTrips }) {
           <button
             type="button"
             role="menuitem"
-            onClick={handleExport}
-            disabled={exporting}
+            onClick={() => { setOpen(false); setExporting(true); }}
             className={itemClass}
           >
             <FileDown size={16} className="shrink-0" />
@@ -164,7 +163,7 @@ export default function TripMenu({ trip, onBackToTrips }) {
               className={itemClass}
             >
               {downloaded ? (
-                <Check size={16} className="shrink-0 text-accent" />
+                <Check size={16} className="shrink-0 text-positive" />
               ) : (
                 <Download size={16} className="shrink-0" />
               )}
@@ -176,8 +175,8 @@ export default function TripMenu({ trip, onBackToTrips }) {
               in from the picker instead. */}
           {email && (
             <>
-              <div className="my-1 border-t border-line" />
-              <p className="px-3 pb-1 pt-2.5 text-[0.7rem] font-semibold uppercase tracking-wide text-subtle">
+              <div className="-mx-1 my-1 border-t border-line" />
+              <p className="px-3 pb-1 pt-2 text-xs text-subtle">
                 {t("account.label")}
               </p>
               <p className="truncate px-3 pb-2 text-sm text-fg">{email}</p>
@@ -192,10 +191,11 @@ export default function TripMenu({ trip, onBackToTrips }) {
               </button>
             </>
           )}
-        </div>
+        </motion.div>
       )}
 
-      {sharing && <ShareModal trip={trip} onClose={() => setSharing(false)} />}
+      {exporting && <ExportModal key={trip.id} trip={trip} onClose={() => setExporting(false)} />}
+      {sharing && <ShareModal key={trip.id} trip={trip} onClose={() => setSharing(false)} />}
     </div>
   );
 }

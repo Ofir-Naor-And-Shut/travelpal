@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Image as ImageIcon,
-  Loader2,
   RefreshCw,
-  Smile,
+  ImageOff,
   Upload,
   ZoomIn,
 } from "lucide-react";
 import TripAvatar from "./TripAvatar.jsx";
+import Skeleton from './Skeleton.jsx';
 import { updateTrip, useCloudMode, useTripRole } from "../lib/store.js";
 import {
   MAX_FILE_BYTES,
@@ -23,7 +23,7 @@ import { useI18n } from "../lib/i18n.js";
 /**
  * The trip picture in the header, with a small popover to change it: shuffle a
  * Pexels photo of the first destination's country, upload your own cover, or
- * fall back to the emoji. Upload and emoji work with no Pexels key; only the
+ * clear it back to the placeholder. Upload and clearing work with no Pexels key; only the
  * automatic photo needs one.
  */
 export default function TripPhotoControl({ trip }) {
@@ -120,9 +120,9 @@ export default function TripPhotoControl({ trip }) {
         aria-label={t("header.editPicture")}
         className="group relative grid place-items-center overflow-hidden rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
-        <TripAvatar trip={trip} size={26} onUrl={setDisplayUrl} />
-        <span className="absolute inset-0 grid place-items-center bg-black/40 opacity-0 transition group-hover:opacity-100">
-          <ImageIcon size={13} className="text-white" />
+        <TripAvatar trip={trip} size={44} onUrl={setDisplayUrl} />
+        <span className="absolute inset-0 grid place-items-center bg-photo-shade/70 opacity-0 transition-opacity group-hover:opacity-100">
+          <ImageIcon size={16} className="text-on-photo" />
         </span>
       </button>
 
@@ -130,9 +130,9 @@ export default function TripPhotoControl({ trip }) {
         <div
           ref={menuRef}
           style={{ transform: `translate(${shift.x}px, ${shift.y}px)` }}
-          className="absolute start-0 top-full z-40 mt-2 w-60 rounded-xl border border-line bg-surface p-3 text-fg shadow-lg shadow-brand-950/20"
+          className="popover absolute start-0 top-full z-40 mt-2 w-60 p-3 text-fg"
         >
-          <p className="mb-2 text-xs font-medium text-muted">
+          <p className="mb-2 text-xs text-subtle">
             {t("header.picture")}
           </p>
           <div className="flex flex-col gap-1.5">
@@ -145,7 +145,7 @@ export default function TripPhotoControl({ trip }) {
                 }}
                 className="btn-soft w-full justify-start"
               >
-                <ZoomIn size={14} /> {t("header.previewPhoto")}
+                <ZoomIn size={16} /> {t("header.previewPhoto")}
               </button>
             )}
             {canShuffle && (
@@ -155,10 +155,7 @@ export default function TripPhotoControl({ trip }) {
                 disabled={loading || busy}
                 className="btn-soft w-full justify-start disabled:opacity-60"
               >
-                <RefreshCw
-                  size={14}
-                  className={loading ? "animate-spin" : ""}
-                />
+                {loading ? <Skeleton /> : <RefreshCw size={16} />}
                 {t("header.shufflePhoto")}
               </button>
             )}
@@ -169,9 +166,9 @@ export default function TripPhotoControl({ trip }) {
               className="btn-ghost w-full justify-start disabled:opacity-60"
             >
               {busy ? (
-                <Loader2 size={14} className="animate-spin" />
+                <Skeleton />
               ) : (
-                <Upload size={14} />
+                <Upload size={16} />
               )}
               {t("header.uploadPhoto")}
             </button>
@@ -184,12 +181,12 @@ export default function TripPhotoControl({ trip }) {
                 }}
                 className="btn-ghost w-full justify-start"
               >
-                <Smile size={14} /> {t("header.useEmoji")}
+                <ImageOff size={16} /> {t("header.useEmoji")}
               </button>
             )}
           </div>
 
-          <p className="mt-2 text-[11px] text-subtle">
+          <p className="mt-2 text-xs text-subtle">
             {canShuffle
               ? t("header.pictureFromFirst", { place: query })
               : hasPexelsKey()
@@ -198,7 +195,7 @@ export default function TripPhotoControl({ trip }) {
           </p>
 
           {canShuffle && (
-            <p className="mt-1 text-[11px] text-subtle">
+            <p className="mt-1 text-xs text-subtle">
               <a
                 href={PEXELS_URL}
                 target="_blank"
@@ -211,7 +208,7 @@ export default function TripPhotoControl({ trip }) {
           )}
 
           {error && (
-            <p role="alert" className="mt-2 text-[11px] font-medium text-fg">
+            <p role="alert" className="mt-2 text-xs text-danger">
               {error}
             </p>
           )}
@@ -220,7 +217,8 @@ export default function TripPhotoControl({ trip }) {
             ref={inputRef}
             type="file"
             accept="image/*"
-            className="sr-only"
+            hidden
+            aria-label={t('header.uploadPhoto')}
             onChange={(e) => {
               ingest(e.target.files?.[0]);
               e.target.value = "";

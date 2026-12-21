@@ -73,7 +73,7 @@ export default function TimeField({
 
   return (
     <label className={`flex flex-col gap-0.5 ${className}`}>
-      <span className="text-[9px] font-semibold uppercase tracking-wide text-subtle">
+      <span className="text-2xs text-subtle">
         {label}
       </span>
       <input

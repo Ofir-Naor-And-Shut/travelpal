@@ -75,6 +75,11 @@ export const CURRENCIES = [
   { code: "JPY", symbol: "¥" },
 ];
 
+export function tripCurrency(value) {
+  const code = typeof value === 'string' ? value.trim().toUpperCase() : '';
+  return CURRENCIES.find(c => c.code === code)?.code ?? CURRENCIES[0].code;
+}
+
 /** Document slots that hang off a destination. */
 export const DOC_SLOTS = ["travelDocs", "sleepingDocs"];
 
@@ -119,12 +124,105 @@ export function makeSegment(partial = {}) {
 export const legOf = (dest) =>
   Array.isArray(dest?.transportOut) ? dest.transportOut : [];
 
-export function legTotals(dest) {
+// EUR reference rates from Frankfurter (ECB). A complete offline snapshot also
+// lets a traveller enter a foreign price before ever getting online.
+const offlineRates = {
+  date: '2026-12-18',
+  rates: { EUR: 1, USD: 1.0704, GBP: 0.83648, ILS: 3.5508, THB: 36.608, JPY: 172.87 },
+};
+
+// The ECB publication date can stand still over a weekend. Throttle by the
+// browser's last request instead, across trips, reloads and failed requests.
+const rateKey = 'project-travel:exchange';
+const rateInterval = 24 * 60 * 60 * 1000;
+let rateCache = { checkedAt: 0, exchange: offlineRates };
+let pendingRates;
+
+function validQuote({ date, rates } = {}) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) && rates?.EUR === 1 &&
+    CURRENCIES.every(({ code }) => Number.isFinite(rates[code]) && rates[code] > 0);
+}
+
+function readRates() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(rateKey));
+    if (saved?.checkedAt >= rateCache.checkedAt && saved.checkedAt <= Date.now() &&
+        validQuote(saved.exchange) && saved.exchange.date >= rateCache.exchange.date) rateCache = saved;
+  } catch { /* Storage unavailable: keep the in-memory quote. */ }
+  return rateCache;
+}
+
+function saveRates(cache) {
+  rateCache = cache;
+  try { localStorage.setItem(rateKey, JSON.stringify(cache)); } catch { /* Memory only. */ }
+}
+
+async function fetchDailyRates() {
+  const { checkedAt, exchange } = readRates();
+  const now = Date.now();
+  if (now - checkedAt < rateInterval) return;
+  saveRates({ checkedAt: now, exchange });
+  const response = await fetch('https://api.frankfurter.dev/v1/latest', { signal: AbortSignal.timeout(10000) });
+  if (!response.ok) return;
+  const { base, date, rates } = await response.json();
+  const quote = { date, rates: Object.fromEntries(CURRENCIES.map(({ code }) => [code, code === 'EUR' ? 1 : rates?.[code]])) };
+  if (base === 'EUR' && validQuote(quote) && date >= exchange.date) saveRates({ checkedAt: now, exchange: quote });
+}
+
+export async function refreshRates(tripId) {
+  pendingRates ??= fetchDailyRates().catch(() => {}).finally(() => { pendingRates = null; });
+  await pendingRates;
+  // A quote is display data, not an edit. Committing here would push a stale
+  // trip over a collaborator's changes. The next real edit saves the quote.
+  const { exchange } = rateCache;
+  if (state.id !== tripId || !state.exchange || exchange.date <= state.exchange.date) return;
+  state = { ...state, exchange };
+  trips.set(tripId, state);
+  listeners.forEach(listener => listener());
+}
+
+export function watchRates(tripId) {
+  let timer;
+  let stopped = false;
+  async function check() {
+    await refreshRates(tripId);
+    if (stopped) return;
+    clearTimeout(timer);
+    const remaining = rateCache.checkedAt + rateInterval - Date.now();
+    timer = setTimeout(check, Math.max(0, remaining));
+  }
+  function onVisibility() {
+    if (!document.hidden) void check();
+  }
+  void check();
+  document.addEventListener('visibilitychange', onVisibility);
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+    document.removeEventListener('visibilitychange', onVisibility);
+  };
+}
+
+export function startConversion() {
+  if (!state.exchange) updateTrip({ exchange: readRates().exchange });
+}
+
+export function expenseCost(trip, item) {
+  const amount = num(item?.cost);
+  if (!amount || !item.currency || item.currency === trip.currency) return amount;
+  const { rates } = trip.exchange ?? offlineRates;
+  // Round each line to the display currency's minor unit, just as it appears beside the field.
+  const scale = trip.currency === 'JPY' ? 1 : 100;
+  const minorUnits = amount * scale * rates[trip.currency] / rates[item.currency];
+  return Math.round(minorUnits + Number.EPSILON * minorUnits) / scale;
+}
+
+export function legTotals(dest, trip) {
   return legOf(dest).reduce(
     (acc, s) => ({
       durationMin: acc.durationMin + num(s.durationMin),
       distanceKm: acc.distanceKm + num(s.distanceKm),
-      cost: acc.cost + num(s.cost),
+      cost: acc.cost + expenseCost(trip, s),
     }),
     { durationMin: 0, distanceKm: 0, cost: 0 },
   );
@@ -289,6 +387,23 @@ export const isPlaced = (p) =>
   Number.isFinite(p?.lng) &&
   !(p.lat === 0 && p.lng === 0);
 
+/**
+ * The placed stops of a trip, slimmed to what a list-level route sketch needs:
+ * name, coordinates, and the main mode of the hop leaving each stop (its
+ * longest segment), so the picker can draw a trip without its full contents.
+ */
+function routeStops(trip) {
+  return (trip.destinations ?? []).filter(isPlaced).map((d) => {
+    const leg = legOf(d);
+    const main = leg.reduce(
+      (best, s) =>
+        !best || num(s.durationMin) > num(best.durationMin) ? s : best,
+      null,
+    );
+    return { name: d.name, lat: d.lat, lng: d.lng, mode: main?.mode ?? null };
+  });
+}
+
 function seedTrip() {
   const dest = (name, country, lat, lng, nights, transportOut) =>
     makeDestination({ name, country, lat, lng, nights, transportOut });
@@ -350,7 +465,7 @@ function tripDefaults() {
     coverDoc: null,
     startDate: format(today, "yyyy-MM-dd"),
     endDate: format(addDays(today, 1), "yyyy-MM-dd"),
-    currency: "EUR",
+    currency: tripCurrency(),
     days: {},
     destinations: [],
     // Trip-wide costs (insurance, visas, licences) with no single destination.
@@ -697,6 +812,7 @@ async function enterCloudMode(previousMode) {
       coverDoc: t.coverDoc,
       startDate: t.startDate,
       endDate: t.endDate,
+      stops: routeStops(t),
     };
   });
 
@@ -879,7 +995,7 @@ let state;
 let tripRoles = new Map();
 // Shared trips not yet accepted or declined — kept separate from `trips`/
 // `order` so they never show as editable until the user actually accepts.
-// `{ id, title, emoji, photoUrl, startDate, endDate }[]`, cloud mode only.
+// `{ id, title, emoji, photoUrl, startDate, endDate, stops }[]`, cloud mode only.
 let invitations = [];
 const invitationListeners = new Set();
 function notifyInvitations() {
@@ -984,6 +1100,7 @@ function computeRegistry() {
         coverDoc: trip.coverDoc,
         startDate: trip.startDate,
         endDate: trip.endDate,
+        stops: routeStops(trip),
         // 'owner' everywhere in local-only mode (no ownership concept there);
         // defaults to the more restrictive 'editor' if cloud mode somehow
         // hasn't recorded a role yet, rather than assuming 'owner'.
@@ -1054,7 +1171,7 @@ if (hasSupabase) {
 /** Create a new trip and switch to it; returns its id. */
 export function createTrip(partial = {}) {
   if (cloudModeActive && !isOnline()) return activeId;
-  const trip = normalize({ ...tripDefaults(), ...partial, id: newId() });
+  const trip = normalize({ ...tripDefaults(), ...partial, currency: tripCurrency(partial.currency), id: newId() });
   trips.set(trip.id, trip);
   order = [...order, trip.id];
   activeId = trip.id;
@@ -1232,7 +1349,31 @@ export async function checkTripDownloaded(id = activeId) {
 /*  Trip + destination mutations                                               */
 /* -------------------------------------------------------------------------- */
 
-export function updateTrip(patch) {
+export function updateTrip(patch, { convertCurrency = true } = {}) {
+  if (patch.currency && patch.currency !== state.currency) {
+    const next = structuredClone(state);
+    // Guests use a single unit for every price, including legacy mixed trips.
+    // For conversions, keep implicit prices in their original currency.
+    function setUnit(item) {
+      if (!item) return;
+      if (!convertCurrency) delete item.currency;
+      else if (item.cost && !item.currency) item.currency = state.currency;
+    }
+    for (const stop of [next.origin, ...next.destinations]) {
+      setUnit(stop?.sleeping);
+      legOf(stop).forEach(setUnit);
+    }
+    for (const day of Object.values(next.days)) {
+      setUnit(day.accommodation);
+      day.attractions.forEach(setUnit);
+      day.reservations.forEach(setUnit);
+    }
+    next.generalExpenses.forEach(setUnit);
+    if (!convertCurrency) delete next.exchange;
+    commit({ ...next, ...patch });
+    if (convertCurrency) startConversion();
+    return;
+  }
   commit({ ...state, ...patch });
 }
 
@@ -1633,7 +1774,9 @@ function mapLeg(destId, fn) {
 }
 
 export function addSegment(destId, partial = {}) {
-  mapLeg(destId, (segments) => [...segments, makeSegment(partial)]);
+  const segment = makeSegment(partial);
+  mapLeg(destId, (segments) => [...segments, segment]);
+  return segment.id;
 }
 
 export function updateSegment(destId, segmentId, patch) {
@@ -2061,10 +2204,10 @@ function liveDayEntries(trip) {
  * both would inflate the budget.
  */
 export function sleepingCost(trip, dest) {
-  const nightly = num(dest.sleeping?.cost);
+  const nightly = expenseCost(trip, dest.sleeping);
   return Array.from({ length: dest.nights }, (_, n) => {
     const override = getDay(trip, dayKey(dest.id, n)).accommodation;
-    return override ? num(override.cost) : nightly;
+    return override ? expenseCost(trip, override) : nightly;
   }).reduce((sum, cost) => sum + cost, 0);
 }
 
@@ -2080,21 +2223,21 @@ export function tripStats(trip) {
     0,
   );
   const transport =
-    trip.destinations.reduce((sum, d) => sum + legTotals(d).cost, 0) +
-    (trip.origin ? legTotals(trip.origin).cost : 0);
+    trip.destinations.reduce((sum, d) => sum + legTotals(d, trip).cost, 0) +
+    (trip.origin ? legTotals(trip.origin, trip).cost : 0);
 
   const entries = liveDayEntries(trip);
   const attractions = entries.reduce(
-    (sum, day) => sum + day.attractions.reduce((s, a) => s + num(a.cost), 0),
+    (sum, day) => sum + day.attractions.reduce((s, a) => s + expenseCost(trip, a), 0),
     0,
   );
   const reservations = entries.reduce(
-    (sum, day) => sum + day.reservations.reduce((s, r) => s + num(r.cost), 0),
+    (sum, day) => sum + day.reservations.reduce((s, r) => s + expenseCost(trip, r), 0),
     0,
   );
 
   const general = (trip.generalExpenses ?? []).reduce(
-    (sum, e) => sum + num(e.cost),
+    (sum, e) => sum + expenseCost(trip, e),
     0,
   );
 
@@ -2133,12 +2276,12 @@ export function destinationCost(trip, dest) {
   ).reduce(
     (sum, day) =>
       sum +
-      day.attractions.reduce((s, a) => s + num(a.cost), 0) +
-      day.reservations.reduce((s, r) => s + num(r.cost), 0),
+      day.attractions.reduce((s, a) => s + expenseCost(trip, a), 0) +
+      day.reservations.reduce((s, r) => s + expenseCost(trip, r), 0),
     0,
   );
 
-  return sleepingCost(trip, dest) + legTotals(dest).cost + dayCosts;
+  return sleepingCost(trip, dest) + legTotals(dest, trip).cost + dayCosts;
 }
 
 export function num(value) {

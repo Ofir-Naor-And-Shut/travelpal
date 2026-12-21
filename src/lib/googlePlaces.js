@@ -11,7 +11,7 @@
 
 import { currentLang } from "./i18n.js";
 
-const KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY?.trim();
+const KEY = import.meta.env?.VITE_GOOGLE_MAPS_API_KEY?.trim();
 
 export const hasGoogleKey = () => Boolean(KEY);
 /** The raw key, for `<APIProvider>` — the map surface needs it directly. */
@@ -64,11 +64,8 @@ export function loadGoogleMaps() {
       script.src =
         "https://maps.googleapis.com/maps/api/js" +
         `?key=${encodeURIComponent(KEY)}&v=weekly&libraries=places,marker&loading=async` +
-        // Pins predictions AND resolved Place Details to the same language —
-        // otherwise Google infers a language per call (often the OS locale,
-        // not the app's), so a result picked in one script could resolve to a
-        // different one. Google only reads this once per page load; it can't
-        // be changed without reloading, same as the app's own lang toggle.
+        // SDK default only. The picker can change without a page reload, so
+        // autocomplete and details also specify the language per request.
         `&language=${encodeURIComponent(currentLang())}`;
       script.onerror = () =>
         reject(new Error("Google Maps SDK failed to load"));
@@ -179,13 +176,14 @@ export async function autocompleteGooglePlaces(
     signal,
     limit = 8,
     radiusMeters = 35000,
+    language = currentLang(),
     types,
     strictBounds = false,
   } = {},
 ) {
   const { autocompleteService } = await legacyServices();
 
-  const request = { input: query, sessionToken };
+  const request = { input: query, sessionToken, language };
   if (types) request.types = types;
   if (center && Number.isFinite(center.lat) && Number.isFinite(center.lng)) {
     request.location = new window.google.maps.LatLng(center.lat, center.lng);
@@ -235,7 +233,7 @@ export async function autocompleteGooglePlaces(
  * phone/website/hours only when `details` is true (each field costs extra
  * under Google's pricing, so callers only ask where they're actually shown).
  */
-export async function resolveGooglePlace(placeId, { details = false } = {}) {
+export async function resolveGooglePlace(placeId, { details = false, language = currentLang() } = {}) {
   const { placesService } = await legacyServices();
 
   const fields = ["place_id", "name", "formatted_address", "geometry", "types"];
@@ -244,7 +242,7 @@ export async function resolveGooglePlace(placeId, { details = false } = {}) {
 
   const place = await new Promise((resolve, reject) => {
     placesService.getDetails(
-      { placeId, fields, sessionToken },
+      { placeId, fields, sessionToken, language },
       (row, status) => {
         if (!statusOk(status)) {
           reject(new Error(`Place details failed: ${status}`));

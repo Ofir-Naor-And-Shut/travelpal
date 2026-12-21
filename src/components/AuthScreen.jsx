@@ -1,17 +1,12 @@
 import { useEffect, useState } from "react";
-import {
-  BedDouble,
-  Check,
-  Lock,
-  LogIn,
-  MailCheck,
-  MoveRight,
-  Plane,
-  RefreshCw,
-  UserPlus,
-  UtensilsCrossed,
-} from "lucide-react";
+import { Check, Lock, LogIn, MailCheck, RefreshCw, UserPlus } from "lucide-react";
+import Skeleton from './Skeleton.jsx';
 import AppControls from "./AppControls.jsx";
+import RouteSketch from "./RouteSketch.jsx";
+import { TransportIcon } from "./TransportLeg.jsx";
+import Wordmark from "./Wordmark.jsx";
+import { modeColor } from "../lib/store.js";
+import { formatDuration } from "../lib/money.js";
 import {
   sendPasswordResetLink,
   setLocalOnly,
@@ -24,21 +19,21 @@ import { useI18n } from "../lib/i18n.js";
 // Lucide has no brand icons; Google's isn't stylable as one flat color.
 function GoogleIcon() {
   return (
-    <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden>
+    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden>
       <path
-        fill="#4285F4"
+        fill="var(--google-blue)"
         d="M23.52 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.63v3h3.87c2.27-2.09 3.58-5.17 3.58-8.87Z"
       />
       <path
-        fill="#34A853"
+        fill="var(--google-green)"
         d="M12 24c3.24 0 5.95-1.07 7.93-2.9l-3.87-3c-1.07.72-2.45 1.15-4.06 1.15-3.13 0-5.78-2.11-6.73-4.96H1.27v3.11A12 12 0 0 0 12 24Z"
       />
       <path
-        fill="#FBBC05"
+        fill="var(--google-yellow)"
         d="M5.27 14.29a7.2 7.2 0 0 1 0-4.58V6.6H1.27a12 12 0 0 0 0 10.8l4-3.11Z"
       />
       <path
-        fill="#EA4335"
+        fill="var(--google-red)"
         d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.94 1.19 15.24 0 12 0A12 12 0 0 0 1.27 6.6l4 3.11C6.22 6.86 8.87 4.75 12 4.75Z"
       />
     </svg>
@@ -49,6 +44,15 @@ function GoogleIcon() {
 // just catches an obviously empty or malformed entry before a round-trip.
 const looksLikeEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
+// The sample trip the app seeds new users with, so the sign-in screen shows
+// what a planned route actually looks like. Names come from i18n.
+const DEMO_ROUTE = [
+  { lat: 45.4642, lng: 9.19, mode: "train", nights: 2, legMin: 147 },
+  { lat: 45.4408, lng: 12.3155, mode: "train", nights: 3, legMin: 133 },
+  { lat: 43.7696, lng: 11.2558, mode: "car", nights: 3, legMin: 180 },
+  { lat: 41.9028, lng: 12.4964, mode: null, nights: 4, legMin: 0 },
+];
+
 /**
  * Email + password sign-in / sign-up, plus a "forgot password" mode that also
  * carries the whole "no account yet" backward-compat case: signing up on an
@@ -57,7 +61,7 @@ const looksLikeEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
  * panel here is deliberately identical for every case that reaches it —
  * never revealing whether the account already existed.
  */
-export default function AuthScreen() {
+export default function AuthScreen({ embedded = false }) {
   const { t } = useI18n();
   const [mode, setMode] = useState("signin"); // signin | signup | forgot
   const [email, setEmail] = useState("");
@@ -164,74 +168,105 @@ export default function AuthScreen() {
     }
   };
 
+  const linkClass =
+    embedded ? 'min-h-11 text-sm font-semibold text-accent-ink hover:underline' :
+      "text-xs text-subtle underline-offset-2 transition-colors hover:text-muted hover:underline";
+
+  if (embedded) return renderForm();
+  const demoNames = t("auth.demoTrip").split(" · ");
+  const demoStops = DEMO_ROUTE.map((s, i) => ({ ...s, name: demoNames[i] }));
+
   return (
-    <div className="bg-wander relative flex min-h-full flex-col lg:flex-row">
-      <div className="absolute inset-x-0 top-0 z-10 flex justify-center p-4 lg:justify-end lg:pe-6">
+    <div className="flex min-h-full flex-col bg-canvas">
+      <header className="mx-auto flex h-16 w-full max-w-7xl shrink-0 items-center justify-between gap-3 px-gutter lg:h-20">
+        <Wordmark />
         <AppControls />
-      </div>
+      </header>
 
-      {/* Hero panel — sets the mood; hidden on phones where the card below
-          carries the same message more compactly. Transparent so the shared
-          page backdrop shows through both halves. */}
-      <div className="relative hidden lg:flex lg:w-1/2 lg:items-center lg:justify-center lg:p-16 xl:p-24">
-        <div className="relative z-10 w-full max-w-md">
-          <img
-            src="/logo.png"
-            alt={t("app.name")}
-            className="mb-8 h-20 w-20 rounded-2xl shadow-sm"
-          />
-
-          <h1 className="text-4xl font-semibold leading-tight tracking-tight text-fg">
-            {t("auth.heroHeadline")}
+      {/* Phones read top to bottom: the promise, the form, then the sample
+          route. From lg the route moves under the headline and the form takes
+          its own column. */}
+      <main
+        className="mx-auto grid w-full max-w-7xl flex-1 grid-cols-1 content-center items-center gap-4 px-gutter pb-6 lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-x-16 lg:pb-12"
+      >
+        <div className="photo-panel h-[clamp(8rem,16svh,16rem)] lg:col-start-1 lg:row-span-2 lg:h-full lg:min-h-[38rem]">
+          <img src="/venice.jpg" alt="" fetchPriority="high" className="absolute inset-0 size-full object-cover" />
+          <div className="photo-caption lg:pb-14 lg:ps-12 lg:pt-52">
+          <h1 className="max-w-xl text-3xl font-medium leading-tight lg:text-display">
+            {t("auth.headline")}
           </h1>
-          <p className="mt-4 max-w-sm text-base text-muted">
-            {t("auth.heroBody")}
+          <p className="mt-5 hidden max-w-md text-lg lg:block">
+            {t("auth.tagline")}
           </p>
-
-          <div className="mt-10 flex gap-3">
-            <div className="grid size-14 place-items-center rounded-2xl border border-line bg-surface/80 shadow-sm backdrop-blur">
-              <Plane size={22} className="text-cat-transport" />
-            </div>
-            <div className="grid size-14 place-items-center rounded-2xl border border-line bg-surface/80 shadow-sm backdrop-blur">
-              <BedDouble size={22} className="text-cat-sleeping" />
-            </div>
-            <div className="grid size-14 place-items-center rounded-2xl border border-line bg-surface/80 shadow-sm backdrop-blur">
-              <UtensilsCrossed size={22} className="text-cat-reservations" />
-            </div>
           </div>
         </div>
-      </div>
 
-      {/* Form panel */}
-      <div className="flex flex-1 flex-col items-center justify-center px-5 py-16 lg:w-1/2 lg:px-16">
-        <div className="card w-full max-w-sm p-7 shadow-xl shadow-shadow/20">
-          <div className="mb-6 text-center lg:hidden">
-            <h1 className="sr-only">{t("app.name")}</h1>
-            <img
-              src="/logo.png"
-              alt={t("app.name")}
-              className="mx-auto mb-3 h-16 w-16 rounded-2xl shadow-sm"
+        <details className="order-last mx-auto w-full max-w-md lg:col-start-2 lg:row-start-2 lg:self-start">
+          <summary className="min-h-11 cursor-pointer text-center text-sm font-medium text-muted">{t('auth.demoTrip')}</summary>
+          <div className="grid items-center gap-2 rounded-md bg-raised p-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <RouteSketch
+              stops={demoStops}
+              width={320}
+              height={280}
+              labels
+              className="h-auto"
             />
-            <p className="mt-1 text-sm text-muted">{t("auth.tagline")}</p>
+            <ol className="rounded border border-line bg-surface p-4">
+              {demoStops.map((stop, i) => (
+                <li key={i}>
+                  <div className="flex items-center gap-3">
+                    <span className="tabular grid size-6 shrink-0 place-items-center rounded-full border border-line-strong text-xs font-medium text-fg">
+                      {i + 1}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium text-fg">
+                      {stop.name}
+                    </span>
+                    <span className="tabular shrink-0 text-xs text-subtle">
+                      {t("picker.nights", { count: stop.nights })}
+                    </span>
+                  </div>
+                  {stop.mode && (
+                    <div className="ms-3 flex items-center gap-2 border-s border-line py-2 ps-5 text-xs text-muted">
+                      <TransportIcon
+                        mode={stop.mode}
+                        size={14}
+                        style={{ color: modeColor(stop.mode) }}
+                      />
+                      <span className="tabular">
+                        {t(`mode.${stop.mode}`)} · {formatDuration(stop.legMin)}
+                      </span>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ol>
           </div>
+        </details>
 
-          <div className="mb-6 hidden text-center lg:block lg:text-start">
-            <h2 className="text-2xl font-semibold tracking-tight text-fg">
-              {t("auth.welcomeTitle")}
-            </h2>
-            <p className="mt-1.5 text-sm text-muted">
-              {t("auth.welcomeSubtitle")}
-            </p>
-          </div>
+        <section className="mx-auto w-full max-w-md self-center py-2 lg:col-start-2 lg:row-start-1 lg:py-8">
+          {renderForm()}
+        </section>
+      </main>
+    </div>
+  );
+
+  function renderForm() {
+    return (
+      <>
+          {!sent && <h2 className={`display mb-2 text-2xl ${embedded ? 'pe-10' : 'lg:text-4xl'}`}>{t(mode === 'signup' ? 'auth.signUp' : mode === 'forgot' ? 'auth.forgotPassword' : 'auth.passwordSignIn')}</h2>}
+          {!sent && !embedded && (
+            <p className="mb-5 hidden text-sm text-muted lg:block">{t("auth.welcomeSubtitle")}</p>
+          )}
+          {!sent && embedded && mode !== 'forgot' && <p className="mb-5 text-sm text-muted">{t('currency.authHint')}</p>}
 
           {sent ? (
-            <div className="rounded-xl border border-line bg-raised px-4 py-5 text-center">
-              <MailCheck size={22} className="mx-auto mb-2 text-accent" />
+            <div className="text-center">
+              <MailCheck size={20} className="mx-auto mb-3 text-muted" />
               <p className="font-medium text-fg">{t("auth.sentTitle")}</p>
               <p className="mt-1 text-sm text-muted">
                 {t("auth.sentBody", { email: email.trim() })}
               </p>
-              <div className="mt-4 flex flex-col items-center gap-1.5">
+              <div className="mt-5 flex flex-col items-center gap-2">
                 <button
                   type="button"
                   className="btn-soft !py-1.5 text-xs"
@@ -239,12 +274,9 @@ export default function AuthScreen() {
                   disabled={resend === "sending"}
                 >
                   {resend === "sent" ? (
-                    <Check size={14} className="text-accent" />
+                    <Check size={14} className="text-positive" />
                   ) : (
-                    <RefreshCw
-                      size={14}
-                      className={resend === "sending" ? "animate-spin" : ""}
-                    />
+                    resend === 'sending' ? <Skeleton /> : <RefreshCw size={14} />
                   )}
                   {resend === "sending"
                     ? t("auth.resending")
@@ -253,7 +285,7 @@ export default function AuthScreen() {
                       : t("auth.resend")}
                 </button>
                 {resend === "error" && (
-                  <p role="alert" className="text-xs text-accent">
+                  <p role="alert" className="text-xs text-danger">
                     {t("auth.error")}
                   </p>
                 )}
@@ -273,7 +305,7 @@ export default function AuthScreen() {
             <form onSubmit={submit} noValidate>
               <label
                 htmlFor="auth-email"
-                className="mb-1.5 block text-sm font-medium text-fg"
+                className="mb-2 block text-sm font-medium text-fg"
               >
                 {t("auth.emailLabel")}
               </label>
@@ -282,8 +314,8 @@ export default function AuthScreen() {
                 type="email"
                 inputMode="email"
                 autoComplete="email"
-                autoFocus
-                className="field"
+                dir="ltr"
+                className="field h-11 text-start"
                 placeholder={t("auth.emailPlaceholder")}
                 value={email}
                 onChange={(e) => {
@@ -297,7 +329,7 @@ export default function AuthScreen() {
                 <>
                   <label
                     htmlFor="auth-password"
-                    className="mb-1.5 mt-3 block text-sm font-medium text-fg"
+                    className="mb-2 mt-4 block text-sm font-medium text-fg"
                   >
                     {t("auth.passwordLabel")}
                   </label>
@@ -307,8 +339,7 @@ export default function AuthScreen() {
                     autoComplete={
                       mode === "signup" ? "new-password" : "current-password"
                     }
-                    className="field"
-                    placeholder={t("auth.passwordLabel")}
+                    className="field h-11"
                     value={password}
                     onChange={(e) => {
                       setPassword(e.target.value);
@@ -328,7 +359,7 @@ export default function AuthScreen() {
                 <>
                   <label
                     htmlFor="auth-confirm-password"
-                    className="mb-1.5 mt-3 block text-sm font-medium text-fg"
+                    className="mb-2 mt-4 block text-sm font-medium text-fg"
                   >
                     {t("auth.confirmPasswordLabel")}
                   </label>
@@ -336,8 +367,7 @@ export default function AuthScreen() {
                     id="auth-confirm-password"
                     type="password"
                     autoComplete="new-password"
-                    className="field"
-                    placeholder={t("auth.confirmPasswordLabel")}
+                    className="field h-11"
                     value={confirmPassword}
                     onChange={(e) => {
                       setConfirmPassword(e.target.value);
@@ -351,7 +381,7 @@ export default function AuthScreen() {
               {mode === "signin" && (
                 <button
                   type="button"
-                  className="mt-2 text-xs text-subtle underline-offset-2 hover:text-muted hover:underline"
+                  className={`mt-2 ${linkClass}`}
                   onClick={() => changeMode("forgot")}
                 >
                   {t("auth.forgotPassword")}
@@ -359,20 +389,20 @@ export default function AuthScreen() {
               )}
 
               {status === "error" && (
-                <p role="alert" className="mt-1.5 text-sm text-accent">
+                <p role="alert" className="mt-2 text-sm text-danger">
                   {t(errorKey)}
                 </p>
               )}
 
               <button
                 type="submit"
-                className="btn-primary mt-4 w-full"
+                className="btn-primary mt-4 h-11 w-full"
                 disabled={status === "sending"}
               >
                 {mode === "signup" ? (
-                  <UserPlus size={15} />
+                  <UserPlus size={16} />
                 ) : (
-                  <LogIn size={15} />
+                  <LogIn size={16} className="rtl:-scale-x-100" />
                 )}
                 {mode === "signin" &&
                   (status === "sending"
@@ -399,7 +429,7 @@ export default function AuthScreen() {
               </div>
               <button
                 type="button"
-                className="btn-soft w-full"
+                className="btn-soft h-11 w-full"
                 onClick={handleGoogle}
                 disabled={googleStatus === "sending"}
               >
@@ -407,7 +437,7 @@ export default function AuthScreen() {
                 {t("auth.continueWithGoogle")}
               </button>
               {googleStatus === "error" && (
-                <p role="alert" className="mt-1.5 text-sm text-accent">
+                <p role="alert" className="mt-2 text-sm text-danger">
                   {t("auth.error")}
                 </p>
               )}
@@ -419,7 +449,7 @@ export default function AuthScreen() {
               {mode === "signin" && (
                 <button
                   type="button"
-                  className="text-xs text-subtle underline-offset-2 hover:text-muted hover:underline"
+                  className={linkClass}
                   onClick={() => changeMode("signup")}
                 >
                   {t("auth.signUpToggle")}
@@ -428,7 +458,7 @@ export default function AuthScreen() {
               {mode === "signup" && (
                 <button
                   type="button"
-                  className="text-xs text-subtle underline-offset-2 hover:text-muted hover:underline"
+                  className={linkClass}
                   onClick={() => changeMode("signin")}
                 >
                   {t("auth.signInToggle")}
@@ -437,7 +467,7 @@ export default function AuthScreen() {
               {mode === "forgot" && (
                 <button
                   type="button"
-                  className="text-xs text-subtle underline-offset-2 hover:text-muted hover:underline"
+                  className={linkClass}
                   onClick={() => changeMode("signin")}
                 >
                   {t("auth.backToSignIn")}
@@ -446,26 +476,24 @@ export default function AuthScreen() {
             </div>
           )}
 
-          <div className="mt-5 border-t border-line pt-4 text-center">
+          {!embedded && <div className="mt-2 border-t border-line pt-3 lg:mt-6 lg:pt-5">
             <button
               type="button"
-              className="inline-flex items-center gap-1 text-sm font-medium text-muted underline-offset-2 hover:text-fg hover:underline"
+              className="btn-soft h-11 w-full"
               onClick={() => setLocalOnly(true)}
             >
               {t("auth.localOnly")}
-              <MoveRight size={14} />
             </button>
-            <p className="mt-1 text-xs text-subtle">
+            <p className="mt-2 text-center text-xs text-subtle">
               {t("auth.localOnlyHint")}
             </p>
-          </div>
+          </div>}
 
-          <p className="mt-6 flex items-center justify-center gap-1.5 text-xs text-subtle">
-            <Lock size={12} />
+          {!embedded && <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-xs text-subtle">
+            <Lock size={12} className="shrink-0" />
             {t("auth.trustNote")}
-          </p>
-        </div>
-      </div>
-    </div>
-  );
+          </p>}
+      </>
+    );
+  }
 }

@@ -1,5 +1,5 @@
 import { Fragment, useState } from "react";
-import { Compass, MapPin, Moon, Plus, Route, X } from "lucide-react";
+import { Compass, Plus, X } from "lucide-react";
 import DestinationRow from "./DestinationRow.jsx";
 import DestinationSearch from "./DestinationSearch.jsx";
 import OriginRow from "./OriginRow.jsx";
@@ -34,19 +34,17 @@ export default function PlanView({
        against this pane's width. Viewport breakpoints were wrong here — with
        the map dragged wide, a 1700px window can leave the pane at 414px, and
        the row would still take the wide layout and crush the name to nothing. */
-    <div className="@container mx-auto max-w-3xl px-5 py-5 md:px-8">
+    <div className="@container mx-auto max-w-4xl px-3 py-3 lg:px-6 lg:py-6">
       {/* Only shown once the row is wide enough to stay on one line. Every
           width here has a twin in DestinationRow so the columns line up. */}
       <div className="mb-2 hidden items-center gap-4 px-3 @[700px]:flex">
-        <span className="col-head min-w-0 flex-1 basis-48 ps-10">
-          <MapPin size={13} /> {t("plan.destination")}
+        <span className="col-head min-w-0 flex-1 basis-48 ps-14">
+          {t("plan.destination")}
         </span>
-        <span className="col-head w-[116px] justify-center">
-          <Moon size={13} /> {t("plan.nights")}
+        <span className="col-head w-38 justify-center lg:w-29">
+          {t("plan.nights")}
         </span>
-        <span className="col-head w-[104px] justify-end">
-          <Route size={13} /> {t("plan.order")}
-        </span>
+        <span className="col-head w-38 justify-end lg:w-26">{t("plan.order")}</span>
       </div>
 
       {/* Optional and always ahead of the numbered stops: no nights, no
@@ -78,9 +76,9 @@ export default function PlanView({
         <button
           type="button"
           onClick={() => setAddingOrigin(true)}
-          className="mb-2 flex items-center gap-1.5 rounded-lg border border-dashed border-line px-3 py-1.5 text-xs font-medium text-subtle transition hover:border-line-strong hover:text-fg"
+          className="mb-2 flex items-center gap-1.5 rounded-lg border border-dashed border-line px-3 py-1.5 text-xs font-medium text-subtle transition-colors hover:border-line-strong hover:text-fg"
         >
-          <Plus size={13} /> {t("plan.addOrigin")}
+          <Plus size={14} /> {t("plan.addOrigin")}
         </button>
       )}
 
@@ -93,7 +91,6 @@ export default function PlanView({
               <TransportLeg
                 from={trip.origin}
                 to={destinations[0]}
-                currency={trip.currency}
                 suggestedKm={distanceKm(trip.origin, destinations[0])}
               />
             </li>
@@ -132,7 +129,6 @@ export default function PlanView({
                     <TransportLeg
                       from={dest}
                       to={next}
-                      currency={trip.currency}
                       suggestedKm={distanceKm(dest, next)}
                     />
                   </li>
@@ -145,7 +141,6 @@ export default function PlanView({
               <TransportLeg
                 from={destinations[destinations.length - 1]}
                 to={lastStop}
-                currency={trip.currency}
                 suggestedKm={distanceKm(
                   destinations[destinations.length - 1],
                   lastStop,
@@ -203,9 +198,9 @@ export default function PlanView({
         <button
           type="button"
           onClick={() => setAddingLastStop(true)}
-          className="mb-2 flex items-center gap-1.5 rounded-lg border border-dashed border-line px-3 py-1.5 text-xs font-medium text-subtle transition hover:border-line-strong hover:text-fg"
+          className="mb-2 flex items-center gap-1.5 rounded-lg border border-dashed border-line px-3 py-1.5 text-xs font-medium text-subtle transition-colors hover:border-line-strong hover:text-fg"
         >
-          <Plus size={13} /> {t("plan.addLastStop")}
+          <Plus size={14} /> {t("plan.addLastStop")}
         </button>
       )}
 
@@ -219,11 +214,11 @@ export default function PlanView({
 function EmptyState() {
   const { t } = useI18n();
   return (
-    <div className="glass-card mb-4 flex flex-col items-center gap-2 px-6 py-12 text-center">
-      <span className="grid size-11 place-items-center rounded-full bg-accent-soft text-accent">
+    <div className="empty-panel mb-4">
+      <span className="grid size-11 place-items-center rounded-full bg-raised text-subtle">
         <Compass size={20} />
       </span>
-      <p className="text-sm font-semibold text-fg">{t("plan.emptyTitle")}</p>
+      <p className="display text-2xl font-medium text-fg">{t("plan.emptyTitle")}</p>
       <p className="max-w-xs text-xs text-muted">{t("plan.emptyBody")}</p>
     </div>
   );

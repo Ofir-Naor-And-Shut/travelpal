@@ -6,3 +6,15 @@ enabled = true
 # valid session before they even reach the code.
 verify_jwt = true
 entrypoint = "./functions/send-trip-invite/index.ts"
+
+[functions.agent-chat]
+enabled = true
+# Only signed-in users may spend the account's LLM tokens — verify_jwt rejects
+# any sessionless request before it reaches the proxy.
+verify_jwt = true
+entrypoint = "./functions/agent-chat/index.ts"
+
+[functions.flight-lookup]
+enabled = true
+verify_jwt = true
+entrypoint = "./functions/flight-lookup/index.ts"

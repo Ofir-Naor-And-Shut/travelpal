@@ -14,19 +14,19 @@ export default function OriginRow({ origin }) {
   const placed = isPlaced(origin);
 
   return (
-    <div className="mb-2 flex items-center gap-2 rounded-xl border border-dashed border-line bg-canvas px-3 py-2.5">
+    <div className="mb-2 flex items-center gap-2 rounded-xl border border-line bg-accent-soft px-3 py-2.5">
       <span
         aria-hidden
         className="grid size-7 shrink-0 place-items-center rounded-full border border-line bg-surface text-subtle"
       >
-        <Home size={14} />
+        <Home size={16} />
       </span>
       <div className="min-w-0 flex-1">
         <input
           value={origin.name}
           onChange={(e) => updateOrigin({ name: e.target.value })}
           aria-label={t("plan.originNameLabel")}
-          className="w-full truncate rounded border-none bg-transparent p-0 text-[15px] font-medium text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/30"
+          className="w-full truncate rounded border-none bg-transparent p-0 text-base text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/30"
         />
         {origin.country && (
           <p className="truncate text-xs text-subtle">{origin.country}</p>
@@ -39,19 +39,19 @@ export default function OriginRow({ origin }) {
         aria-pressed={origin.showOnMap}
         aria-label={t("plan.originShowOnMap")}
         title={placed ? t("plan.originShowOnMap") : t("plan.originNotPlaced")}
-        className={`btn-ghost !px-1.5 !py-1 disabled:cursor-not-allowed disabled:opacity-40 ${
+        className={`icon-btn ${
           origin.showOnMap && placed ? "text-accent" : ""
         }`}
       >
-        <MapIcon size={15} />
+        <MapIcon size={16} />
       </button>
       <button
         type="button"
-        className="btn-ghost !px-1.5 !py-1"
+        className="icon-btn"
         onClick={removeOrigin}
         aria-label={t("plan.removeOrigin")}
       >
-        <Trash2 size={15} />
+        <Trash2 size={16} />
       </button>
     </div>
   );

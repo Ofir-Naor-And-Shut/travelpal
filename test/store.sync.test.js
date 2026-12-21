@@ -224,6 +224,21 @@ test("deleting a trip while signed in removes the cloud row", async () => {
   assert.ok(!cloudRows.some((r) => r.id === activeId));
 });
 
+test("a background quote never replaces a collaborator's newer cloud edit", async t => {
+  const rates = { EUR: 1, USD: 2, GBP: 0.5, JPY: 150, THB: 40, ILS: 4 };
+  const id = store.createTrip({ title: 'Old', exchange: { date: '2026-12-18', rates } });
+  const updatedAt = store.getActiveTrip().updatedAt;
+  const row = cloudRows.find(r => r.id === id);
+  row.data = { ...row.data, title: 'New remote edit' };
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ base: 'EUR', date: '2026-12-21', rates }));
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  await store.refreshRates(id);
+  t.mock.timers.tick(1700);
+  assert.equal(cloudRows.find(r => r.id === id).data.title, 'New remote edit');
+  assert.equal(store.getActiveTrip().exchange.date, '2026-12-21');
+  assert.equal(store.getActiveTrip().updatedAt, updatedAt);
+});
+
 test("signing out falls back to local-only mode", async () => {
   signOut();
   await wait(20);

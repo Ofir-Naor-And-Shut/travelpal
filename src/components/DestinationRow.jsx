@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import { motion, useReducedMotion } from 'framer-motion';
+import Reveal from './Reveal.jsx';
 import {
   Bed,
   ChevronDown,
@@ -15,7 +17,6 @@ import {
   ensureDestinationNames,
   ensureDestinationPhoto,
   moveDestination,
-  num,
   removeDestDoc,
   removeDestination,
   setNights,
@@ -26,6 +27,7 @@ import DocumentsPanel from "./DocumentsPanel.jsx";
 import HotelSearchInput from "./HotelSearchInput.jsx";
 import { openLightbox } from "../lib/lightbox.js";
 import { useI18n } from "../lib/i18n.js";
+import ExpenseField from './ExpenseField.jsx';
 
 export default function DestinationRow({
   dest,
@@ -63,12 +65,20 @@ export default function DestinationRow({
   const nightWord =
     dest.nights === 1 ? t("plan.night") : t("plan.nightsPlural");
 
+  const reduce = useReducedMotion();
   return (
+    // Keep native HTML drag handlers on the li. Motion consumes onDragStart
+    // and onDragEnd as gesture callbacks rather than forwarding them.
     <li
       {...dragProps}
       onMouseEnter={() => onHover?.(dest.id)}
       onMouseLeave={() => onHover?.(null)}
-      className={`glass-card relative ${isDragging ? "opacity-40" : ""} ${
+    >
+    <motion.div layout="position"
+      initial={reduce ? false : { opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: isDragging ? -4 : 0, scale: isDragging ? 1.015 : 1 }}
+      transition={{ type: 'spring', stiffness: 490, damping: 38, opacity: {duration: .16, delay: Math.min(index, 5) * .025} }}
+      className={`glass-card relative ${isDragging ? "z-10 shadow-lg" : ""} ${
         active && !isDragging ? "glass-card-active" : ""
       }`}
     >
@@ -82,26 +92,28 @@ export default function DestinationRow({
           }`}
         />
       )}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-3 py-3 @[700px]:flex-nowrap">
+      <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-2 p-3 @[700px]:flex-nowrap @[700px]:gap-4">
         {/* Grip + order badge + name + derived dates */}
-        <div className="flex min-w-0 flex-1 basis-48 items-center gap-2">
+        <div className="relative flex min-w-0 flex-1 basis-full items-center gap-2 @[700px]:basis-48">
           <span
             {...gripProps}
             title={t("plan.dragHint")}
             aria-hidden
-            className="-ms-1 cursor-grab text-subtle transition hover:text-fg active:cursor-grabbing"
+            className="-ms-1 cursor-grab text-subtle transition-colors hover:text-fg active:cursor-grabbing"
           >
-            <GripVertical size={15} />
+            <GripVertical size={16} />
           </span>
           <span
             aria-hidden
-            className={`tabular grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold transition ${
-              active ? "bg-accent text-on-accent" : "bg-accent-soft text-accent"
+            className={`tabular absolute start-3 top-0 z-10 grid size-7 shrink-0 place-items-center rounded-full border text-xs font-medium transition-colors ${
+              active
+                ? "border-accent bg-accent text-on-accent"
+                : "border-line-strong bg-surface text-muted"
             }`}
           >
             {index + 1}
           </span>
-          {dest.photoUrl && dest.photoUrl !== failedPhoto && (
+          {dest.photoUrl && dest.photoUrl !== failedPhoto ? (
             <button
               type="button"
               onClick={() => openLightbox(dest.photoUrl)}
@@ -115,11 +127,16 @@ export default function DestinationRow({
                 onError={() => {
                   setFailedPhoto(dest.photoUrl);
                 }}
-                className="h-12 w-16 object-cover transition hover:opacity-90"
+                loading="lazy"
+                className="h-24 w-20 object-cover hover:opacity-90 @[480px]:w-28"
               />
             </button>
+          ) : (
+            <span aria-hidden className="photo-panel grid h-24 w-20 shrink-0 place-items-center rounded-lg font-display text-3xl @[480px]:w-28">
+              {Array.from(destName(dest))[0]}
+            </span>
           )}
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1 ps-1">
             <input
               value={destName(dest)}
               // Renaming sets the name for the language on screen only, which
@@ -138,7 +155,7 @@ export default function DestinationRow({
               }}
               aria-label={t("plan.nameLabel", { n: index + 1 })}
               title={t("plan.openDayHint")}
-              className="w-full truncate rounded border-none bg-transparent p-0 text-[15px] font-semibold text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/30"
+              className="w-full truncate rounded border-none bg-transparent p-0 font-display text-city font-medium text-fg"
             />
             <p className="tabular truncate text-xs text-muted">
               {formatDay(dest.startDate)} – {formatDay(dest.endDate)}
@@ -148,14 +165,18 @@ export default function DestinationRow({
               type="button"
               onClick={() => setAccOpen((v) => !v)}
               aria-expanded={accOpen}
-              className={`mt-1 inline-flex max-w-full items-center gap-1.5 truncate rounded-md px-1.5 py-0.5 text-xs transition ${
+              aria-label={dest.sleeping?.name ? undefined : t("plan.addAccommodation")}
+              title={dest.sleeping?.name ? undefined : t("plan.addAccommodation")}
+              className={`mt-1 inline-flex h-7 max-w-full items-center gap-1.5 truncate rounded-md border px-2 text-xs transition-colors hover:bg-raised hover:text-fg ${
                 dest.sleeping?.name
-                  ? "bg-raised text-muted hover:text-fg"
-                  : "border border-dashed border-line text-subtle hover:border-line-strong hover:text-fg"
+                  ? "border-line-strong text-fg"
+                  : "border-dashed border-line-strong text-muted"
               }`}
             >
-              <Bed size={12} className="shrink-0 text-cat-sleeping" />
-              <span className="truncate">
+              <Bed size={14} className="shrink-0 text-subtle" />
+              <span
+                className="truncate"
+              >
                 {dest.sleeping?.name || t("plan.addAccommodation")}
               </span>
             </button>
@@ -165,8 +186,8 @@ export default function DestinationRow({
         {/* Nights stepper. The fixed width only applies once the pane is wide
             enough to show the column header, where alignment matters; below
             that the row wraps and natural sizing keeps it compact. */}
-        <div className="flex shrink-0 items-center justify-center gap-2 @[700px]:w-[116px]">
-          <div className="flex items-center gap-1.5 rounded-full bg-raised px-1.5 py-1">
+        <div className="flex shrink-0 items-center justify-center gap-2 @[700px]:w-38 lg:@[700px]:w-29">
+          <div className="flex items-center gap-1 rounded-full bg-raised px-1 py-1">
             <button
               type="button"
               className="stepper-btn !size-6"
@@ -174,11 +195,11 @@ export default function DestinationRow({
               disabled={dest.nights <= 0}
               aria-label={t("plan.removeNight", { name: dest.name })}
             >
-              <Minus size={13} />
+              <Minus size={14} />
             </button>
-            <span className="tabular w-10 text-center text-sm font-semibold">
+            <span className="tabular w-10 text-center text-sm font-medium">
               {dest.nights}
-              <span className="block text-[10px] font-normal text-muted">
+              <span className="block text-2xs font-normal text-subtle">
                 {nightWord}
               </span>
             </span>
@@ -188,16 +209,16 @@ export default function DestinationRow({
               onClick={() => setNights(dest.id, dest.nights + 1)}
               aria-label={t("plan.addNight", { name: dest.name })}
             >
-              <Plus size={13} />
+              <Plus size={14} />
             </button>
           </div>
         </div>
 
         {/* Reorder + delete */}
-        <div className="flex shrink-0 items-center justify-end gap-0.5 border-s border-line ps-2 @[700px]:w-[104px]">
+        <div className="flex shrink-0 items-center justify-end gap-0.5 border-s border-line ps-2 @[700px]:w-38 lg:@[700px]:w-26">
           <button
             type="button"
-            className="btn-ghost !px-1.5 !py-1"
+            className="icon-btn"
             disabled={isFirst}
             onClick={() => moveDestination(dest.id, -1)}
             aria-label={t("plan.moveEarlier", { name: dest.name })}
@@ -206,7 +227,7 @@ export default function DestinationRow({
           </button>
           <button
             type="button"
-            className="btn-ghost !px-1.5 !py-1"
+            className="icon-btn"
             disabled={isLast}
             onClick={() => moveDestination(dest.id, 1)}
             aria-label={t("plan.moveLater", { name: dest.name })}
@@ -215,7 +236,7 @@ export default function DestinationRow({
           </button>
           <button
             type="button"
-            className="btn-ghost !px-1.5 !py-1"
+            className="icon-btn"
             onClick={() => removeDestination(dest.id)}
             aria-label={t("plan.remove", { name: dest.name })}
           >
@@ -224,11 +245,10 @@ export default function DestinationRow({
         </div>
       </div>
 
-      {accOpen && (
-        <div className="border-t border-line px-3 pb-3 pt-2">
+      <Reveal open={accOpen} className="border-t border-line p-4">
           <DestinationAccommodation dest={dest} />
-        </div>
-      )}
+      </Reveal>
+    </motion.div>
     </li>
   );
 }
@@ -256,16 +276,14 @@ function DestinationAccommodation({ dest }) {
     updateDestination(dest.id, { sleeping: { ...sleeping, ...fields } });
 
   return (
-    <section className="rounded-xl border border-line bg-raised p-3">
-      <h4 className="col-head">
-        <Bed size={13} className="text-cat-sleeping" /> {t("dayStay.title")}
-      </h4>
-      <p className="mt-1 text-[11px] text-subtle">
+    <section className="rounded-lg border border-line bg-raised p-3">
+      <h4 className="col-head">{t("dayStay.title")}</h4>
+      <p className="mt-1 text-xs text-subtle">
         {t("plan.accommodationHint")}
       </p>
 
-      <div className="mt-2 grid gap-2 sm:grid-cols-[2fr_1fr]">
-        <label className="text-[11px] font-medium text-muted">
+      <div className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-2">
+        <label className="text-xs text-muted">
           {t("dayStay.name")}
           <HotelSearchInput
             name={sleeping.name}
@@ -274,21 +292,10 @@ function DestinationAccommodation({ dest }) {
             lng={dest.lng}
           />
         </label>
-        <label className="text-[11px] font-medium text-muted">
-          {t("dayStay.cost")}
-          <input
-            type="number"
-            min="0"
-            step="0.01"
-            className="field tabular mt-1 !py-1 !text-xs"
-            placeholder="0"
-            value={sleeping.cost || ""}
-            onChange={(e) => patch({ cost: num(e.target.value) })}
-          />
-        </label>
+        <ExpenseField item={sleeping} onChange={patch} />
       </div>
 
-      <label className="mt-2 block text-[11px] font-medium text-muted">
+      <label className="mt-2 block text-xs text-muted">
         {t("dayStay.address")}
         <input
           className="field mt-1 !py-1 !text-xs"

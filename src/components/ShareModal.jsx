@@ -1,8 +1,12 @@
-import { useEffect, useState } from "react";
-import { Check, Copy, Send, Trash2, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import Sheet from './Sheet.jsx';
+import { Check, Copy, Eye, Pencil, Send, Trash2, X } from "lucide-react";
+import SectionPicker from './SectionPicker.jsx';
+import TripPresentation from './TripPresentation.jsx';
+import { legacySections, presets } from '../lib/tripSections.js';
 import {
   cancelPendingInvite,
-  createShareLink,
+  saveShareLink,
   inviteEditor,
   listCollaborators,
   listPendingInvites,
@@ -33,9 +37,24 @@ export default function ShareModal({ trip, onClose }) {
   const [emailSent, setEmailSent] = useState(true);
 
   const [label, setLabel] = useState("");
+  const [editors, setEditors] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [selected, setSelected] = useState(presets.friends);
+  const [presenter, setPresenter] = useState('');
+  const [message, setMessage] = useState('');
+  const [preview, setPreview] = useState(false);
+  const [notice, setNotice] = useState('');
+  const linkList = useRef(null);
+  const presentation = { sections: selected, presenter: presenter.trim(), message: message.trim() };
   const [creatingLink, setCreatingLink] = useState(false);
   const [copiedToken, setCopiedToken] = useState(null);
   const [actionError, setActionError] = useState(false);
+
+  useEffect(() => {
+    if (notice === 'share.created' || notice === 'share.saved') {
+      linkList.current?.scrollIntoView({ block: 'start' });
+    }
+  }, [notice]);
 
   const refresh = () => {
     Promise.all([
@@ -56,11 +75,6 @@ export default function ShareModal({ trip, onClose }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trip.id]);
 
-  useEffect(() => {
-    const onKey = (e) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
 
   const submitInvite = async (e) => {
     e.preventDefault();
@@ -104,15 +118,26 @@ export default function ShareModal({ trip, onClose }) {
     }
   };
 
-  const doCreateLink = async () => {
+  function editLink(link) {
+    setEditing(link?.token ?? null);
+    setSelected(link ? link.presentation?.sections ?? legacySections : presets.friends);
+    setLabel(link?.label ?? '');
+    setPresenter(link?.presentation?.presenter ?? '');
+    setMessage(link?.presentation?.message ?? '');
+    setNotice('');
+  }
+
+  const doSaveLink = async () => {
     setActionError(false);
+    setNotice('');
     setCreatingLink(true);
     try {
-      await createShareLink(trip.id, label);
-      setLabel("");
-      refresh();
-    } catch {
-      setActionError(true);
+      const saved = await saveShareLink(trip.id, label, presentation, editing);
+      setLinks(prev => [saved, ...prev.filter(l => l.token !== saved.token)]);
+      editLink(null);
+      setNotice(editing ? 'share.saved' : 'share.created');
+    } catch (err) {
+      setNotice(['PGRST204', '42703'].includes(err?.code) ? 'share.setup' : 'share.actionError');
     } finally {
       setCreatingLink(false);
     }
@@ -123,7 +148,9 @@ export default function ShareModal({ trip, onClose }) {
     setActionError(false);
     try {
       await revokeShareLink(token);
-      refresh();
+      if (editing === token) editLink(null);
+      setNotice('');
+      setLinks(prev => prev.filter(link => link.token !== token));
     } catch {
       setActionError(true);
     }
@@ -144,55 +171,55 @@ export default function ShareModal({ trip, onClose }) {
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[1000] grid place-items-center bg-scrim p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label={t("nav.share")}
-      onClick={onClose}
-    >
-      <div
-        className="flex max-h-full w-full max-w-md flex-col overflow-hidden rounded-card bg-surface"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between gap-4 border-b border-line px-4 py-3">
+    <Sheet wide label={t('nav.share')} onClose={onClose}>
+      {close => <>
+        <div className="flex items-center justify-between gap-4 bg-accent-soft p-6">
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-fg">
+            <p className="display text-2xl font-medium text-fg">
               {t("nav.share")}
             </p>
-            <p className="truncate text-xs text-muted">{t("share.subtitle")}</p>
+            <p className="mt-1 hidden text-sm text-muted lg:block">{t("share.subtitle")}</p>
           </div>
           <button
             type="button"
             className="btn-ghost !px-2"
-            onClick={onClose}
+            onClick={close}
             aria-label={t("share.close")}
           >
             <X size={18} />
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-4">
+        <div className="flex shrink-0 gap-2 border-b border-line px-4 py-2">
+          {[false, true].map(edit => (
+            <button key={String(edit)} type="button" aria-pressed={editors === edit}
+              className={`btn-ghost ${editors === edit ? 'is-selected' : ''}`}
+              onClick={() => setEditors(edit)}>{t(edit ? 'share.inviteLabel' : 'share.linkTitle')}</button>
+          ))}
+        </div>
+        <div key={String(editors)} className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5 lg:p-6">
           {loadError && (
-            <p role="alert" className="text-sm text-accent">
+            <p role="alert" className="text-sm text-danger">
               {t("share.loadError")}
             </p>
           )}
           {actionError && (
-            <p role="alert" className="text-sm text-accent">
+            <p role="alert" className="text-sm text-danger">
               {t("share.actionError")}
             </p>
           )}
 
           {/* Editor invites */}
-          <section>
-            <h3 className="mb-2 text-sm font-semibold text-fg">
+          {editors ? <section>
+            <h3 className="mb-2 text-sm font-medium text-fg">
               {t("share.inviteLabel")}
             </h3>
             <form onSubmit={submitInvite} noValidate className="flex gap-2">
               <input
                 type="email"
                 inputMode="email"
+                dir="ltr"
+                aria-label={t('share.emailPlaceholder')}
                 autoComplete="email"
                 className="field flex-1"
                 placeholder={t("share.emailPlaceholder")}
@@ -215,17 +242,17 @@ export default function ShareModal({ trip, onClose }) {
               </button>
             </form>
             {inviteState === "error" && (
-              <p role="alert" className="mt-1.5 text-xs text-accent">
+              <p role="alert" className="mt-2 text-xs text-danger">
                 {looksLikeEmail(email)
                   ? t("share.inviteError")
                   : t("auth.invalidEmail")}
               </p>
             )}
             {inviteState === "added" && (
-              <p className="mt-1.5 text-xs text-accent">{t("share.invited")}</p>
+              <p className="mt-2 text-xs text-positive">{t("share.invited")}</p>
             )}
             {inviteState === "pending" && (
-              <p className="mt-1.5 text-xs text-accent">
+              <p className="mt-2 text-xs text-muted">
                 {t(
                   emailSent
                     ? "share.invitePending"
@@ -248,7 +275,7 @@ export default function ShareModal({ trip, onClose }) {
                   <span className="min-w-0 truncate text-fg">
                     {c.email}
                     {c.status !== "accepted" && (
-                      <span className="ms-2 rounded-full bg-accent-soft px-2 py-0.5 text-[0.65rem] font-medium text-fg">
+                      <span className="ms-2 rounded border border-line px-1 text-2xs text-muted">
                         {t("share.awaitingAccept")}
                       </span>
                     )}
@@ -272,7 +299,7 @@ export default function ShareModal({ trip, onClose }) {
                 >
                   <span className="min-w-0 truncate text-fg">
                     {p.email}
-                    <span className="ms-2 rounded-full bg-accent-soft px-2 py-0.5 text-[0.65rem] font-medium text-fg">
+                    <span className="ms-2 rounded border border-line px-1 text-2xs text-muted">
                       {t("share.pendingInvites")}
                     </span>
                   </span>
@@ -287,47 +314,42 @@ export default function ShareModal({ trip, onClose }) {
                 </li>
               ))}
             </ul>
-          </section>
-
-          <div className="border-t border-line" />
-
-          {/* View-only links */}
-          <section>
-            <h3 className="mb-1 text-sm font-semibold text-fg">
-              {t("share.linkTitle")}
-            </h3>
-            <p className="mb-2 text-xs text-muted">{t("share.linkHint")}</p>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                className="field flex-1"
-                placeholder={t("share.labelPlaceholder")}
-                value={label}
-                onChange={(e) => setLabel(e.target.value)}
-              />
-              <button
-                type="button"
-                className="btn-soft shrink-0"
-                onClick={doCreateLink}
-                disabled={creatingLink}
-              >
-                {creatingLink ? t("share.creatingLink") : t("share.createLink")}
-              </button>
-            </div>
-
-            <ul className="mt-3 space-y-1.5">
+          </section> : <section className="space-y-5">
+            <p className="text-sm text-muted">{t('share.linkHint')}</p>
+            <fieldset className="space-y-4" disabled={creatingLink}>
+              <SectionPicker value={selected} onChange={setSelected} />
+              <div className="grid gap-3 lg:grid-cols-2">
+                <label className="text-sm">{t('share.presenter')}
+                  <input className="field mt-1" dir="auto" maxLength={80} value={presenter} onChange={e => setPresenter(e.target.value)} />
+                </label>
+                <label className="text-sm">{t('share.labelPlaceholder')}
+                  <input className="field mt-1" dir="auto" maxLength={100} value={label} onChange={e => setLabel(e.target.value)} />
+                </label>
+              </div>
+              <label className="block text-sm">{t('share.message')}
+                <textarea className="field mt-1" dir="auto" rows={2} maxLength={800} value={message} onChange={e => setMessage(e.target.value)} />
+              </label>
+            </fieldset>
+            <ul className="space-y-2" ref={linkList}>
               {links.length === 0 && (
                 <li className="text-xs text-muted">{t("share.noLinks")}</li>
               )}
               {links.map((l) => (
                 <li
                   key={l.token}
-                  className="flex items-center justify-between gap-2 rounded-lg bg-raised px-3 py-2 text-sm"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-raised px-3 py-2 text-sm"
                 >
-                  <span className="min-w-0 truncate text-fg">
-                    {l.label || t("share.linkTitle")}
-                  </span>
+                  <div className="min-w-0 flex-1 basis-48">
+                    <p className="truncate font-medium">{l.label || l.presentation?.presenter || t('share.linkTitle')}</p>
+                    <p className="text-xs text-muted">{l.presentation?.sections
+                      ? l.presentation.sections.map(id => t(id === 'photos' ? 'sections.publicPhotos' : `sections.${id}`)).join(' · ') || t('share.onlyTitle')
+                      : t('share.legacy')}</p>
+                  </div>
                   <span className="flex shrink-0 items-center gap-1">
+                    <button type="button" className="icon-btn" disabled={creatingLink} onClick={event => {
+                      editLink(l);
+                      event.currentTarget.closest('section').scrollIntoView({ block: 'start' });
+                    }} title={t('share.edit')} aria-label={t('share.edit')}><Pencil size={15} /></button>
                     <button
                       type="button"
                       className="btn-ghost !px-2 !py-1 text-xs"
@@ -335,14 +357,16 @@ export default function ShareModal({ trip, onClose }) {
                       aria-label={t("share.copyLink")}
                     >
                       {copiedToken === l.token ? (
-                        <Check size={13} className="text-accent" />
+                        <Check size={14} className="text-positive" />
                       ) : (
                         <Copy size={13} />
                       )}
+                      {t(copiedToken === l.token ? 'share.linkCopied' : 'share.copyLink')}
                     </button>
                     <button
                       type="button"
                       className="btn-ghost !px-2 !py-1 text-xs"
+                      disabled={creatingLink}
                       onClick={() => doRevokeLink(l.token)}
                       aria-label={t("share.revokeLink")}
                     >
@@ -352,9 +376,28 @@ export default function ShareModal({ trip, onClose }) {
                 </li>
               ))}
             </ul>
-          </section>
+          </section>}
         </div>
-      </div>
-    </div>
+        {!editors && <footer className="shrink-0 border-t border-line p-4">
+          {notice && <p role="status" className={`mb-2 text-sm ${['share.saved','share.created'].includes(notice) ? 'text-positive' : 'text-danger'}`}>{t(notice)}</p>}
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {editing && <button type="button" disabled={creatingLink} className="btn-ghost" onClick={() => editLink(null)}>{t('agent.confirm.cancel')}</button>}
+            <button type="button" className="btn-soft" onClick={() => setPreview(true)}><Eye size={16} />{t('share.preview')}</button>
+            <button type="button" className="btn-primary" onClick={doSaveLink} disabled={creatingLink}>
+              {t(creatingLink ? (editing ? 'share.saving' : 'share.creatingLink') : editing ? 'share.save' : 'share.createLink')}
+            </button>
+          </div>
+        </footer>}
+        {preview && <Sheet wide label={t('share.preview')} onClose={() => setPreview(false)}>
+          {dismiss => <>
+            <header className="flex shrink-0 items-center justify-between border-b border-line px-5 py-2">
+              <h3>{t('share.preview')}</h3>
+              <button type="button" className="icon-btn" aria-label={t('docs.closePreview')} onClick={dismiss}><X size={18} /></button>
+            </header>
+            <div className="min-h-0 overflow-auto bg-canvas"><TripPresentation trip={trip} presentation={presentation} preview /></div>
+          </>}
+        </Sheet>}
+      </>}
+    </Sheet>
   );
 }

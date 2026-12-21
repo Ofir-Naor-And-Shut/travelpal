@@ -45,11 +45,11 @@ export default function AttractionLeg({ dayKeyValue, from, suggestedKm }) {
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           className="ms-[3px] inline-flex items-center gap-1.5 rounded-full border bg-surface px-2.5 py-0.5
-                     text-[11px] font-medium transition hover:shadow-sm
+                     text-2xs font-medium transition-colors hover:bg-raised
                      focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          style={{ borderColor: `${color}66`, color }}
+          style={{ borderColor: `${color}66`, color: 'var(--c-muted)' }}
         >
-          <TransportIcon mode={leg.mode} size={12} strokeWidth={2.4} />
+          <TransportIcon mode={leg.mode} size={12} />
           <span className="tabular">
             {summary.length ? summary.join(" · ") : t("attractions.addRoute")}
           </span>
@@ -57,9 +57,9 @@ export default function AttractionLeg({ dayKeyValue, from, suggestedKm }) {
       </div>
 
       {open && (
-        <div className="mb-2 ms-6 max-w-md rounded-lg border border-line bg-raised p-2.5">
+        <div className="mb-2 ms-6 max-w-md rounded-lg border border-line bg-raised p-3">
           <div className="grid grid-cols-3 gap-2">
-            <label className="text-[11px] font-medium text-muted">
+            <label className="text-xs text-muted">
               {t("transport.mode")}
               <select
                 className="field mt-1 !py-1 !text-xs"
@@ -84,7 +84,7 @@ export default function AttractionLeg({ dayKeyValue, from, suggestedKm }) {
               </select>
             </label>
 
-            <label className="text-[11px] font-medium text-muted">
+            <label className="text-xs text-muted">
               {t("transport.duration")}
               <DurationInputs
                 minutes={leg.durationMin}
@@ -94,7 +94,7 @@ export default function AttractionLeg({ dayKeyValue, from, suggestedKm }) {
               />
             </label>
 
-            <label className="text-[11px] font-medium text-muted">
+            <label className="text-xs text-muted">
               {t("transport.distance")}
               <input
                 type="number"
@@ -115,7 +115,7 @@ export default function AttractionLeg({ dayKeyValue, from, suggestedKm }) {
           {suggestedKm > 0 && (
             <button
               type="button"
-              className="mt-2 text-[11px] font-medium text-muted underline underline-offset-2 hover:text-fg"
+              className="mt-2 text-xs text-muted underline underline-offset-2 hover:text-fg"
               onClick={() =>
                 setAttractionLeg(dayKeyValue, from.id, {
                   distanceKm: suggestedKm,

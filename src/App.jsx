@@ -7,8 +7,12 @@ import {
   useState,
 } from "react";
 import { Map as MapIcon } from "lucide-react";
+import { animate, motion, MotionConfig, useReducedMotion } from 'framer-motion';
+import Wordmark from "./components/Wordmark.jsx";
+import Skeleton from './components/Skeleton.jsx';
 import TabNav from "./components/TabNav.jsx";
 import TripHeader from "./components/TripHeader.jsx";
+import AgentChat from "./components/AgentChat.jsx";
 import PlanView from "./components/PlanView.jsx";
 import ItineraryView from "./components/ItineraryView.jsx";
 import BudgetView from "./components/BudgetView.jsx";
@@ -18,6 +22,7 @@ import ResizeHandle from "./components/ResizeHandle.jsx";
 import AuthScreen from "./components/AuthScreen.jsx";
 import SetPasswordScreen from "./components/SetPasswordScreen.jsx";
 import TripPicker from "./components/TripPicker.jsx";
+import { CurrencyAccess } from './components/CurrencyAccess.jsx';
 import SharedTripView from "./components/SharedTripView.jsx";
 import PhotoLightbox from "./components/PhotoLightbox.jsx";
 import TourGuide from "./components/TourGuide.jsx";
@@ -25,6 +30,7 @@ import {
   effectiveLastStop,
   getTripRegistry,
   isPlaced,
+  watchRates,
   switchTrip,
   tripDays,
   tripStats,
@@ -59,11 +65,23 @@ const MIN_CONTENT_PX = 420;
  * preview can open from any screen.
  */
 export default function App() {
+  const reduced = useReducedMotion();
+  useEffect(() => {
+    if (reduced) return;
+    // Delegate to include dynamically inserted rows and portalled controls.
+    function feedback(event) {
+      const button = event.target.closest('button:enabled');
+      if (!button || event.button !== 0) return;
+      animate(button, {scale: [1, .97, 1]}, {duration: .15, ease: 'easeOut'});
+    }
+    document.addEventListener('pointerdown', feedback);
+    return () => document.removeEventListener('pointerdown', feedback);
+  }, [reduced]);
   return (
-    <>
+    <MotionConfig reducedMotion="user" transition={{ duration: reduced ? 0 : .22, ease: [.22, 1, .36, 1] }}>
       <AppScreens />
       <PhotoLightbox />
-    </>
+    </MotionConfig>
   );
 }
 
@@ -92,8 +110,19 @@ function AppScreens() {
   const tripsReady = useTripsReady();
   const routeTripId = useRouteTripId();
   const shareToken = useShareToken();
+  const online = useOnline();
   const [inEditor, setInEditor] = useState(false);
   const hadSessionRef = useRef(Boolean(session));
+
+  const showSplash =
+    hasSupabase && (!ready || ((session || localOnly) && !tripsReady));
+  const showAuth = hasSupabase && !session && !localOnly;
+  // A traveler can go offline on the picker, before opening their first trip.
+  // Retry a failed preload on reconnect or editor entry; imports are cached.
+  const canExport = !shareToken && !passwordRecovery && !showSplash && !showAuth;
+  useEffect(() => {
+    if (online && canExport) void import('./lib/exportPdf.js').catch(() => {});
+  }, [online, canExport, inEditor]);
 
   // Signing out (session gone) drops back to the gate, so a later sign-in lands
   // on the picker rather than jumping straight into the last-open editor. Only
@@ -133,22 +162,17 @@ function AppScreens() {
 
   if (passwordRecovery) return <SetPasswordScreen />;
 
-  const showSplash =
-    hasSupabase && (!ready || ((session || localOnly) && !tripsReady));
-
   // Wait for the initial session check, and then for the real trip data, so
   // we don't flash the sign-in screen or the placeholder demo trip.
   if (showSplash) {
     return (
       <div className="grid min-h-full place-items-center bg-canvas">
-        <span className="animate-pulse text-3xl" aria-hidden>
-          🌍
-        </span>
+        <div className="grid justify-items-center gap-4"><Wordmark /><Skeleton className="h-1 w-32" /></div>
       </div>
     );
   }
 
-  if (hasSupabase && !session && !localOnly) return <AuthScreen />;
+  if (showAuth) return <AuthScreen />;
 
   if (!inEditor) {
     return (
@@ -163,6 +187,7 @@ function AppScreens() {
 
   return (
     <TripEditor
+      online={online}
       onBackToTrips={() => {
         clearRouteTrip();
         setInEditor(false);
@@ -171,13 +196,21 @@ function AppScreens() {
   );
 }
 
-function TripEditor({ onBackToTrips }) {
+function TripEditor({ onBackToTrips, online }) {
+  const { session } = useSession();
+  const localOnly = useLocalOnly();
+  const signedIn = Boolean(session?.user && !localOnly);
+  const [assisting, setAssisting] = useState(false);
+  const reduce = useReducedMotion();
   const trip = useTrip();
   const { t, rtl } = useI18n();
   const cloudMode = useCloudMode();
-  const online = useOnline();
   const readOnly = cloudMode && !online;
   const [view, setView] = useState("plan");
+
+  useEffect(() => {
+    if (signedIn && online) return watchRates(trip.id);
+  }, [trip.id, online, signedIn]);
 
   // Keep the URL pointed at whichever trip is actually active, so switching
   // trips from the in-editor switcher (not just the picker) still leaves a
@@ -193,6 +226,13 @@ function TripEditor({ onBackToTrips }) {
 
   const [activeId, setActiveId] = useState(null);
   const [mapOpen, setMapOpen] = useState(false);
+  useEffect(() => {
+    if (!mapOpen) return;
+    const desktop = window.matchMedia('(min-width: 64rem)');
+    const dock = () => { if (desktop.matches) setMapOpen(false); };
+    desktop.addEventListener('change', dock);
+    return () => desktop.removeEventListener('change', dock);
+  }, [mapOpen]);
   // Set when a destination is double-clicked; cleared once the day scrolls in.
   const [focusDestId, setFocusDestId] = useState(null);
   const [openDayKey, setOpenDayKey] = useState(null);
@@ -208,6 +248,7 @@ function TripEditor({ onBackToTrips }) {
   const [detailsDestId, setDetailsDestId] = useState(null);
 
   const openDetailsFor = useCallback((destId) => {
+    setMapOpen(false);
     setDetailsDestId(destId);
     setView("details");
   }, []);
@@ -339,9 +380,10 @@ function TripEditor({ onBackToTrips }) {
   }, [view, openDayKey, days]);
 
   return (
+    <CurrencyAccess signedIn={signedIn} form={<AuthScreen embedded />}>
     <div className="flex h-full flex-col">
       {readOnly && (
-        <p className="shrink-0 bg-accent-soft px-4 py-2 text-center text-xs font-medium text-fg">
+        <p className="shrink-0 border-b border-line bg-raised px-4 py-2 text-center text-xs font-medium text-fg">
           {t("offline.banner")}
         </p>
       )}
@@ -351,12 +393,18 @@ function TripEditor({ onBackToTrips }) {
           dragging ? "cursor-col-resize select-none" : ""
         } ${readOnly ? "pointer-events-none select-none opacity-90" : ""}`}
       >
-        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface">
-          <TripHeader trip={trip} stats={stats} onBackToTrips={onBackToTrips} />
+        <main inert={mapOpen || undefined} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-canvas">
+          <TripHeader trip={trip} stats={stats} onBackToTrips={onBackToTrips}
+            assisting={assisting} onAssistantChange={setAssisting} />
 
-          {!mapOpen && <TabNav active={view} onChange={setView} />}
+          {!mapOpen && <TabNav active={view} onChange={setView}>
+            {showMap && <button type="button" data-tour="map-button" aria-label={t('map.label')} title={t('map.label')}
+              className="grid shrink-0 place-items-center rounded-full bg-accent-soft text-accent-ink lg:hidden" onClick={() => setMapOpen(true)}>
+              <MapIcon size={19} />
+            </button>}
+          </TabNav>}
 
-          <div className="min-h-0 flex-1 overflow-y-auto">
+          <motion.div key={view} initial={reduce ? false : {opacity:0, x:rtl ? -8 : 8}} animate={{opacity:1,x:0}} className="min-h-0 flex-1 overflow-y-auto">
             {view === "plan" && (
               <PlanView
                 trip={trip}
@@ -390,7 +438,11 @@ function TripEditor({ onBackToTrips }) {
               />
             )}
             {view === "discover" && <Placeholder />}
-          </div>
+          </motion.div>
+          {hasSupabase && (
+            <AgentChat key={`${session?.user.id}:${trip.id}`} open={assisting}
+              canPlan={Boolean(session && cloudMode)} onClose={() => setAssisting(false)} />
+          )}
         </main>
 
         {showMap && (
@@ -429,30 +481,22 @@ function TripEditor({ onBackToTrips }) {
           </aside>
         )}
 
-        {showMap && !mapOpen && (
-          <button
-            type="button"
-            data-tour="map-button"
-            className="btn-primary absolute bottom-4 end-4 z-[800] shadow-lg lg:hidden"
-            onClick={() => setMapOpen(true)}
-          >
-            <MapIcon size={16} /> {t("map.label")}
-          </button>
-        )}
       </div>
 
       <TourGuide name="editor" steps={EDITOR_TOUR} onNavigate={setView} />
     </div>
+    </CurrencyAccess>
   );
 }
 
 function Placeholder() {
   const { t } = useI18n();
   return (
-    <div className="mx-auto max-w-md px-8 py-20 text-center">
-      <h2 className="text-lg font-semibold">{t("nav.discover")}</h2>
+    <div className="empty-panel mx-auto mt-8 max-w-lg">
+      <MapIcon size={36} aria-hidden />
+      <h2 className="display text-3xl font-medium">{t("nav.discover")}</h2>
       <p className="mt-1 text-sm text-muted">{t("discover.body")}</p>
-      <p className="mt-4 inline-block rounded-full bg-accent-soft px-3 py-1 text-xs font-medium text-fg">
+      <p className="mt-4 inline-block rounded-md border border-line px-2 py-0.5 text-xs text-muted">
         {t("misc.comingNext")}
       </p>
     </div>

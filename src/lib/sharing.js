@@ -123,7 +123,9 @@ export async function listShareLinks(tripId) {
   assertSupabase();
   const { data, error } = await supabase
     .from("trip_share_links")
-    .select("token, label, created_at")
+    // Old installations don't yet have presentation. Still let owners list
+    // and revoke those links; writes below require the new column.
+    .select('*')
     .eq("trip_id", tripId)
     .is("revoked_at", null)
     .order("created_at", { ascending: false });
@@ -133,18 +135,14 @@ export async function listShareLinks(tripId) {
 
 /** `label` is just a note for the owner (e.g. who a link was sent to) — it
  *  never gates access, the token alone does. */
-export async function createShareLink(tripId, label) {
+export async function saveShareLink(tripId, label, presentation, token) {
   assertSupabase();
-  const createdBy = getSession()?.user.id;
-  const { data, error } = await supabase
-    .from("trip_share_links")
-    .insert({
-      trip_id: tripId,
-      label: label?.trim() || null,
-      created_by: createdBy,
-    })
-    .select("token, label, created_at")
-    .single();
+  const values = { label: label.trim() || null, presentation };
+  const table = supabase.from('trip_share_links');
+  const query = token
+    ? table.update(values).eq('token', token).eq('trip_id', tripId).is('revoked_at', null)
+    : table.insert({ ...values, trip_id: tripId, created_by: getSession()?.user.id });
+  const { data, error } = await query.select('token, label, presentation, created_at').single();
   if (error) throw error;
   return data;
 }

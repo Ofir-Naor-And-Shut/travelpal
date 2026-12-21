@@ -2,32 +2,27 @@ import {
   Compass,
   FolderOpen,
   MapPinned,
-  PlayCircle,
+  CalendarDays,
   Wallet,
 } from "lucide-react";
 import { useI18n } from "../lib/i18n.js";
+import { motion } from 'framer-motion';
 
 const VIEWS = [
   { id: "plan", key: "nav.plan", icon: MapPinned },
-  { id: "view", key: "nav.view", icon: PlayCircle },
+  { id: "view", key: "nav.view", icon: CalendarDays },
   { id: "details", key: "nav.details", icon: FolderOpen },
   { id: "budget", key: "nav.budget", icon: Wallet },
   { id: "discover", key: "nav.discover", icon: Compass },
 ];
 
-/**
- * Slim, flat tab strip docked directly under the header — a plain row of
- * buttons, not a floating pill. All labels show at desktop width; below `lg`
- * the row collapses so only the active tab keeps its name (others icon-only),
- * to stay compact on a phone.
- */
-export default function TabNav({ active, onChange }) {
+export default function TabNav({ active, onChange, children }) {
   const { t } = useI18n();
 
   return (
     <nav
       aria-label={t("nav.main")}
-      className="flex shrink-0 gap-1 border-b border-line bg-surface px-2 py-1"
+      className="@container z-30 order-last mx-2 mb-[max(.5rem,env(safe-area-inset-bottom))] flex shrink-0 items-center justify-around gap-0.5 overflow-x-auto rounded-full border border-line bg-surface/95 p-1.5 shadow-md backdrop-blur-md lg:order-none lg:m-0 lg:justify-start lg:gap-1 lg:rounded-none lg:border-x-0 lg:border-t-0 lg:bg-surface lg:px-5 lg:shadow-none"
     >
       {VIEWS.map(({ id, key, icon: Icon }) => {
         const isActive = active === id;
@@ -41,20 +36,18 @@ export default function TabNav({ active, onChange }) {
             onClick={() => onChange(id)}
             aria-current={isActive ? "page" : undefined}
             title={label}
-            className={`flex items-center gap-1.5 border-b-2 px-2 py-1.5 text-xs font-medium transition-colors
-              focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-                isActive
-                  ? "border-accent text-accent"
-                  : "border-transparent text-muted hover:text-fg"
-              }`}
+            aria-label={label}
+            className={`relative isolate flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-2 text-xs font-semibold lg:h-10 lg:px-3 lg:text-sm ${isActive ? 'text-on-accent' : 'text-muted hover:bg-raised'}`}
           >
-            <Icon size={16} strokeWidth={2.1} className="shrink-0" />
-            <span className={isActive ? "inline" : "hidden lg:inline"}>
+            {isActive && <motion.span layoutId="navigation" className="pointer-events-none absolute inset-0 -z-10 rounded-full bg-accent" />}
+            <Icon size={18} />
+            <span className={isActive ? "inline" : "hidden @[540px]:inline"}>
               {label}
             </span>
           </button>
         );
       })}
+      {children}
     </nav>
   );
 }
