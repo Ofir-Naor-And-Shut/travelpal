@@ -7,14 +7,14 @@ evidence separately. Do not mark a hosted check complete based on local tests.
 
 ## Resume here
 
-1. `TravelPal-Staging` (eu-west-1) created and confirmed healthy. Add its publishable
-   key locally as described in `OPERATIONS.md` under Isolated staging, then use
-   `npm run dev:staging` (port 5187). Local target verified with a synthetic key.
-   Hosted schema and login still unverified. Obtain approval
-   before applying SQL or deploying. Test with synthetic accounts and files only.
-   Verify `supabase/schema.sql` including selective sharing, invitations and Storage
-   before releasing the matching client. Old and new clients need a coordinated
-   rollout: older clients will not show pending invites under the new policies.
+1. `TravelPal-Staging` (eu-west-1) initialized with owner approval on 2026-12-21
+   using `supabase/schema.sql` at `52be20f`. Verified the staging client target,
+   Auth settings response and empty-result share RPC with the saved public key.
+   Run `npm run dev:staging` (port 5187). Next: signed-in role, invitation, link
+   and Storage tests with synthetic accounts and files. No accounts were created
+   during setup. Approval covered staging initialization only. Keep the regular
+   CLI link separate; coordinate any future production rollout because older
+   clients will not show pending invitations under the new policies.
 2. In parallel, connect the P0-04 private attachment schema to uploads, including private metadata, explicit
    share-with-editors control, scoped device caches and English/Hebrew UI. Decide
    how to handle existing uploads with the owner before migrating any data.
@@ -49,10 +49,10 @@ evidence separately. Do not mark a hosted check complete based on local tests.
 
 | ID | Requirement | Evidence / remaining work |
 | --- | --- | --- |
-| P0-01 | Database and Storage policies | Local schema tested; confirm deployed policies and private bucket independently. |
+| P0-01 | Database and Storage policies | Staging: RLS enabled on all five app tables and storage.objects, 14 app and 7 Storage policies. Both buckets private, 25 MiB limit. Hosted role tests and production checks pending. |
 | P0-02 | Permission matrix | `test/permissions.test.js` runs actual SQL in memory using PGlite with simulated Supabase auth and storage interfaces. Test hosted flows and admin role in staging. |
-| P0-03 | Selective sharing | Local presentation and revocation tested. Confirm deployed upgrade, legacy links, optional budget and flights. |
-| P0-04 | Document privacy | New `trip_attachments` metadata and `trip-attachments` bucket policies tested locally, including share and unshare. Finish UI, cache isolation, validation, cleanup and hosted verification. |
+| P0-03 | Selective sharing | Local presentation and revocation tested. Staging RPC returned HTTP 200 and null for an unused synthetic link. Test real fixture links, revocation, legacy links, optional budget and flights. |
+| P0-04 | Document privacy | New `trip_attachments` metadata and `trip-attachments` policies tested locally, including share and unshare. Staging verified default shared=false and PDF/JPEG/PNG bucket settings. Finish UI, cache isolation, validation, cleanup and signed-in hosted tests. |
 | P0-05 | Offline isolation | Account-keyed trip downloads, sign-out and account switch tests in `test/store.sync.test.js`. File caches and clear control remain. |
 | P0-06 | Email and recovery | Configure sender domain and SMTP; verify confirmation, reset, invitation delivery. |
 | P0-07 | Authentication | Confirm redirects, password settings, email confirmation, admin MFA and Google publishing or hide Google. |
@@ -61,7 +61,7 @@ evidence separately. Do not mark a hosted check complete based on local tests.
 | P0-10 | Privacy and deletion | Publish retention and privacy terms, implement account deletion and complete export. |
 | P0-11 | Hosting | Confirm domain, HTTPS, headers, allowed origins and production redirects. |
 | P0-12 | Recovery | Separate database and file backups, document and exercise a synthetic restore. |
-| P0-13 | GitHub | Branch published. [First GitHub checks](https://github.com/Ofir-Naor-And-Shut/travelpal/actions/runs/50807585188) passed for `743e2ed`. Confirm security updates and required checks. |
+| P0-13 | GitHub | Branch published. [GitHub checks](https://github.com/Ofir-Naor-And-Shut/travelpal/actions/runs/50807880244) passed for `52be20f`. Confirm security updates and required checks. |
 | P0-14 | AI and third parties | Minimize and disclose provider data, exclude private identifiers, documents and credentials; verify approvals. |
 
 Local checks: `npm test`, `npm run lint`, `npm run build`. Focused SQL check:
