@@ -124,12 +124,79 @@ export function makeSegment(partial = {}) {
 export const legOf = (dest) =>
   Array.isArray(dest?.transportOut) ? dest.transportOut : [];
 
-export function legTotals(dest) {
+// EUR reference rates from Frankfurter (ECB). A complete offline snapshot also
+// lets a traveller enter a foreign price before ever getting online.
+const offlineRates = {
+  date: '2026-12-18',
+  rates: { EUR: 1, USD: 1.0704, GBP: 0.83648, ILS: 3.5508, THB: 36.608, JPY: 172.87 },
+};
+
+// The ECB publication date can stand still over a weekend. Throttle by the
+// browser's last request instead, across trips, reloads and failed requests.
+const rateKey = 'project-travel:exchange';
+const rateInterval = 24 * 60 * 60 * 1000;
+let rateCache = { checkedAt: 0, exchange: offlineRates };
+let pendingRates;
+
+function validQuote({ date, rates } = {}) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) && rates?.EUR === 1 &&
+    CURRENCIES.every(({ code }) => Number.isFinite(rates[code]) && rates[code] > 0);
+}
+
+function readRates() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(rateKey));
+    if (saved?.checkedAt >= rateCache.checkedAt && saved.checkedAt <= Date.now() &&
+        validQuote(saved.exchange) && saved.exchange.date >= rateCache.exchange.date) rateCache = saved;
+  } catch { /* Storage unavailable: keep the in-memory quote. */ }
+  return rateCache;
+}
+
+function saveRates(cache) {
+  rateCache = cache;
+  try { localStorage.setItem(rateKey, JSON.stringify(cache)); } catch { /* Memory only. */ }
+}
+
+async function fetchDailyRates() {
+  const { checkedAt, exchange } = readRates();
+  const now = Date.now();
+  if (now - checkedAt < rateInterval) return;
+  saveRates({ checkedAt: now, exchange });
+  const response = await fetch('https://api.frankfurter.dev/v1/latest', { signal: AbortSignal.timeout(10000) });
+  if (!response.ok) return;
+  const { base, date, rates } = await response.json();
+  const quote = { date, rates: Object.fromEntries(CURRENCIES.map(({ code }) => [code, code === 'EUR' ? 1 : rates?.[code]])) };
+  if (base === 'EUR' && validQuote(quote) && date >= exchange.date) saveRates({ checkedAt: now, exchange: quote });
+}
+
+export async function refreshRates(tripId) {
+  pendingRates ??= fetchDailyRates().catch(() => {}).finally(() => { pendingRates = null; });
+  await pendingRates;
+  // Don't mark single-currency trips or unchanged quotes as new edits.
+  const { exchange } = rateCache;
+  if (state.id === tripId && state.exchange && exchange.date > state.exchange.date) updateTrip({ exchange });
+}
+
+export function startConversion() {
+  if (!state.exchange) updateTrip({ exchange: readRates().exchange });
+}
+
+export function expenseCost(trip, item) {
+  const amount = num(item?.cost);
+  if (!amount || !item.currency || item.currency === trip.currency) return amount;
+  const { rates } = trip.exchange ?? offlineRates;
+  // Round each line to the display currency's minor unit, just as it appears beside the field.
+  const scale = trip.currency === 'JPY' ? 1 : 100;
+  const minorUnits = amount * scale * rates[trip.currency] / rates[item.currency];
+  return Math.round(minorUnits + Number.EPSILON * minorUnits) / scale;
+}
+
+export function legTotals(dest, trip) {
   return legOf(dest).reduce(
     (acc, s) => ({
       durationMin: acc.durationMin + num(s.durationMin),
       distanceKm: acc.distanceKm + num(s.distanceKm),
-      cost: acc.cost + num(s.cost),
+      cost: acc.cost + expenseCost(trip, s),
     }),
     { durationMin: 0, distanceKm: 0, cost: 0 },
   );
@@ -1257,6 +1324,27 @@ export async function checkTripDownloaded(id = activeId) {
 /* -------------------------------------------------------------------------- */
 
 export function updateTrip(patch) {
+  if (patch.currency && patch.currency !== state.currency) {
+    // Legacy prices and agent-created costs implicitly used the old currency.
+    // Pin only priced items; blank fields should follow the new default.
+    const next = structuredClone(state);
+    function pin(item) {
+      if (item?.cost && !item.currency) item.currency = state.currency;
+    }
+    for (const stop of [next.origin, ...next.destinations]) {
+      pin(stop?.sleeping);
+      legOf(stop).forEach(pin);
+    }
+    for (const day of Object.values(next.days)) {
+      pin(day.accommodation);
+      day.attractions.forEach(pin);
+      day.reservations.forEach(pin);
+    }
+    next.generalExpenses.forEach(pin);
+    commit({ ...next, ...patch });
+    startConversion();
+    return;
+  }
   commit({ ...state, ...patch });
 }
 
@@ -2087,10 +2175,10 @@ function liveDayEntries(trip) {
  * both would inflate the budget.
  */
 export function sleepingCost(trip, dest) {
-  const nightly = num(dest.sleeping?.cost);
+  const nightly = expenseCost(trip, dest.sleeping);
   return Array.from({ length: dest.nights }, (_, n) => {
     const override = getDay(trip, dayKey(dest.id, n)).accommodation;
-    return override ? num(override.cost) : nightly;
+    return override ? expenseCost(trip, override) : nightly;
   }).reduce((sum, cost) => sum + cost, 0);
 }
 
@@ -2106,21 +2194,21 @@ export function tripStats(trip) {
     0,
   );
   const transport =
-    trip.destinations.reduce((sum, d) => sum + legTotals(d).cost, 0) +
-    (trip.origin ? legTotals(trip.origin).cost : 0);
+    trip.destinations.reduce((sum, d) => sum + legTotals(d, trip).cost, 0) +
+    (trip.origin ? legTotals(trip.origin, trip).cost : 0);
 
   const entries = liveDayEntries(trip);
   const attractions = entries.reduce(
-    (sum, day) => sum + day.attractions.reduce((s, a) => s + num(a.cost), 0),
+    (sum, day) => sum + day.attractions.reduce((s, a) => s + expenseCost(trip, a), 0),
     0,
   );
   const reservations = entries.reduce(
-    (sum, day) => sum + day.reservations.reduce((s, r) => s + num(r.cost), 0),
+    (sum, day) => sum + day.reservations.reduce((s, r) => s + expenseCost(trip, r), 0),
     0,
   );
 
   const general = (trip.generalExpenses ?? []).reduce(
-    (sum, e) => sum + num(e.cost),
+    (sum, e) => sum + expenseCost(trip, e),
     0,
   );
 
@@ -2159,12 +2247,12 @@ export function destinationCost(trip, dest) {
   ).reduce(
     (sum, day) =>
       sum +
-      day.attractions.reduce((s, a) => s + num(a.cost), 0) +
-      day.reservations.reduce((s, r) => s + num(r.cost), 0),
+      day.attractions.reduce((s, a) => s + expenseCost(trip, a), 0) +
+      day.reservations.reduce((s, r) => s + expenseCost(trip, r), 0),
     0,
   );
 
-  return sleepingCost(trip, dest) + legTotals(dest).cost + dayCosts;
+  return sleepingCost(trip, dest) + legTotals(dest, trip).cost + dayCosts;
 }
 
 export function num(value) {

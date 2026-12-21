@@ -26,7 +26,7 @@ import {
   formatDay,
   getDay,
   legOf,
-  num,
+  expenseCost,
   removeDayAccommodationDoc,
   removeDestDoc,
   removeGeneralExpense,
@@ -47,6 +47,7 @@ import {
   kindOf,
 } from "../lib/docs.js";
 import { formatMoney } from "../lib/money.js";
+import ExpenseField from './ExpenseField.jsx';
 import { useI18n } from "../lib/i18n.js";
 
 // Sentinel tab value for the trip-wide expenses sub-tab (not a destination id).
@@ -399,7 +400,7 @@ function DocsModal({ label, onClose, children }) {
 function GeneralExpensesPanel({ trip }) {
   const { t } = useI18n();
   const expenses = trip.generalExpenses ?? [];
-  const total = expenses.reduce((sum, e) => sum + num(e.cost), 0);
+  const total = expenses.reduce((sum, e) => sum + expenseCost(trip, e), 0);
 
   // Don't re-offer an example that's already been added by name.
   const taken = new Set(
@@ -452,7 +453,6 @@ function GeneralExpensesPanel({ trip }) {
               <GeneralExpenseRow
                 key={expense.id}
                 expense={expense}
-                currency={trip.currency}
               />
             ))
           )}
@@ -470,7 +470,7 @@ function GeneralExpensesPanel({ trip }) {
   );
 }
 
-function GeneralExpenseRow({ expense, currency }) {
+function GeneralExpenseRow({ expense }) {
   const { t } = useI18n();
 
   // Stable callbacks so the uploader doesn't re-run its effect on every render.
@@ -490,8 +490,8 @@ function GeneralExpenseRow({ expense, currency }) {
 
   return (
     <div className="rounded-lg border border-line bg-raised p-3">
-      <div className="flex items-end gap-2">
-        <label className="min-w-0 flex-1 text-xs text-muted">
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="min-w-0 flex-[2_1_12rem] text-xs text-muted">
           {t("details.generalName")}
           <input
             className="field mt-1 !py-1 !text-xs"
@@ -502,20 +502,8 @@ function GeneralExpenseRow({ expense, currency }) {
             }
           />
         </label>
-        <label className="w-24 shrink-0 text-xs text-muted">
-          {t("dayStay.cost")} ({currency})
-          <input
-            type="number"
-            min="0"
-            step="0.01"
-            className="field tabular mt-1 !py-1 !text-xs"
-            placeholder="0"
-            value={expense.cost || ""}
-            onChange={(e) =>
-              updateGeneralExpense(expense.id, { cost: num(e.target.value) })
-            }
-          />
-        </label>
+        <ExpenseField item={expense} className="flex-[1_1_11rem]"
+          onChange={patch => updateGeneralExpense(expense.id, patch)} />
         <button
           type="button"
           className="icon-btn"

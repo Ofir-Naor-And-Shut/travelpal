@@ -7,12 +7,12 @@ import {
   effectiveLastStop,
   getDay,
   legTotals,
-  num,
+  expenseCost,
   sleepingCost,
   destName,
 } from "../lib/store.js";
 import { formatMoney } from "../lib/money.js";
-import { useI18n } from "../lib/i18n.js";
+import { currentLocale, useI18n } from "../lib/i18n.js";
 
 const categoryIcons = { sleeping: Bed, transport: Route, attractions: Landmark, reservations: CalendarCheck, general: Receipt };
 
@@ -71,16 +71,22 @@ function categoryCosts(trip, dest) {
   );
   return {
     sleeping: sleepingCost(trip, dest),
-    transport: legTotals(dest).cost,
+    transport: legTotals(dest, trip).cost,
     attractions: days.reduce(
-      (s, day) => s + day.attractions.reduce((s2, a) => s2 + num(a.cost), 0),
+      (s, day) => s + day.attractions.reduce((s2, a) => s2 + expenseCost(trip, a), 0),
       0,
     ),
     reservations: days.reduce(
-      (s, day) => s + day.reservations.reduce((s2, r) => s2 + num(r.cost), 0),
+      (s, day) => s + day.reservations.reduce((s2, r) => s2 + expenseCost(trip, r), 0),
       0,
     ),
   };
+}
+
+function RateDetails({ trip }) {
+  const { t } = useI18n();
+  const date = new Date(`${trip.exchange.date}T00:00:00`).toLocaleDateString(currentLocale(), { dateStyle: 'medium' });
+  return <p className="mt-2 text-xs text-muted">{t('budget.rates', { date })}</p>;
 }
 
 export default function BudgetView({ trip, destinations, stats }) {
@@ -108,6 +114,7 @@ export default function BudgetView({ trip, destinations, stats }) {
             <p className="tabular mt-2 text-display font-medium text-accent">
               <Amount value={stats.total} currency={currency} />
             </p>
+            {trip.exchange && <RateDetails trip={trip} />}
           </div>
           <div className="tabular text-end text-sm text-muted">
             <span className="block text-base font-medium text-fg">
@@ -216,12 +223,12 @@ export default function BudgetView({ trip, destinations, stats }) {
                     </td>
                     <td className="px-4 py-3 text-end text-subtle">–</td>
                     <td className="px-4 py-3 text-end text-muted">
-                      {formatMoney(legTotals(trip.origin).cost, currency)}
+                      {formatMoney(legTotals(trip.origin, trip).cost, currency)}
                     </td>
                     <td className="px-4 py-3 text-end text-subtle">–</td>
                     <td className="px-4 py-3 text-end text-subtle">–</td>
                     <td className="px-6 py-3 text-end font-medium text-muted">
-                      {formatMoney(legTotals(trip.origin).cost, currency)}
+                      {formatMoney(legTotals(trip.origin, trip).cost, currency)}
                     </td>
                   </tr>
                 )}

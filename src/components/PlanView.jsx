@@ -91,7 +91,6 @@ export default function PlanView({
               <TransportLeg
                 from={trip.origin}
                 to={destinations[0]}
-                currency={trip.currency}
                 suggestedKm={distanceKm(trip.origin, destinations[0])}
               />
             </li>
@@ -130,7 +129,6 @@ export default function PlanView({
                     <TransportLeg
                       from={dest}
                       to={next}
-                      currency={trip.currency}
                       suggestedKm={distanceKm(dest, next)}
                     />
                   </li>
@@ -143,7 +141,6 @@ export default function PlanView({
               <TransportLeg
                 from={destinations[destinations.length - 1]}
                 to={lastStop}
-                currency={trip.currency}
                 suggestedKm={distanceKm(
                   destinations[destinations.length - 1],
                   lastStop,

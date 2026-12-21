@@ -4,7 +4,7 @@ import { format, isValid, parseISO } from 'date-fns';
 import { flightTickets } from './flightTickets.js';
 import { formatDuration } from './money.js';
 import {
-  destinationCost, destCountry, destName, effectiveLastStop, legOf, legTotals,
+  destinationCost, destCountry, destName, effectiveLastStop, expenseCost, legOf, legTotals,
   modeColor, tripDays, tripStats, withDates,
 } from './store.js';
 import { getSession, sessionEmail } from './auth.js';
@@ -121,7 +121,7 @@ export async function exportTripPdf(trip, selected = presets.full) {
   const last = effectiveLastStop(trip);
   const tickets = show('flights') ? flightTickets(trip, destinations) : [];
   const route = [
-    ...(show('transport') && trip.origin ? [['', place(trip.origin, t('budget.origin')), '–', '–', '–', onward(trip.origin), money(legTotals(trip.origin).cost)]] : []),
+    ...(show('transport') && trip.origin ? [['', place(trip.origin, t('budget.origin')), '–', '–', '–', onward(trip.origin), money(legTotals(trip.origin, trip).cost)]] : []),
     ...destinations.map((stop, i) => [
       String(i + 1), place(stop), String(stop.nights), date(stop.startDate, 'd MMM'),
       date(stop.endDate, 'd MMM'), onward(stop), money(destinationCost(trip, stop)),
@@ -303,7 +303,7 @@ export async function exportTripPdf(trip, selected = presets.full) {
     const fields = ['boarding', 'gate', 'seat'].filter(key => flight[key]);
     const summary = [ticket.durationMin && formatDuration(ticket.durationMin),
       ticket.distanceKm && `${ticket.distanceKm} ${t('unit.km')}`,
-      show('budget') && ticket.cost && money(ticket.cost)].filter(Boolean).join(' · ');
+      show('budget') && ticket.cost && money(expenseCost(trip, ticket))].filter(Boolean).join(' · ');
     const estimate = flightDate(flight.referenceDate);
     const endpoints = [origin.name || t('flight.departure'), destination.name || t('flight.arrival')];
     const names = endpoints.map(name => {

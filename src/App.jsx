@@ -29,6 +29,7 @@ import {
   effectiveLastStop,
   getTripRegistry,
   isPlaced,
+  refreshRates,
   switchTrip,
   tripDays,
   tripStats,
@@ -195,6 +196,10 @@ function TripEditor({ onBackToTrips }) {
   const online = useOnline();
   const readOnly = cloudMode && !online;
   const [view, setView] = useState("plan");
+
+  useEffect(() => {
+    if (online) void refreshRates(trip.id);
+  }, [trip.id, online]);
 
   // Keep the URL pointed at whichever trip is actually active, so switching
   // trips from the in-editor switcher (not just the picker) still leaves a

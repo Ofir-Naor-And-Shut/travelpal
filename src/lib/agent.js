@@ -99,7 +99,7 @@ const APP_CONTEXT = [
   "legs connect one stop to the next (plane, train, bus, car, ferry, walk);",
   "you can also set how the traveller moves between attractions within a day.",
   "There's a budget rollup, a map, and document storage — but you only touch",
-  "trips through your tools.",
+  "trips through your tools. Cost arguments are always in the trip currency.",
 ].join("\n");
 
 const VOICE =
@@ -784,7 +784,7 @@ async function handleUpdateAttraction({
     patch.name = newName.trim();
   if (typeof time === "string" && /^\d{1,2}:\d{2}$/.test(time))
     patch.time = time;
-  if (Number.isFinite(cost)) patch.cost = Math.max(0, cost);
+  if (Number.isFinite(cost)) Object.assign(patch, { cost: Math.max(0, cost), currency: trip.currency });
   if (typeof address === "string" && address.trim()) {
     patch.address = address.trim();
     // Re-pin from the new address so the attraction lands on the map.
@@ -859,7 +859,7 @@ function handleUpdateTransportLeg({
     patch.durationMin = Math.max(0, Math.round(durationMin));
   }
   if (Number.isFinite(distanceKm)) patch.distanceKm = Math.max(0, distanceKm);
-  if (Number.isFinite(cost)) patch.cost = Math.max(0, cost);
+  if (Number.isFinite(cost)) Object.assign(patch, { cost: Math.max(0, cost), currency: trip.currency });
 
   const haveStation =
     (typeof fromStation === "string" && fromStation.trim()) ||
@@ -952,7 +952,7 @@ function handleAddAccommodation({
       seen.add(idx);
       const key = dayKey(dest.id, idx);
       const patch = { name: name.trim() };
-      if (Number.isFinite(cost)) patch.cost = Math.max(0, cost);
+      if (Number.isFinite(cost)) Object.assign(patch, { cost: Math.max(0, cost), currency: trip.currency });
       if (typeof address === "string" && address.trim()) {
         patch.address = address.trim();
       }
@@ -967,7 +967,7 @@ function handleAddAccommodation({
 
   // The stop's default, applied to every night that doesn't override it.
   const sleeping = { ...dest.sleeping, name: name.trim() };
-  if (Number.isFinite(cost)) sleeping.cost = Math.max(0, cost);
+  if (Number.isFinite(cost)) Object.assign(sleeping, { cost: Math.max(0, cost), currency: trip.currency });
   if (typeof address === "string" && address.trim()) {
     sleeping.address = address.trim();
   }

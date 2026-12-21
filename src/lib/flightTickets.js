@@ -19,7 +19,7 @@ export function flightTickets(trip, stops) {
       origin: { name: segment.origin?.name || (index === 0 ? destName(from) : '') },
       destination: { name: segment.destination?.name || (index === segments.length - 1 ? destName(to) : '') },
       flight: { ...segment.flight, departureDate: flightDeparture(from, to, index) },
-      durationMin: segment.durationMin, distanceKm: segment.distanceKm, cost: segment.cost,
+      durationMin: segment.durationMin, distanceKm: segment.distanceKm, cost: segment.cost, currency: segment.currency,
     }]);
   });
 }

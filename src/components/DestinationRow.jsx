@@ -17,7 +17,6 @@ import {
   ensureDestinationNames,
   ensureDestinationPhoto,
   moveDestination,
-  num,
   removeDestDoc,
   removeDestination,
   setNights,
@@ -28,6 +27,7 @@ import DocumentsPanel from "./DocumentsPanel.jsx";
 import HotelSearchInput from "./HotelSearchInput.jsx";
 import { openLightbox } from "../lib/lightbox.js";
 import { useI18n } from "../lib/i18n.js";
+import ExpenseField from './ExpenseField.jsx';
 
 export default function DestinationRow({
   dest,
@@ -282,7 +282,7 @@ function DestinationAccommodation({ dest }) {
         {t("plan.accommodationHint")}
       </p>
 
-      <div className="mt-2 grid gap-2 sm:grid-cols-[2fr_1fr]">
+      <div className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-2">
         <label className="text-xs text-muted">
           {t("dayStay.name")}
           <HotelSearchInput
@@ -292,18 +292,7 @@ function DestinationAccommodation({ dest }) {
             lng={dest.lng}
           />
         </label>
-        <label className="text-xs text-muted">
-          {t("dayStay.cost")}
-          <input
-            type="number"
-            min="0"
-            step="0.01"
-            className="field tabular mt-1 !py-1 !text-xs"
-            placeholder="0"
-            value={sleeping.cost || ""}
-            onChange={(e) => patch({ cost: num(e.target.value) })}
-          />
-        </label>
+        <ExpenseField item={sleeping} onChange={patch} />
       </div>
 
       <label className="mt-2 block text-xs text-muted">

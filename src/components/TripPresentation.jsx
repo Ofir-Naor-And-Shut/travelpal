@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { addDays, format, parseISO } from 'date-fns';
 import { ArrowRight, Bed, CalendarDays, Ticket } from 'lucide-react';
 import { destCountry, destName, effectiveLastStop, formatDay, isPlaced, legOf, tripDays, tripStats, withDates } from '../lib/store.js';
-import { formatDuration, formatMoney } from '../lib/money.js';
+import { formatDuration, formatExpense, formatMoney } from '../lib/money.js';
 import { useI18n } from '../lib/i18n.js';
 import { legacySections, stayFor } from '../lib/tripSections.js';
 import { RouteMap } from './TripPreview.jsx';
@@ -31,7 +31,7 @@ function StayList({ days, price }) {
     const stay = stayFor(day);
     if (!stay?.name && !stay?.address) continue;
     const last = stays.at(-1);
-    const rate = price(stay.cost);
+    const rate = price(stay);
     if (last && last.dest === day.dest && last.end === day.nightIndex &&
         last.name === stay.name && last.address === stay.address && last.rate === rate) {
       last.end++;
@@ -77,7 +77,7 @@ function TransportList({ trip, stops, price }) {
             </div>
             <span className="tabular text-muted">{[
               segment.durationMin ? formatDuration(segment.durationMin) : '',
-              segment.distanceKm ? `${segment.distanceKm} ${t('unit.km')}` : '', price(segment.cost),
+              segment.distanceKm ? `${segment.distanceKm} ${t('unit.km')}` : '', price(segment),
             ].filter(Boolean).join(' · ')}</span>
           </li>)}
         </ol>
@@ -114,7 +114,7 @@ function DayList({ days, show, price }) {
                 {item.openingHours && <p className="text-sm text-muted">{t('shared.hours')}: <bdi>{item.openingHours}</bdi></p>}
                 {/^https?:\/\//i.test(item.website) && <a className="inline-flex min-h-11 items-center text-sm text-accent underline" href={item.website} target="_blank" rel="noreferrer">{t('shared.website')}</a>}
               </div>
-              <span className="tabular text-sm">{price(item.cost)}</span>
+              <span className="tabular text-sm">{price(item)}</span>
             </li>
           ))}
         </ul>
@@ -146,7 +146,7 @@ export default function TripPresentation({ trip, presentation, preview = false }
   const { t, dateLocale } = useI18n();
   const { sections = legacySections, presenter, message } = presentation ?? {};
   const show = id => sections.includes(id);
-  const price = amount => show('budget') && amount ? formatMoney(amount, trip.currency) : '';
+  const price = item => show('budget') && item.cost ? formatExpense(trip, item) : '';
   const stops = useMemo(() => withDates(trip), [trip]);
   const placed = useMemo(() => stops.map((stop, i) => ({ ...stop, routeNumber: i + 1 })).filter(isPlaced), [stops]);
   const days = useMemo(() => tripDays(trip, stops), [trip, stops]);
@@ -193,7 +193,7 @@ export default function TripPresentation({ trip, presentation, preview = false }
         {tickets.map((segment, i) => <li key={i} className="min-w-0">
           <FlightPass segment={segment} summary={[
             segment.durationMin ? formatDuration(segment.durationMin) : '',
-            segment.distanceKm ? `${segment.distanceKm} ${t('unit.km')}` : '', price(segment.cost),
+            segment.distanceKm ? `${segment.distanceKm} ${t('unit.km')}` : '', price(segment),
           ].filter(Boolean)} />
         </li>)}
       </ol>

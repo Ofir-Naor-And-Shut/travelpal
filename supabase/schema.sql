@@ -331,6 +331,15 @@ create policy trip_share_links_owner on public.trip_share_links
 -- created before the picker existed. Keep the original visible sections only.
 alter table public.trip_share_links add column if not exists presentation jsonb;
 
+-- Mirror expenseCost in the editor, including rounding each line before summing.
+create or replace function public.trip_expense_cost(item jsonb, target text, rates jsonb)
+returns numeric language sql immutable set search_path = pg_catalog, pg_temp as $$
+  select case when item->>'currency' is null or item->>'currency' = target then amount
+    else round(amount * (rates->>target)::numeric / (rates->>(item->>'currency'))::numeric,
+               case when target = 'JPY' then 0 else 2 end) end
+  from (select coalesce(nullif(item->>'cost','')::numeric, 0) as amount) price;
+$$;
+
 -- Project the current trip on each request. Never return the editor document,
 -- even to a signed-in viewer, and never accept section overrides from viewers.
 create or replace function public.get_trip_by_share_token(share_token uuid)
@@ -366,6 +375,8 @@ declare
   slot text;
   is_origin boolean;
   show_budget boolean;
+  target text;
+  rates jsonb;
   nights int;
   nightly numeric;
   lodging numeric := 0;
@@ -384,8 +395,16 @@ begin
                    when jsonb_typeof(settings->'sections') = 'array' then settings->'sections'
                    else '[]'::jsonb end;
   show_budget := sections ? 'budget';
+  if show_budget then
+    target := src->>'currency';
+    select jsonb_object_agg(key, value) into rates from jsonb_each(src#>'{exchange,rates}')
+      where key in ('EUR','USD','GBP','ILS','THB','JPY') and jsonb_typeof(value) = 'number';
+    if rates is not null then
+      result := jsonb_build_object('exchange', jsonb_build_object('rates', rates));
+    end if;
+  end if;
   if sections ? 'flights' then departure_day := nullif(src->>'startDate','')::date; end if;
-  result := jsonb_build_object(
+  result := coalesce(result, '{}'::jsonb) || jsonb_build_object(
     'title', src->>'title', 'startDate', src->>'startDate', 'endDate', src->>'endDate',
     'presentation', jsonb_build_object('sections', sections,
       'presenter', settings->>'presenter', 'message', settings->>'message'),
@@ -410,7 +429,7 @@ begin
         when 'array' then stop->'transportOut' when 'object' then jsonb_build_array(stop->'transportOut') else '[]'::jsonb end;
       for segment, hop in select value, ordinality from jsonb_array_elements(segments) with ordinality
       loop
-        if show_budget then travel := travel + coalesce(nullif(segment->>'cost','')::numeric, 0); end if;
+        if show_budget then travel := travel + public.trip_expense_cost(segment, target, rates); end if;
         -- Independent of the transport summary: old transport links never
         -- gain seat numbers. Derive dates here so ticket-only links don't
         -- need the rest of the itinerary or the underlying segment objects.
@@ -421,6 +440,7 @@ begin
             'destination', jsonb_build_object('name', coalesce(nullif(segment#>>'{destination,name}', ''), case when hop = jsonb_array_length(segments) then next_stop->>'name' end)),
             'durationMin', segment->'durationMin', 'distanceKm', segment->'distanceKm',
             'cost', case when show_budget then segment->'cost' end,
+            'currency', case when show_budget then segment->>'currency' end,
             'flight', jsonb_build_object(
               'airline', flight->>'airline', 'number', flight->>'number',
               'departureDate', coalesce(nullif(flight->>'departureDate',''), connection_day, to_char(departure_day,'YYYY-MM-DD')),
@@ -438,6 +458,7 @@ begin
             'origin', jsonb_build_object('name', segment#>>'{origin,name}'),
             'destination', jsonb_build_object('name', segment#>>'{destination,name}'),
             'distanceKm', segment->'distanceKm', 'durationMin', segment->'durationMin',
+            'currency', case when show_budget then segment->>'currency' end,
             'cost', case when show_budget then segment->'cost' end);
         end if;
       end loop;
@@ -461,13 +482,14 @@ begin
         'notes', case when sections ? 'notes' then stop->>'notes' end,
         'sleeping', case when sections ? 'stays' then jsonb_build_object(
           'name', stop#>>'{sleeping,name}', 'address', stop#>>'{sleeping,address}',
+          'currency', case when show_budget then stop#>>'{sleeping,currency}' end,
           'cost', case when show_budget then stop#>'{sleeping,cost}' end) end));
     end if;
 
     -- Only live days count. A night override replaces the stop's default.
     if not sections ?| array['itinerary','reservations','stays','budget'] then continue; end if;
     if show_budget then
-      nightly := coalesce(nullif(stop#>>'{sleeping,cost}','')::numeric, 0);
+      nightly := public.trip_expense_cost(stop->'sleeping', target, rates);
       lodging := lodging + nightly * nights;
     end if;
     for day_id, entry in select key, value from jsonb_each(coalesce(src->'days','{}'))
@@ -477,11 +499,12 @@ begin
       visible_day := '{}';
       if jsonb_typeof(entry->'accommodation') = 'object' then
         if show_budget then
-          lodging := lodging - nightly + coalesce(nullif(entry#>>'{accommodation,cost}','')::numeric, 0);
+          lodging := lodging - nightly + public.trip_expense_cost(entry->'accommodation', target, rates);
         end if;
         if sections ? 'stays' then
           visible_day := jsonb_build_object('accommodation', jsonb_build_object(
             'name',entry#>>'{accommodation,name}', 'address',entry#>>'{accommodation,address}',
+            'currency',case when show_budget then entry#>>'{accommodation,currency}' end,
             'cost',case when show_budget then entry#>'{accommodation,cost}' end));
         end if;
       end if;
@@ -489,12 +512,13 @@ begin
         items := '[]';
         for item in select value from jsonb_array_elements(coalesce(entry->slot,'[]')) loop
           if show_budget then
-            if slot = 'attractions' then activities := activities + coalesce(nullif(item->>'cost','')::numeric,0);
-            else bookings := bookings + coalesce(nullif(item->>'cost','')::numeric,0); end if;
+            if slot = 'attractions' then activities := activities + public.trip_expense_cost(item, target, rates);
+            else bookings := bookings + public.trip_expense_cost(item, target, rates); end if;
           end if;
           if sections ? (case when slot = 'attractions' then 'itinerary' else 'reservations' end) then
             items := items || jsonb_build_object('name', item->>'name', 'time', item->>'time',
               'cost', case when show_budget then item->'cost' end,
+              'currency', case when show_budget then item->>'currency' end,
               'address', case when settings is not null and slot = 'attractions' then item->>'address' end,
               'openingHours', case when settings is not null and slot = 'attractions' then item->>'openingHours' end,
               'website', case when settings is not null and slot = 'attractions' then item->>'website' end);
@@ -512,7 +536,7 @@ begin
       case when src#>>'{lastStop,sameAsOrigin}' = 'true' then src#>>'{origin,name}' else src#>>'{lastStop,name}' end));
   end if;
   if show_budget then
-    select coalesce(sum(nullif(value->>'cost','')::numeric),0) into general
+    select coalesce(sum(public.trip_expense_cost(value, target, rates)),0) into general
       from jsonb_array_elements(coalesce(src->'generalExpenses','[]'));
     -- Older links showed a total but never a category breakdown.
     result := result || jsonb_build_object('currency',src->>'currency', 'budgetTotals',

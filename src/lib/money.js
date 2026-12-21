@@ -1,4 +1,4 @@
-import { CURRENCIES } from "./store.js";
+import { CURRENCIES, expenseCost } from "./store.js";
 import { currentLang, currentLocale, translate } from "./i18n.js";
 
 export function currencySymbol(code) {
@@ -34,6 +34,13 @@ export function formatMoney(amount, code = "EUR", { compact = false } = {}) {
     // Unknown ISO code — fall back to a plain symbol + number.
     return `${currencySymbol(code)}${Math.round(value)}`;
   }
+}
+
+export function formatExpense(trip, item) {
+  const original = formatMoney(item.cost, item.currency || trip.currency);
+  return item.currency && item.currency !== trip.currency
+    ? `${original} ≈ ${formatMoney(expenseCost(trip, item), trip.currency)}`
+    : original;
 }
 
 export function formatDuration(minutes) {

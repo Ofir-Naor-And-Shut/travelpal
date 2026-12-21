@@ -39,8 +39,10 @@ import {
   reorderSegments,
   setSegmentStation,
   updateSegment,
+  useTrip,
 } from "../lib/store.js";
-import { formatDuration, formatMoney } from "../lib/money.js";
+import { formatDuration, formatExpense } from "../lib/money.js";
+import ExpenseField from './ExpenseField.jsx';
 import { useDragReorder } from "../lib/useDragReorder.js";
 import { useI18n } from "../lib/i18n.js";
 
@@ -59,7 +61,8 @@ export function TransportIcon({ mode, ...props }) {
   return <Icon {...props} />;
 }
 
-export default function TransportLeg({ from, to, currency, suggestedKm }) {
+export default function TransportLeg({ from, to, suggestedKm }) {
+  const trip = useTrip();
   const { t } = useI18n();
   const [expanded, setExpanded] = useState([]);
   const [added, setAdded] = useState(null);
@@ -69,9 +72,9 @@ export default function TransportLeg({ from, to, currency, suggestedKm }) {
   const metrics = item => [
     num(item.durationMin) ? formatDuration(item.durationMin) : '',
     num(item.distanceKm) ? `${item.distanceKm} ${t('unit.km')}` : '',
-    num(item.cost) ? formatMoney(item.cost, currency) : '',
+    num(item.cost) ? formatExpense(trip, item) : '',
   ].filter(Boolean);
-  const totals = multiple ? metrics(legTotals(from)) : [];
+  const totals = multiple ? metrics(legTotals(from, trip)) : [];
 
   function add() {
     const id = addSegment(from.id);
@@ -87,7 +90,7 @@ export default function TransportLeg({ from, to, currency, suggestedKm }) {
       <ol aria-label={t('transport.journey', { name: destName(to) })}>
         {segments.map((segment, i) => <SegmentRow
           key={segment.id} segment={segment} index={i} total={segments.length}
-          originCenter={from} destinationCenter={to} currency={currency}
+          originCenter={from} destinationCenter={to}
           departureDate={flightDeparture(from, to, i)} summary={metrics(segment)}
           open={expanded.includes(segment.id)} toggle={() => toggle(segment.id)}
           drag={drag} suggestedKm={suggestedKm} autoFocus={added === segment.id}
@@ -117,7 +120,6 @@ function SegmentRow({
   departureDate,
   index,
   total,
-  currency,
   originCenter,
   destinationCenter,
   drag, open, toggle, summary, suggestedKm, autoFocus, onFocused,
@@ -186,14 +188,14 @@ function SegmentRow({
       <Reveal open={open} className="relative mt-2 rounded-xl border border-line bg-surface p-3 shadow-sm @[480px]:ms-14">
         <SegmentEditor panel={panel} segment={segment} departureDate={departureDate}
           originCenter={originCenter} destinationCenter={destinationCenter} index={index} total={total}
-          currency={currency} suggestedKm={suggestedKm} autoFocus={autoFocus} onFocused={onFocused} />
+          suggestedKm={suggestedKm} autoFocus={autoFocus} onFocused={onFocused} />
       </Reveal>
     </li>
   );
 }
 
 function SegmentEditor({ panel, segment, departureDate, originCenter, destinationCenter,
-  index, total, currency, suggestedKm, autoFocus, onFocused }) {
+  index, total, suggestedKm, autoFocus, onFocused }) {
   const { t } = useI18n();
   const destId = originCenter.id;
   const [showDocs, setShowDocs] = useState(false);
@@ -303,7 +305,7 @@ function SegmentEditor({ panel, segment, departureDate, originCenter, destinatio
         </label>
       </div>}
 
-      <ExtraFields destId={destId} segment={segment} currency={currency} />
+      <ExtraFields destId={destId} segment={segment} />
 
       {total > 1 ? <div className="mt-3 flex items-center gap-1 border-t border-line pt-1">
         <span className="me-auto text-xs text-muted">{t('transport.leg', { n: index + 1 })}</span>
@@ -368,7 +370,7 @@ const EXTRAS = [
   },
 ];
 
-function ExtraFields({ destId, segment, currency }) {
+function ExtraFields({ destId, segment }) {
   const { t } = useI18n();
   // Fields added in this session that are still empty; a value of its own is
   // enough to keep a field on screen across renders.
@@ -394,29 +396,29 @@ function ExtraFields({ destId, segment, currency }) {
   return (
     <>
       {shown.length > 0 && (
-        <div className="mt-2 grid gap-2 @[460px]:grid-cols-3">
+        <div className="mt-2 grid gap-2 @[540px]:grid-cols-[1fr_1fr_12rem]">
           {shown.map((field) => {
-            const label =
-              field.key === "cost"
-                ? `${t(field.labelKey)} (${currency})`
-                : t(field.labelKey);
+            const label = t(field.labelKey);
+            const remove = (
+              <button type="button" onClick={() => hide(field.key)}
+                aria-label={t('transport.removeField', { field: label })}
+                className="rounded-full p-0.5 text-subtle transition-colors hover:bg-raised hover:text-fg">
+                <X size={12} />
+              </button>
+            );
+            if (field.key === 'cost') return (
+              <ExpenseField key={field.key} item={segment} action={remove} className="@[540px]:col-start-3"
+                autoFocus={pinned.has(field.key) && !segment.cost}
+                onChange={patch => updateSegment(destId, segment.id, patch)} />
+            );
             return (
               <label
                 key={field.key}
                 className="text-xs text-muted"
               >
                 <span className="flex items-center justify-between gap-1">
-                  {t(field.labelKey)}
-                  <button
-                    type="button"
-                    onClick={() => hide(field.key)}
-                    aria-label={t("transport.removeField", {
-                      field: t(field.labelKey),
-                    })}
-                    className="rounded-full p-0.5 text-subtle transition-colors hover:bg-raised hover:text-fg"
-                  >
-                    <X size={12} />
-                  </button>
+                  {label}
+                  {remove}
                 </span>
                 {field.key === "durationMin" ? (
                   <DurationInputs

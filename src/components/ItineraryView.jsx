@@ -19,6 +19,7 @@ import DocumentsPanel from "./DocumentsPanel.jsx";
 import AttractionSearch from "./AttractionSearch.jsx";
 import AttractionLeg from "./AttractionLeg.jsx";
 import TimeField from "./TimeField.jsx";
+import ExpenseField from './ExpenseField.jsx';
 import HotelSearchInput from "./HotelSearchInput.jsx";
 import {
   addAttraction,
@@ -29,6 +30,8 @@ import {
   isPlaced,
   modeColor,
   num,
+  expenseCost,
+  useTrip,
   removeAttraction,
   removeDayAccommodation,
   removeDayAccommodationDoc,
@@ -299,7 +302,6 @@ function DayCard({
             dayKeyValue={day.key}
             accommodation={accommodation}
             inherited={day.dest.sleeping}
-            currency={currency}
             dest={day.dest}
           />
       </Reveal>
@@ -319,7 +321,6 @@ function AccommodationSection({
   dayKeyValue,
   accommodation,
   inherited,
-  currency,
   dest,
 }) {
   const { t } = useI18n();
@@ -370,7 +371,7 @@ function AccommodationSection({
         </button>
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-[2fr_1fr]">
+      <div className="grid gap-2 @[26rem]:grid-cols-[1fr_12rem]">
         <label className="text-xs text-muted">
           {t("dayStay.name")}
           <HotelSearchInput
@@ -380,20 +381,7 @@ function AccommodationSection({
             lng={dest?.lng}
           />
         </label>
-        <label className="text-xs text-muted">
-          {t("dayStay.cost")} ({currency})
-          <input
-            type="number"
-            min="0"
-            step="0.01"
-            className="field tabular mt-1 !py-1 !text-xs"
-            placeholder="0"
-            value={accommodation.cost || ""}
-            onChange={(e) =>
-              updateDayAccommodation(dayKeyValue, { cost: num(e.target.value) })
-            }
-          />
-        </label>
+        <ExpenseField item={accommodation} onChange={patch => updateDayAccommodation(dayKeyValue, patch)} />
       </div>
 
       <label className="mt-2 block text-xs text-muted">
@@ -425,7 +413,8 @@ function AccommodationSection({
 
 function AttractionsSection({ dayKeyValue, attractions, currency, center }) {
   const { t } = useI18n();
-  const total = attractions.reduce((s, a) => s + num(a.cost), 0);
+  const trip = useTrip();
+  const total = attractions.reduce((s, a) => s + expenseCost(trip, a), 0);
 
   const reorder = useCallback(
     (from, to) => reorderAttraction(dayKeyValue, from, to),
@@ -522,24 +511,8 @@ function AttractionsSection({ dayKeyValue, attractions, currency, center }) {
                       label={t("field.time")}
                       className="flex-1 lg:!w-20 lg:flex-none"
                     />
-                    <label className="flex flex-1 flex-col gap-0.5 lg:!w-24 lg:flex-none">
-                      <span className="text-2xs text-subtle">
-                        {t("field.cost")}
-                      </span>
-                      <input
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        className="field tabular w-full"
-                        placeholder="0"
-                        value={a.cost || ""}
-                        onChange={(e) =>
-                          updateAttraction(dayKeyValue, a.id, {
-                            cost: num(e.target.value),
-                          })
-                        }
-                      />
-                    </label>
+                    <ExpenseField item={a} className="flex-[2] lg:w-44 lg:flex-none"
+                      onChange={patch => updateAttraction(dayKeyValue, a.id, patch)} />
                   </div>
                 </div>
 
@@ -589,7 +562,8 @@ function AttractionsSection({ dayKeyValue, attractions, currency, center }) {
 
 function ReservationsSection({ dayKeyValue, reservations, currency }) {
   const { t } = useI18n();
-  const total = reservations.reduce((s, r) => s + num(r.cost), 0);
+  const trip = useTrip();
+  const total = reservations.reduce((s, r) => s + expenseCost(trip, r), 0);
 
   return (
     <section className="py-5">
@@ -668,24 +642,8 @@ function ReservationRow({ dayKeyValue, reservation: r }) {
             label={t("field.time")}
             className="flex-1 lg:!w-20 lg:flex-none"
           />
-          <label className="flex flex-1 flex-col gap-0.5 lg:!w-24 lg:flex-none">
-            <span className="text-2xs text-subtle">
-              {t("field.cost")}
-            </span>
-            <input
-              type="number"
-              min="0"
-              step="0.01"
-              className="field tabular w-full"
-              placeholder="0"
-              value={r.cost || ""}
-              onChange={(e) =>
-                updateReservation(dayKeyValue, r.id, {
-                  cost: num(e.target.value),
-                })
-              }
-            />
-          </label>
+          <ExpenseField item={r} className="flex-[2] lg:w-44 lg:flex-none"
+            onChange={patch => updateReservation(dayKeyValue, r.id, patch)} />
         </div>
         <button
           type="button"
