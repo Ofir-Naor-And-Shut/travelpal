@@ -15,7 +15,7 @@ const platform = `
   $$;
   create function auth.jwt() returns jsonb language sql as $$ select '{}'::jsonb $$;
   create schema storage;
-  create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint);
+  create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
   create table storage.objects (bucket_id text, name text);
   create function storage.foldername(text) returns text[] language sql as $$
     select string_to_array($1, '/');
@@ -74,6 +74,33 @@ test('trip permissions from invitation through acceptance, public sharing and re
   assert.deepEqual(await rows('delete from trips returning id'), []);
   assert.deepEqual(await rows('select token from trip_share_links'), []);
 
+  // Even the trip owner sees an editor's attachment only after explicit sharing.
+  const [{ id: file, shared: initial }] = await rows(`insert into trip_attachments
+    (trip_id,slot,filename,mime_type,size_bytes) values ($1,'travel:d','private file.pdf','application/pdf',500)
+    returning id,shared`, trip);
+  assert.equal(initial, false);
+  await rows("insert into storage.objects values ('trip-attachments',$1)", file);
+  async function checkAttachment(visible) {
+    const metadata = await rows('select filename from trip_attachments');
+    const bytes = await rows("select name from storage.objects where bucket_id='trip-attachments'");
+    assert.deepEqual(metadata, visible ? [{ filename: 'private file.pdf' }] : []);
+    assert.deepEqual(bytes, visible ? [{ name: file }] : []);
+  }
+  await checkAttachment(true);
+  await asUser(owner);
+  await checkAttachment(false);
+  await asUser(editor);
+  await rows('update trip_attachments set shared=true where id=$1', file);
+  await asUser(owner);
+  await checkAttachment(true);
+  assert.deepEqual(await rows('delete from trip_attachments returning id'), []);
+  await asUser(other);
+  await checkAttachment(false);
+  await asUser(editor);
+  await rows('update trip_attachments set shared=false where id=$1', file);
+  await asUser(owner);
+  await checkAttachment(false);
+
   const sharedTrip = async () => (await rows('select get_trip_by_share_token($1) as trip', token))[0].trip;
   await asUser(null);
   const shared = await sharedTrip();
@@ -89,6 +116,7 @@ test('trip permissions from invitation through acceptance, public sharing and re
   assert.equal(await sharedTrip(), null);
   await asUser(editor);
   await noTripAccess();
+  await checkAttachment(false);
   await asUser(owner);
   assert.deepEqual(await rows('delete from trips returning id'), [{ id: trip }]);
 });

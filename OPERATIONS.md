@@ -286,6 +286,16 @@ your local project.
 3. Confirm it builds cleanly: `npm run build`, then `npm run preview` to view it.
    Also run `npm run lint` and `npm test` — both should pass before you ship.
 
+### Isolated staging on this branch
+
+Use **TravelPal-Staging** (`oeibpgnyxptcvqxlcory`), not the existing `travelpal` project.
+In `.staging/.env.local` set `STAGING_PUBLISHABLE_KEY=` followed by the staging
+project's `sb_publishable_…` key from Settings → API Keys. This file is ignored by Git.
+Keep the root `.env.local` and CLI project link for the regular app. `npm run dev:staging`
+uses a separate environment directory and `http://127.0.0.1:5187` for separate
+browser storage. It does not run SQL or deploy functions. Allow this exact return URL
+in the staging Auth redirect settings for email recovery tests. Use only synthetic data.
+
 ### 9.2 Create the Supabase project (the backend)
 
 1. Go to supabase.com, create an account, create a **new project**. Choose a

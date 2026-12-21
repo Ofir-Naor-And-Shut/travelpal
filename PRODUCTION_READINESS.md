@@ -7,13 +7,15 @@ evidence separately. Do not mark a hosted check complete based on local tests.
 
 ## Resume here
 
-1. Owner confirmed one Supabase project on 2026-12-21. Keep it for existing data.
-   Set up a separate empty `TravelPal-Staging` project for hosted checks. Obtain approval
+1. `TravelPal-Staging` (eu-west-1) created and confirmed healthy. Add its publishable
+   key locally as described in `OPERATIONS.md` under Isolated staging, then use
+   `npm run dev:staging` (port 5187). Local target verified with a synthetic key.
+   Hosted schema and login still unverified. Obtain approval
    before applying SQL or deploying. Test with synthetic accounts and files only.
    Verify `supabase/schema.sql` including selective sharing, invitations and Storage
    before releasing the matching client. Old and new clients need a coordinated
    rollout: older clients will not show pending invites under the new policies.
-2. In parallel, implement P0-04: private uploads including private metadata, explicit
+2. In parallel, connect the P0-04 private attachment schema to uploads, including private metadata, explicit
    share-with-editors control, scoped device caches and English/Hebrew UI. Decide
    how to handle existing uploads with the owner before migrating any data.
 3. Complete P0-05: let a user clear their own downloads, test document caches,
@@ -23,7 +25,7 @@ evidence separately. Do not mark a hosted check complete based on local tests.
 
 - New documents are **private to the uploader by default**. Only explicit sharing
   makes them available to accepted editors. Existing uploads: no migration approved.
-  Current Storage policies still implement shared documents. Do not launch private
+  Existing uploader still uses legacy shared storage. Do not launch private
   uploads until both metadata and file access follow the new model.
 - **Keep offline copies per account** across sign-out; offer an explicit clear
   action for shared devices. Preserve local-only trips and unsynced work. Older
@@ -50,7 +52,7 @@ evidence separately. Do not mark a hosted check complete based on local tests.
 | P0-01 | Database and Storage policies | Local schema tested; confirm deployed policies and private bucket independently. |
 | P0-02 | Permission matrix | `test/permissions.test.js` runs actual SQL in memory using PGlite with simulated Supabase auth and storage interfaces. Test hosted flows and admin role in staging. |
 | P0-03 | Selective sharing | Local presentation and revocation tested. Confirm deployed upgrade, legacy links, optional budget and flights. |
-| P0-04 | Document privacy | Approved above; implement access, type/size validation and deletion lifecycle. |
+| P0-04 | Document privacy | New `trip_attachments` metadata and `trip-attachments` bucket policies tested locally, including share and unshare. Finish UI, cache isolation, validation, cleanup and hosted verification. |
 | P0-05 | Offline isolation | Account-keyed trip downloads, sign-out and account switch tests in `test/store.sync.test.js`. File caches and clear control remain. |
 | P0-06 | Email and recovery | Configure sender domain and SMTP; verify confirmation, reset, invitation delivery. |
 | P0-07 | Authentication | Confirm redirects, password settings, email confirmation, admin MFA and Google publishing or hide Google. |
@@ -59,7 +61,7 @@ evidence separately. Do not mark a hosted check complete based on local tests.
 | P0-10 | Privacy and deletion | Publish retention and privacy terms, implement account deletion and complete export. |
 | P0-11 | Hosting | Confirm domain, HTTPS, headers, allowed origins and production redirects. |
 | P0-12 | Recovery | Separate database and file backups, document and exercise a synthetic restore. |
-| P0-13 | GitHub | Local CI and Dependabot configuration; confirm remote runs, security updates and required checks. |
+| P0-13 | GitHub | Branch published. [First GitHub checks](https://github.com/Ofir-Naor-And-Shut/travelpal/actions/runs/50807585188) passed for `743e2ed`. Confirm security updates and required checks. |
 | P0-14 | AI and third parties | Minimize and disclose provider data, exclude private identifiers, documents and credentials; verify approvals. |
 
 Local checks: `npm test`, `npm run lint`, `npm run build`. Focused SQL check:

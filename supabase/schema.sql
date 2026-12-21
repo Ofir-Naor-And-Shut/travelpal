@@ -634,7 +634,7 @@ create policy trips_delete_own on public.trips
 -- where email = 'admin@example.com';
 
 -- ============================================================================
---  Phase 5 — Document storage (Supabase Storage).
+--  Phase 5 — Legacy shared documents and trip covers (Supabase Storage).
 --
 --  ONE bucket, not one per user/trip: Storage buckets are dashboard-managed
 --  resources, not meant to be provisioned per row (that would mean calling
@@ -704,4 +704,66 @@ create policy trip_documents_delete on storage.objects
       or public.is_trip_editor(public.storage_trip_id(name))
     )
   );
+
+-- Phase 6 — private-by-default attachments. Keep both the filename and the
+-- association with a reservation/night/etc. outside the collaborative trip JSON.
+-- This is additive: no legacy attachment or trip cover changes ownership.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('trip-attachments', 'trip-attachments', false, 26214400,
+        array['application/pdf', 'image/jpeg', 'image/png'])
+on conflict (id) do nothing;
+
+create table if not exists public.trip_attachments (
+  id uuid primary key default gen_random_uuid(),
+  trip_id uuid not null references public.trips(id) on delete cascade,
+  uploader_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  slot text not null check (length(slot) between 1 and 256),
+  filename text not null check (length(filename) between 1 and 255),
+  mime_type text not null check (mime_type in ('application/pdf', 'image/jpeg', 'image/png')),
+  size_bytes integer not null check (size_bytes between 1 and 26214400),
+  shared boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists trip_attachments_trip_idx on public.trip_attachments(trip_id);
+alter table public.trip_attachments enable row level security;
+revoke all on public.trip_attachments from public, anon, authenticated;
+grant select, delete, insert (trip_id, slot, filename, mime_type, size_bytes),
+  update (shared) on public.trip_attachments to authenticated;
+
+drop policy if exists attachment_read on public.trip_attachments;
+create policy attachment_read on public.trip_attachments for select to authenticated
+  using ((uploader_id = auth.uid() or shared)
+    and (public.is_trip_owner(trip_id) or public.is_trip_editor(trip_id)));
+drop policy if exists attachment_create on public.trip_attachments;
+create policy attachment_create on public.trip_attachments for insert to authenticated
+  with check (uploader_id = auth.uid() and not shared
+    and (public.is_trip_owner(trip_id) or public.is_trip_editor(trip_id)));
+drop policy if exists attachment_share on public.trip_attachments;
+create policy attachment_share on public.trip_attachments for update to authenticated
+  using (uploader_id = auth.uid()
+    and (public.is_trip_owner(trip_id) or public.is_trip_editor(trip_id)));
+drop policy if exists attachment_delete on public.trip_attachments;
+create policy attachment_delete on public.trip_attachments for delete to authenticated
+  using (uploader_id = auth.uid()
+    and (public.is_trip_owner(trip_id) or public.is_trip_editor(trip_id)));
+
+-- Use the generated attachment UUID as the entire object name. The subqueries
+-- run as the caller so metadata and bytes follow the same membership rules.
+drop policy if exists attachment_bytes_read on storage.objects;
+create policy attachment_bytes_read on storage.objects for select to authenticated
+  using (bucket_id = 'trip-attachments' and exists (
+    select 1 from public.trip_attachments a where a.id::text = objects.name
+  ));
+drop policy if exists attachment_bytes_create on storage.objects;
+create policy attachment_bytes_create on storage.objects for insert to authenticated
+  with check (bucket_id = 'trip-attachments' and exists (
+    select 1 from public.trip_attachments a
+    where a.id::text = objects.name and a.uploader_id = auth.uid()
+  ));
+drop policy if exists attachment_bytes_delete on storage.objects;
+create policy attachment_bytes_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'trip-attachments' and exists (
+    select 1 from public.trip_attachments a
+    where a.id::text = objects.name and a.uploader_id = auth.uid()
+  ));
 

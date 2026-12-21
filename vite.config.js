@@ -11,7 +11,7 @@ function localFlights() {
   return {
     name: 'travelpal-flight-lookup',
     config(_, { mode, command }) {
-      if (command === 'serve') key = loadEnv(mode, process.cwd(), 'RAPIDAPI_KEY').RAPIDAPI_KEY
+      if (command === 'serve' && mode !== 'staging') key = loadEnv(mode, process.cwd(), 'RAPIDAPI_KEY').RAPIDAPI_KEY
       return { define: { 'import.meta.env.LOCAL_FLIGHTS': Boolean(key) } }
     },
     configureServer(server) {
