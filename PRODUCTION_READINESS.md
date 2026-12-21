@@ -7,7 +7,8 @@ evidence separately. Do not mark a hosted check complete based on local tests.
 
 ## Resume here
 
-1. Confirm whether there is a separate Supabase **staging** project. Obtain approval
+1. Owner confirmed one Supabase project on 2026-12-21. Keep it for existing data.
+   Set up a separate empty `TravelPal-Staging` project for hosted checks. Obtain approval
    before applying SQL or deploying. Test with synthetic accounts and files only.
    Verify `supabase/schema.sql` including selective sharing, invitations and Storage
    before releasing the matching client. Old and new clients need a coordinated
