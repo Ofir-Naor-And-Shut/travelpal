@@ -10,12 +10,14 @@ evidence separately. Do not mark a hosted check complete based on local tests.
 1. `TravelPal-Staging` (eu-west-1) initialized with owner approval on 2026-12-21
    using `supabase/schema.sql` at `52be20f`. Verified the staging client target,
    Auth settings response and empty-result share RPC with the saved public key.
-   Run `npm run dev:staging` (port 5187). Next: signed-in role, invitation, link
-   and Storage tests with synthetic accounts and files. No accounts were created
-   during setup. Approval covered staging initialization only. Keep the regular
+   Run `npm run dev:staging` (port 5187). The approved three-account staging
+   API exercise passed on 2026-12-21. Temporary preconfirmed accounts used normal
+   password sign-in. Cleanup verified zero users, identities, sessions, trips,
+   memberships, pending invites, links, attachment rows and Storage objects.
+   Email delivery, browser flows and production were outside this run. Keep the regular
    CLI link separate; coordinate any future production rollout because older
    clients will not show pending invitations under the new policies.
-2. In parallel, connect the P0-04 private attachment schema to uploads, including private metadata, explicit
+2. Next: connect the P0-04 private attachment schema to uploads, including private metadata, explicit
    share-with-editors control, scoped device caches and English/Hebrew UI. Decide
    how to handle existing uploads with the owner before migrating any data.
 3. Complete P0-05: let a user clear their own downloads, test document caches,
@@ -49,10 +51,10 @@ evidence separately. Do not mark a hosted check complete based on local tests.
 
 | ID | Requirement | Evidence / remaining work |
 | --- | --- | --- |
-| P0-01 | Database and Storage policies | Staging: RLS enabled on all five app tables and storage.objects, 14 app and 7 Storage policies. Both buckets private, 25 MiB limit. Hosted role tests and production checks pending. |
-| P0-02 | Permission matrix | `test/permissions.test.js` runs actual SQL in memory using PGlite with simulated Supabase auth and storage interfaces. Test hosted flows and admin role in staging. |
-| P0-03 | Selective sharing | Local presentation and revocation tested. Staging RPC returned HTTP 200 and null for an unused synthetic link. Test real fixture links, revocation, legacy links, optional budget and flights. |
-| P0-04 | Document privacy | New `trip_attachments` metadata and `trip-attachments` policies tested locally, including share and unshare. Staging verified default shared=false and PDF/JPEG/PNG bucket settings. Finish UI, cache isolation, validation, cleanup and signed-in hosted tests. |
+| P0-01 | Database and Storage policies | Staging: RLS enabled on all five app tables and storage.objects, 14 app and 7 Storage policies. Both buckets private, 25 MiB limit. Staging role checks below; production verification pending. |
+| P0-02 | Permission matrix | Local `test/permissions.test.js` plus staging: owner creation, pending preview, editor acceptance and editing, owner-only deletion and link listing, unrelated account isolation and membership removal passed. Admin role not tested. |
+| P0-03 | Selective sharing | Staging: anonymous destination, flight, budget and legacy presentations passed, including hidden notes/labels, section-specific fields and revocation of each link. |
+| P0-04 | Document privacy | Staging: owner's private PNG metadata and file listing, explicit sharing, editor download matching original bytes, unsharing, unrelated user isolation and membership removal passed. PDF/JPEG/PNG bucket settings verified. Finish UI, cache isolation, validation and deletion lifecycle. |
 | P0-05 | Offline isolation | Account-keyed trip downloads, sign-out and account switch tests in `test/store.sync.test.js`. File caches and clear control remain. |
 | P0-06 | Email and recovery | Configure sender domain and SMTP; verify confirmation, reset, invitation delivery. |
 | P0-07 | Authentication | Confirm redirects, password settings, email confirmation, admin MFA and Google publishing or hide Google. |
