@@ -18,13 +18,14 @@ const trip = {
   id: '46501317-90be-4715-9c25-031ec7b8664f', title: 'Guest itinerary',
   startDate: '2027-03-01', endDate: '2027-03-04',
   destinations: [
-    { id: 'a', name: 'Oxford', nights: 1, transportOut: [{ mode: 'train', distanceKm: 93, documents: null }] },
-    { id: 'b', name: 'London', nights: 1, transportOut: [{
+    { id: 'a', name: 'Oxford', names: { en: 'Oxford', he: 'אוקספורד' }, nights: 1,
+      transportOut: [{ mode: 'train', distanceKm: 93, documents: null }] },
+    { id: 'b', name: 'London', names: { en: 'London', he: 'לונדון' }, nights: 1, transportOut: [{
       mode: 'plane', origin: { name: 'LHR' }, destination: { name: 'JFK' },
       flight: { number: 'BA 117', departureTime: '08:20', arrivalTime: '11:20',
         arrivalDate: '2027-03-02', terminal: '5', arrivalTerminal: '8', boarding: '07:40', gate: 'C42', seat: '14A' },
     }] },
-    { id: 'c', name: 'New York', nights: 1 },
+    { id: 'c', name: 'New York', names: { en: 'New York', he: 'ניו יורק' }, nights: 1 },
   ],
 };
 
@@ -33,6 +34,8 @@ for (const lang of ['en', 'he']) {
     const context = await browser.newContext({ reducedMotion: 'reduce' });
     t.after(() => context.close());
     const page = await context.newPage();
+    const url = server.resolvedUrls.local[0];
+    await page.route('**/*', route => route.request().url().startsWith(url) ? route.continue() : route.abort());
     page.setDefaultTimeout(5000);
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -43,12 +46,12 @@ for (const lang of ['en', 'he']) {
       localStorage.setItem('project-travel:index', JSON.stringify({ activeId: trip.id, ids: [trip.id] }));
       localStorage.setItem(`project-travel:trip:${trip.id}`, JSON.stringify(trip));
     }, { trip, lang });
-    await page.goto(`${server.resolvedUrls.local[0]}#/trip/${trip.id}`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${url}#/trip/${trip.id}`, { waitUntil: 'domcontentloaded' });
     const train = page.getByRole('button', { name: /93/ });
     const pass = page.getByRole('button', { name: /BA 117/ });
     await pass.waitFor();
     await page.evaluate(() => document.fonts.ready);
-    assert.match(await train.innerText(), /Oxford[\s\S]*London/);
+    assert.match(await train.innerText(), lang === 'he' ? /אוקספורד[\s\S]*לונדון/ : /Oxford[\s\S]*London/);
     for (const value of ['LHR', 'JFK', '08:20', '11:20', '07:40', 'C42', '14A']) {
       assert.ok((await pass.innerText()).includes(value), value);
     }
