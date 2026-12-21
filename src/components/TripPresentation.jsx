@@ -4,7 +4,7 @@ import { ArrowRight, Bed, CalendarDays, Ticket } from 'lucide-react';
 import { destCountry, destName, effectiveLastStop, formatDay, isPlaced, legOf, tripDays, tripStats, withDates } from '../lib/store.js';
 import { formatDuration, formatExpense, formatMoney } from '../lib/money.js';
 import { useI18n } from '../lib/i18n.js';
-import { legacySections, stayFor } from '../lib/tripSections.js';
+import { dayPlans, legacySections, stayFor } from '../lib/tripSections.js';
 import { RouteMap } from './TripPreview.jsx';
 import { TransportIcon } from './TransportLeg.jsx';
 import { FlightPass } from './FlightPass.jsx';
@@ -91,10 +91,7 @@ function DayList({ days, show, price }) {
   if (!days.length) return <Empty />;
   return <ol className="space-y-4">
     {days.map((day, index) => {
-      const items = [
-        ...(show('itinerary') ? day.entry.attractions.map(item => ({ item, booking: false })) : []),
-        ...(show('reservations') ? day.entry.reservations.map(item => ({ item, booking: true })) : []),
-      ].sort((a, b) => (a.item.time || '99').localeCompare(b.item.time || '99'));
+      const items = dayPlans(day.entry, show);
       if (!show('itinerary') && !items.length) return null;
       return <li key={day.key} className="card overflow-hidden">
         <header className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-accent-soft px-5 py-3 text-accent-ink">

@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { FileDown, X } from 'lucide-react';
-import { exportTripPdf } from '../lib/exportPdf.js';
 import { presets } from '../lib/tripSections.js';
 import { useI18n } from '../lib/i18n.js';
 import SectionPicker from './SectionPicker.jsx';
@@ -16,6 +15,7 @@ export default function ExportModal({ trip, onClose }) {
     setBusy(true);
     setFailed(false);
     try {
+      const { exportTripPdf } = await import('../lib/exportPdf.js');
       await exportTripPdf(trip, selected);
       close();
     } catch {

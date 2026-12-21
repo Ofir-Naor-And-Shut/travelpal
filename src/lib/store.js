@@ -172,9 +172,35 @@ async function fetchDailyRates() {
 export async function refreshRates(tripId) {
   pendingRates ??= fetchDailyRates().catch(() => {}).finally(() => { pendingRates = null; });
   await pendingRates;
-  // Don't mark single-currency trips or unchanged quotes as new edits.
+  // A quote is display data, not an edit. Committing here would push a stale
+  // trip over a collaborator's changes. The next real edit saves the quote.
   const { exchange } = rateCache;
-  if (state.id === tripId && state.exchange && exchange.date > state.exchange.date) updateTrip({ exchange });
+  if (state.id !== tripId || !state.exchange || exchange.date <= state.exchange.date) return;
+  state = { ...state, exchange };
+  trips.set(tripId, state);
+  listeners.forEach(listener => listener());
+}
+
+export function watchRates(tripId) {
+  let timer;
+  let stopped = false;
+  async function check() {
+    await refreshRates(tripId);
+    if (stopped) return;
+    clearTimeout(timer);
+    const remaining = rateCache.checkedAt + rateInterval - Date.now();
+    timer = setTimeout(check, Math.max(0, remaining));
+  }
+  function onVisibility() {
+    if (!document.hidden) void check();
+  }
+  void check();
+  document.addEventListener('visibilitychange', onVisibility);
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+    document.removeEventListener('visibilitychange', onVisibility);
+  };
 }
 
 export function startConversion() {

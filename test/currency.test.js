@@ -1,12 +1,12 @@
 import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-globalThis.document = { documentElement: {} };
+globalThis.document = Object.assign(new EventTarget(), { documentElement: {} });
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 mock.module(new URL('../src/lib/supabase.js', import.meta.url), {
   exports: { hasSupabase: false, supabase: null },
 });
-const { createTrip, destinationCost, getActiveTrip, normalize, refreshRates, tripStats, updateTrip } = await import('../src/lib/store.js');
+const { createTrip, destinationCost, getActiveTrip, normalize, refreshRates, tripStats, updateTrip, watchRates } = await import('../src/lib/store.js');
 
 const exchange = { date: '2026-12-18', rates: { EUR: 1, USD: 2, GBP: 0.5, JPY: 150, THB: 40, ILS: 4 } };
 
@@ -76,4 +76,34 @@ test('one daily request covers re-entry and switching trips, even after a partia
   await refreshRates(second);
   assert.equal(tripStats(getActiveTrip()).total, 400);
   assert.equal(request.mock.callCount(), 2);
+});
+
+test('open editor refreshes on schedule, catches up after sleep and stops on exit', async t => {
+  const hour = 3_600_000;
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.UTC(2027, 0, 1) });
+  const request = t.mock.method(globalThis, 'fetch', async () => Response.json({
+    base: 'EUR', rates: exchange.rates, date: new Date().toISOString().slice(0, 10),
+  }));
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  const id = createTrip({ exchange });
+  const leave = watchRates(id);
+  await settle();
+  leave();
+  t.mock.timers.tick(6 * hour);
+  const stop = watchRates(id);
+  await settle();
+  t.mock.timers.tick(18 * hour - 1);
+  assert.equal(request.mock.callCount(), 1);
+  t.mock.timers.tick(1);
+  await settle();
+  assert.equal(getActiveTrip().exchange.date, '2027-01-02');
+  t.mock.timers.setTime(Date.UTC(2027, 0, 4));
+  document.dispatchEvent(new Event('visibilitychange'));
+  await settle();
+  assert.equal(getActiveTrip().exchange.date, '2027-01-04');
+  stop();
+  t.mock.timers.tick(25 * hour);
+  document.dispatchEvent(new Event('visibilitychange'));
+  await settle();
+  assert.equal(request.mock.callCount(), 3);
 });

@@ -17,3 +17,10 @@ export const legacySections = ['photos', 'destinations', 'itinerary', 'reservati
 export function stayFor(day) {
   return day.entry.accommodation ?? day.dest.sleeping;
 }
+
+export function dayPlans(entry, show) {
+  return [
+    ...(show('itinerary') ? entry.attractions.map(item => ({ item, booking: false })) : []),
+    ...(show('reservations') ? entry.reservations.map(item => ({ item, booking: true })) : []),
+  ].sort((a, b) => (a.item.time || '99').localeCompare(b.item.time || '99'));
+}

@@ -30,7 +30,7 @@ import {
   effectiveLastStop,
   getTripRegistry,
   isPlaced,
-  refreshRates,
+  watchRates,
   switchTrip,
   tripDays,
   tripStats,
@@ -201,8 +201,14 @@ function TripEditor({ onBackToTrips }) {
   const [view, setView] = useState("plan");
 
   useEffect(() => {
-    if (signedIn && online) void refreshRates(trip.id);
+    if (signedIn && online) return watchRates(trip.id);
   }, [trip.id, online, signedIn]);
+
+  // Warm the separate export chunk once the editor is open, so a first
+  // download still works if the traveler loses connectivity later.
+  useEffect(() => {
+    if (online) void import('./lib/exportPdf.js').catch(() => {});
+  }, [online]);
 
   // Keep the URL pointed at whichever trip is actually active, so switching
   // trips from the in-editor switcher (not just the picker) still leaves a

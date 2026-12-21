@@ -12,7 +12,7 @@ import { currentDateLocale, currentLang, currentLocale, dirOf, translate } from 
 import { renderTripMapImage } from './staticMap.js';
 import { pdfCover } from './pdfCover.js';
 import { print as ink } from './pdfTheme.js';
-import { presets, stayFor } from './tripSections.js';
+import { dayPlans, presets, stayFor } from './tripSections.js';
 import bodyFont from '../assets/fonts/NotoSansHebrew-Book.ttf?inline';
 import displayFont from '../assets/fonts/Fraunces-Medium.ttf?inline';
 import hebrewDisplay from '../assets/fonts/IBMPlexSansHebrew-Medium.ttf?inline';
@@ -129,13 +129,9 @@ export async function exportTripPdf(trip, selected = presets.full) {
     ...(show('transport') && last ? [['', place(last, t('budget.lastStop')), '–', '–', '–', '–', '–']] : []),
   ];
   const daily = days.map((day, i) => {
-    const { attractions, reservations } = day.entry;
     const stay = stayFor(day);
-    const activity = (item, fallback) => [item.time, item.name || t(fallback)].filter(Boolean).join('  ');
-    const plans = [
-      ...(show('itinerary') ? attractions.map(a => activity(a, 'pdf.attraction')) : []),
-      ...(show('reservations') ? reservations.map(r => activity(r, 'pdf.reservation')) : []),
-    ];
+    const plans = dayPlans(day.entry, show).map(({ item, booking }) =>
+      [item.time, item.name || t(booking ? 'pdf.reservation' : 'pdf.attraction')].filter(Boolean).join('  '));
     return [String(i + 1), date(day.date, 'EEE d MMM'), destName(day.dest) || '–',
       [stay?.name, stay?.address].filter(Boolean).join('\n') || '–', plans.join('\n') || t('pdf.noPlans')];
   });
