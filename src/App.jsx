@@ -110,8 +110,19 @@ function AppScreens() {
   const tripsReady = useTripsReady();
   const routeTripId = useRouteTripId();
   const shareToken = useShareToken();
+  const online = useOnline();
   const [inEditor, setInEditor] = useState(false);
   const hadSessionRef = useRef(Boolean(session));
+
+  const showSplash =
+    hasSupabase && (!ready || ((session || localOnly) && !tripsReady));
+  const showAuth = hasSupabase && !session && !localOnly;
+  // A traveler can go offline on the picker, before opening their first trip.
+  // Retry a failed preload on reconnect or editor entry; imports are cached.
+  const canExport = !shareToken && !passwordRecovery && !showSplash && !showAuth;
+  useEffect(() => {
+    if (online && canExport) void import('./lib/exportPdf.js').catch(() => {});
+  }, [online, canExport, inEditor]);
 
   // Signing out (session gone) drops back to the gate, so a later sign-in lands
   // on the picker rather than jumping straight into the last-open editor. Only
@@ -151,9 +162,6 @@ function AppScreens() {
 
   if (passwordRecovery) return <SetPasswordScreen />;
 
-  const showSplash =
-    hasSupabase && (!ready || ((session || localOnly) && !tripsReady));
-
   // Wait for the initial session check, and then for the real trip data, so
   // we don't flash the sign-in screen or the placeholder demo trip.
   if (showSplash) {
@@ -164,7 +172,7 @@ function AppScreens() {
     );
   }
 
-  if (hasSupabase && !session && !localOnly) return <AuthScreen />;
+  if (showAuth) return <AuthScreen />;
 
   if (!inEditor) {
     return (
@@ -179,6 +187,7 @@ function AppScreens() {
 
   return (
     <TripEditor
+      online={online}
       onBackToTrips={() => {
         clearRouteTrip();
         setInEditor(false);
@@ -187,7 +196,7 @@ function AppScreens() {
   );
 }
 
-function TripEditor({ onBackToTrips }) {
+function TripEditor({ onBackToTrips, online }) {
   const { session } = useSession();
   const localOnly = useLocalOnly();
   const signedIn = Boolean(session?.user && !localOnly);
@@ -196,19 +205,12 @@ function TripEditor({ onBackToTrips }) {
   const trip = useTrip();
   const { t, rtl } = useI18n();
   const cloudMode = useCloudMode();
-  const online = useOnline();
   const readOnly = cloudMode && !online;
   const [view, setView] = useState("plan");
 
   useEffect(() => {
     if (signedIn && online) return watchRates(trip.id);
   }, [trip.id, online, signedIn]);
-
-  // Warm the separate export chunk once the editor is open, so a first
-  // download still works if the traveler loses connectivity later.
-  useEffect(() => {
-    if (online) void import('./lib/exportPdf.js').catch(() => {});
-  }, [online]);
 
   // Keep the URL pointed at whichever trip is actually active, so switching
   // trips from the in-editor switcher (not just the picker) still leaves a
