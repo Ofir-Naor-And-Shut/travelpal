@@ -327,6 +327,7 @@ function SegmentEditor({ panel, segment, departureDate, originCenter, destinatio
       {showDocs && (
         <div className="mt-2 border-t border-line pt-2">
           <DocumentsPanel
+            slot={`segment:${segment.id}`}
             docs={segment.documents}
             onAdd={handleAddDoc}
             onRemove={handleRemoveDoc}

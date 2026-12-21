@@ -398,6 +398,7 @@ function AccommodationSection({
 
       <div className="mt-2 border-t border-line pt-2">
         <DocumentsPanel
+          slot={`night:${dayKeyValue}`}
           docs={accommodation.documents}
           onAdd={handleAdd}
           onRemove={handleRemove}
@@ -680,6 +681,7 @@ function ReservationRow({ dayKeyValue, reservation: r }) {
       {showDocs && (
         <div className="mt-2 border-t border-line pt-2">
           <DocumentsPanel
+            slot={`reservation:${r.id}`}
             docs={r.documents}
             onAdd={handleAdd}
             onRemove={handleRemove}

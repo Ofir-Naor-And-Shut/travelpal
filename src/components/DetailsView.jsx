@@ -14,7 +14,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import DocumentsPanel, { PreviewModal } from "./DocumentsPanel.jsx";
+import DocumentsPanel, { AttachmentRow, PreviewModal } from "./DocumentsPanel.jsx";
 import {
   addDestDoc,
   addGeneralExpense,
@@ -35,7 +35,6 @@ import {
   removeSegmentDoc,
   updateDestination,
   updateGeneralExpense,
-  useTrip,
   destCountry,
   destName,
 } from "../lib/store.js";
@@ -97,6 +96,7 @@ function TransportDocuments({ route }) {
       {segments.map((segment, i) => (
         <div key={segment.id} className="border-t border-line pt-4">
           <DocumentsPanel
+            slot={`segment:${segment.id}`}
             compact
             label={<span className="grid gap-1">
               <span>{segments.length > 1 && `${i + 1}. `}{t(`mode.${segment.mode}`)}</span>
@@ -147,12 +147,12 @@ function accommodationSummary(trip, dest, t) {
 }
 
 export default function DetailsView({
+  trip,
   destinations,
   focusDestId,
   onFocusHandled,
 }) {
   const { t } = useI18n();
-  const trip = useTrip();
   const [selectedId, setSelectedId] = useState(destinations[0]?.id ?? null);
 
   // Arriving from a map pin: jump to that stop, then release the request so a
@@ -465,6 +465,12 @@ function GeneralExpensesPanel({ trip }) {
         >
           <Plus size={16} /> {t("details.generalAdd")}
         </button>
+        {trip.unfiled?.length > 0 && <>
+          <h3 className="col-head mt-5">{t('docs.unfiled')}</h3>
+          <ul className="mt-2 divide-y divide-line rounded-lg border border-line">
+            {trip.unfiled.map(doc => <AttachmentRow key={doc.id} doc={doc} />)}
+          </ul>
+        </>}
       </section>
     </div>
   );
@@ -484,7 +490,7 @@ function GeneralExpenseRow({ expense }) {
   );
 
   function remove() {
-    expense.documents.forEach((doc) => deleteDocEverywhere(doc));
+    expense.documents.filter(doc => !doc.attachment).forEach(doc => deleteDocEverywhere(doc));
     removeGeneralExpense(expense.id);
   }
 
@@ -517,6 +523,7 @@ function GeneralExpenseRow({ expense }) {
 
       <div className="mt-2 border-t border-line pt-2">
         <DocumentsPanel
+          slot={`expense:${expense.id}`}
           docs={expense.documents}
           onAdd={handleAdd}
           onRemove={handleRemove}
@@ -594,6 +601,7 @@ function AllDocumentsSection({ items, dest }) {
         <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
           {items.map((item) => {
             const doc = item.doc;
+            if (doc.attachment) return <AttachmentRow key={doc.id} doc={doc} tag={tagFor(item)} />;
             const kind = kindOf(doc.type, doc.name);
             const Icon = ICON_FOR[kind];
             return (
@@ -680,6 +688,8 @@ function PerNightAccommodationDocs({ trip, dest }) {
       <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
         {items.map((item) => {
           const doc = item.doc;
+          if (doc.attachment) return <AttachmentRow key={doc.id} doc={doc}
+            tag={t('details.tagAccommodation', { n: item.nightIndex + 1 })} />;
           const kind = kindOf(doc.type, doc.name);
           const Icon = ICON_FOR[kind];
           return (
@@ -754,6 +764,7 @@ function DocSlot({ destId, slot, docs, icon: Icon, label, hint }) {
 
   return (
     <DocumentsPanel
+      slot={`${slot}:${destId}`}
       docs={docs}
       onAdd={handleAdd}
       onRemove={handleRemove}

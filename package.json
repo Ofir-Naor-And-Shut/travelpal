@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "test": "node --experimental-test-module-mocks --test",
     "test:offline": "npm run build && node --test e2e/offline-pdf.mjs",
+    "test:attachments": "node --test e2e/attachments.mjs",
     "test:transport": "npm run build && node --test e2e/transport-cards.mjs",
     "functions:deploy": "supabase functions deploy send-trip-invite"
   },

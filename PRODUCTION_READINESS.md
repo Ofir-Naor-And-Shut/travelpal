@@ -17,18 +17,23 @@ evidence separately. Do not mark a hosted check complete based on local tests.
    Email delivery, browser flows and production were outside this run. Keep the regular
    CLI link separate; coordinate any future production rollout because older
    clients will not show pending invitations under the new policies.
-2. Next: connect the P0-04 private attachment schema to uploads, including private metadata, explicit
-   share-with-editors control, scoped device caches and English/Hebrew UI. Decide
-   how to handle existing uploads with the owner before migrating any data.
-3. Complete P0-05: let a user clear their own downloads, test document caches,
-   offline revocation/reconnection and deletion, and communicate the upgrade.
+2. Next: finish P0-04/P0-10 deletion lifecycle. Deleting a parent trip/account
+   cascades metadata but not Storage bytes. Plan retryable server-side removal
+   for all uploaders before enabling production; verify interrupted uploads and
+   signed-in browser flows in staging with temporary fixtures. Decide how to
+   handle existing uploads with the owner before migrating any data.
+3. Complete P0-05: test remote membership removal and offline reconnection,
+   plan legacy cache handling and communicate the upgrade. P0-06 needs a
+   sender domain/provider decision before changing hosted mail configuration.
 
 ## Product decisions (approved 2026-12-21)
 
-- New documents are **private to the uploader by default**. Only explicit sharing
+- **Always clean up** test accounts, trips, files and other fixtures even on failure.
+  Verify against the starting state. No permanent staging users or real documents.
+- New signed-in documents are **private to the uploader by default**. Only explicit sharing
   makes them available to accepted editors. Existing uploads: no migration approved.
-  Existing uploader still uses legacy shared storage. Do not launch private
-  uploads until both metadata and file access follow the new model.
+  Existing files and trip covers retain legacy behavior. Apply the matching
+  schema before any client rollout; uploads are disabled if it is unavailable.
 - **Keep offline copies per account** across sign-out; offer an explicit clear
   action for shared devices. Preserve local-only trips and unsynced work. Older
   unscoped trip downloads stay untouched and are not displayed: download again
@@ -54,8 +59,8 @@ evidence separately. Do not mark a hosted check complete based on local tests.
 | P0-01 | Database and Storage policies | Staging: RLS enabled on all five app tables and storage.objects, 14 app and 7 Storage policies. Both buckets private, 25 MiB limit. Staging role checks below; production verification pending. |
 | P0-02 | Permission matrix | Local `test/permissions.test.js` plus staging: owner creation, pending preview, editor acceptance and editing, owner-only deletion and link listing, unrelated account isolation and membership removal passed. Admin role not tested. |
 | P0-03 | Selective sharing | Staging: anonymous destination, flight, budget and legacy presentations passed, including hidden notes/labels, section-specific fields and revocation of each link. |
-| P0-04 | Document privacy | Staging: owner's private PNG metadata and file listing, explicit sharing, editor download matching original bytes, unsharing, unrelated user isolation and membership removal passed. PDF/JPEG/PNG bucket settings verified. Finish UI, cache isolation, validation and deletion lifecycle. |
-| P0-05 | Offline isolation | Account-keyed trip downloads, sign-out and account switch tests in `test/store.sync.test.js`. File caches and clear control remain. |
+| P0-04 | Document privacy | Staging API: private PNG, explicit sharing, download, unsharing and membership removal passed. Local UI: upload signature/size checks, confirmation, share/unshare, preview, individual deletion and failed upload rollback tested with simulated services. Parent deletion and migration decisions pending. |
+| P0-05 | Offline isolation | Account-keyed downloads, scoped private previews and Clear account downloads implemented. Other uploaders’ new attachments require online access. Local switch and cleanup tests passed. Remote revocation/reconnect and legacy data remain. |
 | P0-06 | Email and recovery | Configure sender domain and SMTP; verify confirmation, reset, invitation delivery. |
 | P0-07 | Authentication | Confirm redirects, password settings, email confirmation, admin MFA and Google publishing or hide Google. |
 | P0-08 | Credentials | Verify public vs server configuration, provider restrictions and rotation procedure. |
@@ -66,7 +71,8 @@ evidence separately. Do not mark a hosted check complete based on local tests.
 | P0-13 | GitHub | Branch published. [GitHub checks](https://github.com/Ofir-Naor-And-Shut/travelpal/actions/runs/50807880244) passed for `52be20f`. Confirm security updates and required checks. |
 | P0-14 | AI and third parties | Minimize and disclose provider data, exclude private identifiers, documents and credentials; verify approvals. |
 
-Local checks: `npm test`, `npm run lint`, `npm run build`. Focused SQL check:
+Local checks: `npm test`, `npm run lint`, `npm run build`, `npm run test:attachments`
+(isolated Chrome contexts, simulated APIs, English and Hebrew). Focused SQL check:
 `node --test test/permissions.test.js`. No hosted database connection required.
 
 ## Phase 2 — soon

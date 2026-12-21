@@ -6,6 +6,9 @@ For production work or “what next?”, read `PRODUCTION_READINESS.md` first.
 Keep its decisions, progress, external approvals and next step current. It
 supersedes older phase numbering and feature-status notes below and in
 `PRODUCTION_PLAN.md`. Work on `production-readiness`; ask before hosted changes.
+Testing is temporary only. Always remove fixtures (including accounts, files,
+sessions and local test data), even after failures. Verify cleanup against the
+starting state and report any leftovers. Never remove unrelated user data.
 
 ## Who you are
 

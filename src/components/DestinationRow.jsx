@@ -307,6 +307,7 @@ function DestinationAccommodation({ dest }) {
 
       <div className="mt-2 border-t border-line pt-2">
         <DocumentsPanel
+          slot={`sleepingDocs:${dest.id}`}
           docs={dest.sleepingDocs}
           onAdd={handleAdd}
           onRemove={handleRemove}

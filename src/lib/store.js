@@ -12,6 +12,7 @@ import {
 import {
   loadAllOfflineTrips,
   isTripDownloaded,
+  removeOfflineTrip,
   saveTripOffline,
 } from "./offlineCache.js";
 import { fetchPexelsPhotos, hasPexelsKey } from "./pexels.js";
@@ -715,7 +716,14 @@ function deleteTripRemote(id) {
     .eq("id", id)
     .then(({ error }) => {
       if (error) console.error("Cloud sync: failed to delete trip", error);
+      else discardDownload(session.user.id, id);
     });
+}
+
+function discardDownload(userId, tripId) {
+  removeOfflineTrip(userId, tripId).catch(() => {
+    console.warn('Offline storage: could not clear trip download');
+  });
 }
 
 /**
@@ -1320,6 +1328,7 @@ export async function leaveSharedTrip(tripId) {
     console.error("Cloud sync: failed to leave shared trip", error);
     return;
   }
+  discardDownload(session.user.id, tripId);
 
   if (invitations.some((t) => t.id === tripId)) {
     invitations = invitations.filter((t) => t.id !== tripId);

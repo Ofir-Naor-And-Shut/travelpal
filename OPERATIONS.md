@@ -215,9 +215,17 @@ for the actual send. Deployed with `npm run functions:deploy`.
 
 ### 6.4 Documents storage
 
-One private bucket `trip-documents`, 25 MB per-file limit. Access is governed by
-the same trip-membership functions — a document is reachable by exactly whoever
-can edit its trip (owner or accepted editor), nothing more.
+New signed-in documents use the private `trip-attachments` bucket (25 MiB,
+PDF/JPEG/PNG). `trip_attachments` stores the filename and attachment location
+outside the trip JSON. Only the uploader can share, unshare or delete the file.
+Sharing gives the owner and accepted editors read access. The app caches only
+the uploader's own previews/downloads, keyed by account, trip and attachment.
+Menu → Clear account downloads removes this account's trip snapshots and new
+attachment caches from this browser. It cannot recall exported files.
+
+Legacy files and covers still use `trip-documents` (private bucket, shared
+with accepted editors). Device-only uploads remain in IndexedDB. No automatic
+migration. The full attachment schema is required before rolling out the client.
 
 ### 6.5 Secrets discipline (important)
 

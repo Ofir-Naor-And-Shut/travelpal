@@ -379,4 +379,14 @@ test("offline snapshots stay with the downloading account across direct switches
   await wait(50);
   assert.equal(store.getActiveTrip().id, id);
   assert.ok(offlineMap.has("offline-trip:legacy"));
+  offlineMap.set('attachment:user-2:trip:test', 'mine');
+  offlineMap.set('attachment:user-21:trip:test', 'other');
+  offlineMap.set('doc:device-only', 'local');
+  await cache.clearAccountDownloads('user-2');
+  assert.equal(await store.checkTripDownloaded(id), false);
+  assert.ok(!offlineMap.has('attachment:user-2:trip:test'));
+  assert.ok(offlineMap.has('attachment:user-21:trip:test'));
+  assert.ok(offlineMap.has('doc:device-only'));
+  assert.ok(offlineMap.has('offline-trip:legacy'));
+  assert.ok(await cache.isTripDownloaded('user-1', 'offline-cached-trip'));
 });

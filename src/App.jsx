@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { Map as MapIcon } from "lucide-react";
+import { AttachmentContext, useAttachments } from './lib/useAttachments.js';
 import { animate, motion, MotionConfig, useReducedMotion } from 'framer-motion';
 import Wordmark from "./components/Wordmark.jsx";
 import Skeleton from './components/Skeleton.jsx';
@@ -206,6 +207,9 @@ function TripEditor({ onBackToTrips, online }) {
   const { t, rtl } = useI18n();
   const cloudMode = useCloudMode();
   const readOnly = cloudMode && !online;
+  const attachments = useAttachments(trip, cloudMode ? session?.user.id : null, online);
+  const editorTrip = attachments.model;
+  const editorStops = useMemo(() => withDates(editorTrip), [editorTrip]);
   const [view, setView] = useState("plan");
 
   useEffect(() => {
@@ -405,10 +409,11 @@ function TripEditor({ onBackToTrips, online }) {
           </TabNav>}
 
           <motion.div key={view} initial={reduce ? false : {opacity:0, x:rtl ? -8 : 8}} animate={{opacity:1,x:0}} className="min-h-0 flex-1 overflow-y-auto">
+            <AttachmentContext.Provider value={attachments} key={`${attachments.account}:${trip.id}`}>
             {view === "plan" && (
               <PlanView
-                trip={trip}
-                destinations={destinations}
+                trip={editorTrip}
+                destinations={editorStops}
                 activeId={activeId}
                 onHover={setActiveId}
                 onOpenDay={openDayFor}
@@ -416,20 +421,22 @@ function TripEditor({ onBackToTrips, online }) {
             )}
             {view === "details" && (
               <DetailsView
-                destinations={destinations}
+                trip={editorTrip}
+                destinations={editorStops}
                 focusDestId={detailsDestId}
                 onFocusHandled={clearDetailsFocus}
               />
             )}
             {view === "view" && (
               <ItineraryView
-                days={days}
+                days={editorTrip === trip ? days : tripDays(editorTrip, editorStops)}
                 currency={trip.currency}
                 focusDestId={focusDestId}
                 onFocusHandled={clearFocus}
                 onDayFocus={handleDayFocus}
               />
             )}
+            </AttachmentContext.Provider>
             {view === "budget" && (
               <BudgetView
                 trip={trip}

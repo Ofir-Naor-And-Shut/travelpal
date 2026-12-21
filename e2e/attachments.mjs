@@ -1,0 +1,161 @@
+// Run with node --test e2e/attachments.mjs. No project credentials or network services.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
+import { createServer } from 'vite';
+import react from '@vitejs/plugin-react';
+import tailwind from '@tailwindcss/vite';
+
+let server, browser;
+before(async () => {
+  server = await createServer({ configFile: false, envDir: false,
+    plugins: [react(), tailwind()], server: { host: '127.0.0.1', port: 0 },
+    define: { 'import.meta.env.VITE_SUPABASE_URL': JSON.stringify('https://fixture.supabase.co'),
+      'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify('synthetic') } });
+  await server.listen();
+  browser = await chromium.launch({ channel: 'chrome' });
+});
+after(async () => {
+  await browser?.close();
+  await server?.close();
+});
+
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64');
+const trip = { id: '46501317-90be-4715-9c25-031ec7b8664f', title: 'Test itinerary',
+  startDate: '2027-02-01', endDate: '2027-02-03', destinations: [{ id: 'a', name: 'Rome', nights: 2 }] };
+
+for (const lang of ['en', 'he']) test(`private file lifecycle (${lang})`, async t => {
+  const context = await browser.newContext({ reducedMotion: 'reduce' });
+  t.after(() => context.close());
+  const page = await context.newPage();
+  const url = server.resolvedUrls.local[0];
+  const errors = [], tripWrites = [];
+  const user = { id: 'fixture', email: 'fixture@example.invalid' };
+  let row, uploaded = false, failUpload = true;
+  page.on('pageerror', e => errors.push(e.message));
+  page.setDefaultTimeout(8000);
+  await page.route('**/*', async route => {
+    const req = route.request();
+    if (req.url().startsWith(url)) return route.continue();
+    const { hostname, pathname } = new URL(req.url());
+    if (hostname !== 'fixture.supabase.co') return route.abort();
+    const method = req.method();
+    const reply = json => route.fulfill({ json });
+    if (pathname === '/auth/v1/token') return reply({ user, access_token:'synthetic', refresh_token:'synthetic', expires_in:3600, token_type:'bearer' });
+    if (pathname === '/auth/v1/user') return reply(user);
+    if (pathname === '/rest/v1/trips') {
+      if (method !== 'GET') tripWrites.push(req.postData());
+      return reply([{ id:trip.id, data:trip }]);
+    }
+    if (pathname === '/rest/v1/trip_members') return reply([]);
+    if (pathname === '/rest/v1/trip_attachments') {
+      if (method === 'GET') return reply(row ? [row] : []);
+      if (method === 'POST') row = { ...req.postDataJSON(), id:'file', uploader_id:user.id, shared:false };
+      if (method === 'PATCH') Object.assign(row, req.postDataJSON());
+      if (method === 'DELETE') { row = null; return reply({ id:'file' }); }
+      return reply(row);
+    }
+    if (pathname.startsWith('/storage/v1/object/')) {
+      if (method === 'GET') return route.fulfill({ body:png, contentType:'image/png' });
+      if (method === 'POST' && failUpload) {
+        failUpload = false;
+        return route.fulfill({ status: 400, json: { message: 'Failed upload' } });
+      }
+      uploaded = method === 'POST';
+      return reply(uploaded ? {Key:'trip-attachments/file'} : [{name:'file'}]);
+    }
+    return route.abort();
+  });
+  await page.addInitScript(language => {
+    localStorage.setItem('project-travel:lang',language);
+    localStorage.setItem('project-travel:tour-seen', JSON.stringify(['picker:1','editor:1']));
+  },lang);
+  await page.goto(url);
+  await page.locator('input[type=email]').fill(user.email);
+  await page.locator('input[type=password]').fill('fixture-only');
+  await page.locator('button[type=submit]').click();
+  await page.getByText(trip.title, { exact:true }).first().click();
+  await page.locator('[data-tour=tab-details]').click();
+  await page.getByRole('button',{name:/Other travel documents|מסמכי נסיעה נוספים/}).click();
+  const modal = page.locator('dialog').first();
+  const input = modal.locator('input[type=file]');
+  await modal.getByText(/Only you can|קבצים חדשים פרטיים/).waitFor();
+  const file = {name:'private-test.png',mimeType:'image/png',buffer:png};
+  await input.setInputFiles({...file,buffer:Buffer.from('invalid')});
+  await modal.getByRole('alert').waitFor();
+  assert.equal(row,undefined);
+  await input.setInputFiles(file);
+  await modal.getByText(/Couldn’t upload|לא ניתן להעלות/).waitFor();
+  assert.equal(row,null,'failed upload must roll back its metadata');
+  await input.setInputFiles(file);
+  const share = modal.getByRole('button',{name:/Share with owner|שיתוף עם בעלי/});
+  await share.waitFor();
+  assert.equal(row.shared,false);
+  assert.equal(row.slot,'travelDocs:a');
+  assert.ok(uploaded);
+  for (const colorScheme of ['light','dark']) {
+    await page.emulateMedia({colorScheme});
+    for (const width of [375,768,1440,1280]) {
+      await page.setViewportSize({width,height:860});
+      assert.ok(await modal.evaluate(el=>el.scrollWidth<=el.clientWidth));
+      assert.ok(await share.evaluate(el=>el.offsetHeight>=44));
+    }
+  }
+  await share.click();
+  assert.equal(row.shared,false);
+  await page.locator('dialog').last().getByRole('button',{name:/Share with owner|שיתוף עם בעלי/}).click();
+  await modal.getByRole('button',{name:/Make private|הפיכה לפרטי/}).click();
+  await share.waitFor();
+  assert.equal(row.shared,false);
+  await modal.getByRole('button',{name:/Preview |תצוגה מקדימה/}).click();
+  await page.locator('dialog img[src^="blob:"]').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('dialog img').waitFor({state:'detached'});
+  await page.keyboard.press('Escape');
+  await modal.waitFor({state:'detached'});
+  await page.getByText(file.name,{exact:true}).waitFor();
+  const cached = () => page.evaluate(async () => {
+    const db = await new Promise(resolve => {
+      const request = indexedDB.open('keyval-store');
+      request.onsuccess = () => resolve(request.result);
+    });
+    const request = db.transaction('keyval').objectStore('keyval').getAllKeys();
+    db.close();
+    return new Promise(resolve => { request.onsuccess = () => resolve(request.result); });
+  });
+  assert.ok((await cached()).includes(`attachment:fixture:${trip.id}:file`));
+  await page.locator('[data-tour=trip-menu] button').first().click();
+  await page.getByRole('menuitem',{name:/Clear account downloads|ניקוי הורדות החשבון/}).click();
+  await page.locator('dialog').getByRole('button',{name:/Clear account downloads|ניקוי הורדות החשבון/}).click();
+  await page.getByText(/Account downloads cleared|הורדות החשבון הוסרו/).waitFor();
+  assert.deepEqual(await cached(),[]);
+  await page.keyboard.press('Escape');
+  const saved = page.waitForResponse(r=>r.request().method()==='PATCH' && r.url().includes('/rest/v1/trips'));
+  await page.locator('textarea').first().fill('Travel notes');
+  assert.equal((await saved).request().postDataJSON().data.destinations[0].notes,'Travel notes');
+  assert.ok(tripWrites.every(body=>!body.includes(file.name)));
+  assert.ok(tripWrites.length>0);
+  await page.getByRole('button',{name:/Delete private-test|מחיקת private-test/}).click();
+  await page.locator('dialog').getByRole('button',{name:/Delete file|מחיקת קובץ/}).click();
+  await page.getByText(file.name,{exact:true}).waitFor({state:'detached'});
+  assert.equal(row,null);
+  assert.equal(uploaded,false);
+  // A collaborator's shared file has no delete/share controls and must not
+  // populate the uploader-only cache, even in a narrow split-screen panel.
+  row = { id:'other', trip_id:trip.id, uploader_id:'someone-else', slot:'sleepingDocs:a',
+    filename:'shared-booking.png', size_bytes:png.length, mime_type:'image/png', shared:true };
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await page.getByText(row.filename).waitFor();
+  await page.locator('[data-tour=tab-plan]').click();
+  await page.getByRole('button',{name:/Add accommodation|הוספת לינה/}).click();
+  const divider = page.getByRole('separator').first();
+  for (let i=0;i<6;i++) await divider.press(lang==='en'?'Shift+ArrowLeft':'Shift+ArrowRight');
+  const shared = page.locator('li').filter({hasText:row.filename}).last();
+  await shared.waitFor();
+  assert.equal(await shared.getByRole('button').count(),2);
+  assert.ok(await shared.evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await shared.getByRole('button',{name:/Preview |תצוגה מקדימה/}).click();
+  await page.locator('dialog img[src^="blob:"]').waitFor();
+  assert.deepEqual(await cached(),[]);
+  assert.deepEqual(errors,[]);
+});

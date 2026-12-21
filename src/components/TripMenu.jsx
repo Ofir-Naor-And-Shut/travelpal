@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { motion } from 'framer-motion';
 import {
   Check,
+  CloudOff,
   Download,
   FileDown,
   LayoutGrid,
@@ -16,7 +17,9 @@ import {
   useTripRole,
 } from "../lib/store.js";
 import { sessionEmail, signOut, useSession } from "../lib/auth.js";
+import { clearAccountDownloads } from '../lib/offlineCache.js';
 import ExportModal from './ExportModal.jsx';
+import ConfirmSheet from './ConfirmSheet.jsx';
 import { useClampToViewport } from "../lib/useClampToViewport.js";
 import ShareModal from "./ShareModal.jsx";
 import { useI18n } from "../lib/i18n.js";
@@ -40,6 +43,8 @@ export default function TripMenu({ trip, onBackToTrips, onOpenAssistant }) {
 
   const [open, setOpen] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
+  const [cacheStatus, setCacheStatus] = useState('');
+  const [clearing, setClearing] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [sharing, setSharing] = useState(false);
   const boxRef = useRef(null);
@@ -69,12 +74,27 @@ export default function TripMenu({ trip, onBackToTrips, onOpenAssistant }) {
     return () => {
       cancelled = true;
     };
-  }, [cloudMode, trip.id]);
+  }, [cloudMode, trip.id, session?.user.id]);
 
   const handleDownload = async () => {
-    await downloadTripOffline(trip.id);
-    setDownloaded(true);
+    setCacheStatus('');
+    try {
+      await downloadTripOffline(trip.id);
+      setDownloaded(true);
+    } catch {
+      setCacheStatus('offline.failed');
+    }
   };
+
+  async function clearDownloads() {
+    try {
+      await clearAccountDownloads(session.user.id);
+      setDownloaded(false);
+      setCacheStatus('offline.cleared');
+    } catch {
+      setCacheStatus('offline.failed');
+    }
+  }
 
   const itemClass =
     "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-sm transition-colors " +
@@ -171,6 +191,13 @@ export default function TripMenu({ trip, onBackToTrips, onOpenAssistant }) {
             </button>
           )}
 
+          {session && cloudMode && <>
+            <button type="button" role="menuitem" onClick={() => setClearing(true)} className={`${itemClass} min-h-11`}>
+              <CloudOff size={16} className="shrink-0" />{t('offline.clear')}
+            </button>
+            {cacheStatus && <p role="status" className="px-3 text-xs text-muted">{t(cacheStatus)}</p>}
+          </>}
+
           {/* Only signed-in users have a session to end; local-only users sign
               in from the picker instead. */}
           {email && (
@@ -194,6 +221,8 @@ export default function TripMenu({ trip, onBackToTrips, onOpenAssistant }) {
         </motion.div>
       )}
 
+      {clearing && session && <ConfirmSheet title={t('offline.clear')} message={t('offline.clearConfirm')}
+        onClose={() => setClearing(false)} onConfirm={clearDownloads} />}
       {exporting && <ExportModal key={trip.id} trip={trip} onClose={() => setExporting(false)} />}
       {sharing && <ShareModal key={trip.id} trip={trip} onClose={() => setSharing(false)} />}
     </div>

@@ -1,5 +1,7 @@
 import { del, get, keys, set } from "idb-keyval";
 
+export const attachmentCachePrefix = (userId, tripId) => `attachment:${userId}:${tripId}:`;
+
 /**
  * An explicit, on-demand offline copy of a cloud trip — separate from the
  * per-device localStorage store, which cloud-mode trips no longer use at all.
@@ -32,6 +34,19 @@ export async function isTripDownloaded(userId, tripId) {
 
 export async function removeOfflineTrip(userId, tripId) {
   await del(key(userId, tripId));
+  const files = attachmentCachePrefix(userId, tripId);
+  const entries = (await keys()).filter(k => typeof k === 'string' && k.startsWith(files));
+  await Promise.all(entries.map(k => del(k)));
+}
+
+// Clear only this account's downloads, including trips no longer on its list.
+// Leave device-only documents and unassigned legacy downloads intact.
+export async function clearAccountDownloads(userId) {
+  const snapshots = prefix(userId);
+  const files = `attachment:${userId}:`;
+  const entries = (await keys()).filter(k => typeof k === 'string' &&
+    (k.startsWith(snapshots) || k.startsWith(files)));
+  await Promise.all(entries.map(k => del(k)));
 }
 
 /** Every downloaded trip — the last resort when a cloud fetch fails outright. */
