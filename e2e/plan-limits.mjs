@@ -6,8 +6,13 @@ import { createServer } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwind from '@tailwindcss/vite';
 
-const free = { name: 'free', ai_requests: 30, flight_lookups: 20, invite_emails: 10 };
-const plus = { name: 'plus', ai_requests: 100, flight_lookups: 100, invite_emails: 50 };
+const free = { name: 'free', ai_requests: 30, flight_lookups: 20, invite_emails: 10,
+  active_trips: 1, activation_days: 30, collaborators_per_trip: 1, storage_mb: 100, links_per_trip: 10 };
+const plus = { name: 'plus', ai_requests: 100, flight_lookups: 100, invite_emails: 50,
+  active_trips: 100, activation_days: 0, collaborators_per_trip: 10, storage_mb: 2048, links_per_trip: 50 };
+// `node e2e/plan-limits.mjs --preview` leaves the synthetic comparison open
+// until the window closes, without touching staging or billing services.
+const preview = process.argv.includes('--preview');
 let browser, server;
 before(async () => {
   server = await createServer({ configFile: false, envDir: false, plugins: [react(), tailwind()],
@@ -16,11 +21,11 @@ before(async () => {
       'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify('synthetic'),
       'import.meta.env.VITE_FLIGHT_LOOKUP': JSON.stringify('true') } });
   await server.listen();
-  browser = await chromium.launch({ channel: 'chrome' });
+  browser = await chromium.launch({ channel: 'chrome', headless: !preview });
 });
 after(async () => { await browser?.close(); await server?.close(); });
 
-for (const lang of ['en', 'he']) test(`Free quota explains Plus, while Plus and upstream errors never upsell (${lang})`, async t => {
+for (const lang of (preview ? ['en'] : ['en', 'he'])) test(`Free quota explains Plus, while Plus and upstream errors never upsell (${lang})`, async t => {
   const context = await browser.newContext({ reducedMotion: 'reduce' });
   t.after(() => context.close());
   const page = await context.newPage();
@@ -67,10 +72,21 @@ for (const lang of ['en', 'he']) test(`Free quota explains Plus, while Plus and 
   await send();
   await explore.click();
   assert.match(await compare.innerText(), /100/);
+  assert.equal(await compare.getByRole('rowheader').count(),8);
+  assert.match(await compare.innerText(), /2 GB/);
+  assert.match(await compare.innerText(), /Anytime|בכל עת/);
+  if (preview) {
+    await page.evaluate(() => { document.title = 'TravelPal · All Plus benefits'; });
+    await page.bringToFront();
+    console.log('TravelPal comparison visible: eight benefits and shared features');
+    await page.waitForEvent('close', { timeout: 0 });
+    return;
+  }
   for (const width of [375,768,1440]) for (const colorScheme of ['light','dark']) {
     await page.setViewportSize({width,height:820});
     await page.emulateMedia({colorScheme});
-    assert.ok(await compare.evaluate(d => d.querySelector('section').scrollWidth <= d.querySelector('section').clientWidth));
+    assert.ok(await compare.evaluate(d => [...d.querySelectorAll('section,section > div,td,th')].every(el=>el.scrollWidth<=el.clientWidth+1)));
+    assert.ok(await compare.locator('footer button').evaluate(b=>b.getBoundingClientRect().bottom<=innerHeight));
   }
   await compare.getByRole('button',{name:/Stay on Free|להישאר במסלול/}).click();
   await compare.waitFor({state:'detached'});

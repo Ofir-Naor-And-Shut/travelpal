@@ -27,11 +27,22 @@ begin
 end;
 $$;
 
+-- Proposed storage and view-link allowances for the plan preview. Capacity
+-- enforcement is separate from these display values.
+alter table travelpal_usage.plans
+  add column if not exists storage_mb integer check (storage_mb >= 0),
+  add column if not exists links_per_trip integer check (links_per_trip >= 0);
+
 -- Seed new installations without overwriting operator-tuned allowances on replay.
 insert into travelpal_usage.plans
-  (name, active_trips, activation_days, ai_requests, collaborators_per_trip, flight_lookups, invite_emails)
-values ('free', 1, 30, 30, 1, 20, 10), ('plus', 100, 0, 100, 10, 100, 50)
+  (name, active_trips, activation_days, ai_requests, collaborators_per_trip, flight_lookups, invite_emails, storage_mb, links_per_trip)
+values ('free', 1, 30, 30, 1, 20, 10, 100, 10), ('plus', 100, 0, 100, 10, 100, 50, 2048, 50)
 on conflict (name) do nothing;
+
+update travelpal_usage.plans set
+  storage_mb = coalesce(storage_mb, case name when 'plus' then 2048 else 100 end),
+  links_per_trip = coalesce(links_per_trip, case name when 'plus' then 50 else 10 end)
+where name in ('free','plus') and (storage_mb is null or links_per_trip is null);
 
 create table if not exists travelpal_usage.entitlements (
   account uuid primary key references auth.users(id) on delete cascade,
