@@ -347,29 +347,11 @@ in the staging Auth redirect settings for email recovery tests. Use only synthet
 
 ### 9.4 Configure Auth (email + password)
 
-1. **Authentication → Providers → Email**: ensure email sign-in is enabled, and
-   turn **"Confirm email" ON** — this is what blocks a new signup from getting a
-   session until the confirmation link is clicked.
-2. **Authentication → Settings**: set the **minimum password length to 8**, to
-   match the client-side rule (otherwise a hand-crafted request could sneak in
-   a shorter one).
-3. **Authentication → URL Configuration**: set the **Site URL** to your final
-   domain (e.g. `https://travelpal.com`) and add it (and any preview URLs) to the
-   **Redirect URLs** allow-list. Confirmation and password-reset links won't
-   work if the redirect URL isn't listed.
-4. **TODO, once a domain is bought:** configure a custom SMTP provider (e.g.
-   Resend, Postmark, SendGrid) under **Authentication → SMTP Settings**
-   (`/project/_/auth/smtp` in the dashboard URL — Supabase has moved this tab
-   around between dashboard versions, so if it's not visible under
-   Authentication, go directly to
-   `https://supabase.com/dashboard/project/<your-project-ref>/auth/smtp`) so
-   confirmation, reset, and invite emails come from _your_ domain and don't hit
-   Supabase's low default sending limits. **Until then**, Supabase's built-in
-   mailer is used as-is: it only delivers to addresses that are members of the
-   project's Supabase organization (fine for testing with your own account) and
-   is rate-limited to ~2 messages/hour — not sufficient once real users sign
-   up. Customize the "Confirm signup" and "Reset password" email templates with
-   your branding once custom SMTP is in place.
+Follow the [Auth email runbook](supabase/templates/README.md) for staging and
+production: email confirmations, password minimum, exact redirect URLs, custom
+SMTP, the three bilingual templates, and delivery and browser acceptance checks.
+The built-in Supabase mailer is limited to project team addresses and about two
+messages per hour; it does not meet the public release requirement.
 
 ### 9.5 Deploy the invite edge function
 

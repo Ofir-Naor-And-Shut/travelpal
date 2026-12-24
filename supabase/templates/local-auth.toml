@@ -1,0 +1,16 @@
+# Optional fragment for a disposable local Supabase CLI project only.
+# Merge with the existing [auth.email] section; don't use `supabase config push`.
+[auth.email]
+enable_confirmations = true
+
+[auth.email.template.confirmation]
+subject = "Confirm your TravelPal email · אימות כתובת האימייל"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "Set your TravelPal password · הגדרת סיסמה"
+content_path = "./supabase/templates/recovery.html"
+
+[auth.email.template.invite]
+subject = "You're invited to TravelPal · הזמנה ל־TravelPal"
+content_path = "./supabase/templates/invite.html"
