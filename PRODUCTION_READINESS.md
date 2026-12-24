@@ -46,11 +46,17 @@ evidence separately. Do not mark a hosted check complete based on local tests.
    report email enabled, confirmation required, signups allowed and Google disabled.
    Google is now opt-in for release builds and hidden in the staging launcher.
    The existing Vercel origin redirected HTTP to HTTPS and returned HSTS. Added
-   `vercel.json` with framing, MIME, referrer and browser capability headers; not
-   deployed. Before public release, verify them on an approved preview (including
-   root and assets), then check map tiles/Google Maps, PDF preview/download, shared
-   links and Auth redirects. Choose the canonical app URL, match Supabase and
-   invite return URLs, and evaluate a report-only CSP against enabled services.
+   `vercel.json` with framing, MIME, referrer and browser capability headers.
+   Approved protected Vercel Preview of `f46b00d` deployed on 2026-12-24
+   (`dpl_HinUQq9YUxMviTMp8EgKKf3QnLUv`). Built locally with only staging Supabase
+   settings and no production environment files. Verified the four headers on
+   both HTML and JavaScript with an authenticated browser, plus the staging URL
+   in the served bundle. The same build and headers served locally passed real
+   default map tiles, PDF download, and an anonymous staging share link; synthetic
+   staging fixtures were removed. The production alias was not updated. Optional
+   Google Maps and hosted Auth email callbacks were not tested. Choose the canonical
+   app URL, match Supabase and invite return URLs, and evaluate a report-only CSP
+   against enabled services.
    Resend is selected;
    EU.org delegation is awaiting manual approval. See [domain and SMTP setup](DOMAIN_AND_SMTP.md).
    No production deployment or legacy document
@@ -101,7 +107,7 @@ evidence separately. Do not mark a hosted check complete based on local tests.
 | P0-08 | Credentials | Verify public vs server configuration, provider restrictions and rotation procedure. |
 | P0-09 | Quotas | Confirm request limits, budget and usage alerts for auth, invites, flights, AI, maps, photos and storage. |
 | P0-10 | Privacy and deletion | Staging API verified self-service deletion, retry, retained shared files and Storage cleanup. Browser cleanup verified locally with simulated APIs. Retention/privacy terms and complete export remain. |
-| P0-11 | Hosting | Existing Vercel URL has HTTPS redirect and HSTS. Baseline headers prepared in `vercel.json`; verify on an approved preview, set canonical URL and redirects, evaluate CSP. |
+| P0-11 | Hosting | Existing Vercel URL has HTTPS redirect and HSTS. Baseline headers verified on protected staging-only Vercel Preview HTML and JavaScript. Production release, canonical URL, Auth redirects and CSP evaluation remain. |
 | P0-12 | Recovery | Separate database and file backups, document and exercise a synthetic restore. |
 | P0-13 | GitHub | Branch published. [GitHub checks](https://github.com/Ofir-Naor-And-Shut/travelpal/actions/runs/50807880244) passed for `52be20f`. Confirm security updates and required checks. |
 | P0-14 | AI and third parties | Minimize and disclose provider data, exclude private identifiers, documents and credentials; verify approvals. |
