@@ -13,6 +13,7 @@ test('scheduled attachment cleanup dispatches only due work and authorizes one w
     create role authenticated;
     create role service_role;
     create table public.attachment_deletions (object_id uuid primary key, queued_at timestamptz not null default now());
+    create function public.reconcile_attachment_uploads() returns void language sql as $$ select $$;
     create schema cron;
     create function cron.schedule(text,text,text) returns bigint language sql as $$ select 1::bigint $$;
     create schema net;

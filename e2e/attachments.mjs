@@ -24,6 +24,11 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR
 const trip = { id: '46501317-90be-4715-9c25-031ec7b8664f', title: 'Test itinerary',
   startDate: '2027-02-01', endDate: '2027-02-03', destinations: [{ id: 'a', name: 'Rome', nights: 2 }] };
 
+const replyWithCount = (route, json) => route.fulfill({ json, headers: Array.isArray(json) ? {
+  'content-range': json.length ? `0-${json.length - 1}/${json.length}` : '*/0',
+  'access-control-expose-headers': 'content-range',
+} : {} });
+
 for (const lang of ['en', 'he']) test(`private file lifecycle (${lang})`, async t => {
   const context = await browser.newContext({ reducedMotion: 'reduce' });
   t.after(() => context.close());
@@ -40,7 +45,7 @@ for (const lang of ['en', 'he']) test(`private file lifecycle (${lang})`, async 
     const { hostname, pathname } = new URL(req.url());
     if (hostname !== 'fixture.supabase.co') return route.abort();
     const method = req.method();
-    const reply = json => route.fulfill({ json });
+    const reply = json => replyWithCount(route, json);
     if (pathname === '/auth/v1/token') return reply({ user, access_token:'synthetic', refresh_token:'synthetic', expires_in:3600, token_type:'bearer' });
     if (pathname === '/auth/v1/user') return reply(user);
     if (pathname === '/rest/v1/trips') {
@@ -48,9 +53,18 @@ for (const lang of ['en', 'he']) test(`private file lifecycle (${lang})`, async 
       return reply([{ id:trip.id, data:trip }]);
     }
     if (pathname === '/rest/v1/trip_members') return reply([]);
+    if (pathname === '/rest/v1/rpc/begin_attachment_upload') {
+      const { trip: tripId, ...metadata } = req.postDataJSON();
+      row = { ...metadata, trip_id: tripId, id: 'file', uploader_id: user.id, shared: false, upload_pending: true };
+      return reply(row.id);
+    }
+    if (pathname === '/rest/v1/rpc/finish_attachment_upload') {
+      if (!uploaded) return route.fulfill({ status: 406, json: { code: 'PGRST116' } });
+      row.upload_pending = false;
+      return reply(row);
+    }
     if (pathname === '/rest/v1/trip_attachments') {
-      if (method === 'GET') return reply(row ? [row] : []);
-      if (method === 'POST') row = { ...req.postDataJSON(), id:'file', uploader_id:user.id, shared:false };
+      if (method === 'GET') return reply(row && !row.upload_pending ? [row] : []);
       if (method === 'PATCH') Object.assign(row, req.postDataJSON());
       if (method === 'DELETE') { row = null; return reply({ id:'file' }); }
       return reply(row);
@@ -86,7 +100,8 @@ for (const lang of ['en', 'he']) test(`private file lifecycle (${lang})`, async 
   assert.equal(row,undefined);
   await input.setInputFiles(file);
   await modal.getByText(/Couldn’t upload|לא ניתן להעלות/).waitFor();
-  assert.equal(row,null,'failed upload must roll back its metadata');
+  assert.equal(row.upload_pending,true,'failed upload must stay unpublished until recovery');
+  assert.equal(await modal.getByText(file.name,{exact:true}).count(),0);
   await input.setInputFiles(file);
   const share = modal.getByRole('button',{name:/Share with owner|שיתוף עם בעלי/});
   await share.waitFor();
@@ -158,4 +173,76 @@ for (const lang of ['en', 'he']) test(`private file lifecycle (${lang})`, async 
   await page.locator('dialog img[src^="blob:"]').waitFor();
   assert.deepEqual(await cached(),[]);
   assert.deepEqual(errors,[]);
+});
+
+test('reconnecting after a collaborator is removed closes the open trip and clears its snapshot', async t => {
+  const context = await browser.newContext({ reducedMotion: 'reduce' });
+  t.after(() => context.close());
+  const page = await context.newPage();
+  const url = server.resolvedUrls.local[0];
+  const user = { id: 'editor', email: 'editor@example.invalid' };
+  const owned = { ...trip, id: 'bfdc23a4-5576-4f70-a821-fb2ea29428be', title: 'My own trip' };
+  const shared = { ...trip, title: 'Collaborative trip' };
+  const file = { id: 'revoked-file', trip_id: shared.id, uploader_id: user.id, slot: 'travelDocs:a',
+    filename: 'revoked-private.png', mime_type: 'image/png', size_bytes: png.length, shared: false };
+  let member = true;
+  page.setDefaultTimeout(10000);
+  await page.route('**/*', route => {
+    const requestUrl = route.request().url();
+    if (requestUrl.startsWith(url)) return route.continue();
+    const endpoint = new URL(requestUrl);
+    if (endpoint.hostname !== 'fixture.supabase.co') return route.abort();
+    const reply = json => replyWithCount(route, json);
+    switch (endpoint.pathname) {
+      case '/auth/v1/token': return reply({ user, access_token: 'synthetic', refresh_token: 'synthetic', expires_in: 3600, token_type: 'bearer' });
+      case '/auth/v1/user': return reply(user);
+      case '/rest/v1/trip_members': return reply(member ? [{ trip_id: shared.id, status: 'accepted' }] : []);
+      case '/rest/v1/trips': {
+        const rows = endpoint.searchParams.has('owner_id') ? [owned] : member ? [shared] : [];
+        return reply(rows.map(data => ({ id: data.id, data })));
+      }
+      case '/rest/v1/trip_attachments': return reply(member && endpoint.searchParams.get('trip_id') === `eq.${shared.id}` ? [file] : []);
+      case '/storage/v1/object/trip-attachments/revoked-file':
+        return route.fulfill({ contentType: 'image/png', body: png });
+      default: return route.abort();
+    }
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem('project-travel:lang', 'en');
+    localStorage.setItem('project-travel:tour-seen', JSON.stringify(['picker:1', 'editor:1']));
+  });
+  await page.goto(url);
+  await page.locator('input[type=email]').fill(user.email);
+  await page.locator('input[type=password]').fill('fixture-only');
+  await page.locator('button[type=submit]').click();
+  await page.getByText(shared.title, { exact: true }).click();
+  await page.locator('[data-tour=trip-menu] button').first().click();
+  await page.getByRole('menuitem', { name: 'Download for offline' }).click();
+  await page.getByRole('menuitem', { name: 'Available offline' }).waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('[data-tour=tab-details]').click();
+  await page.getByRole('button', { name: `Preview ${file.filename}` }).click();
+  await page.locator('dialog img[src^="blob:"]').waitFor();
+  const cacheKeys = () => page.evaluate(() => new Promise(resolve => {
+    const open = indexedDB.open('keyval-store');
+    open.onsuccess = () => {
+      const request = open.result.transaction('keyval').objectStore('keyval').getAllKeys();
+      open.result.close();
+      request.onsuccess = () => resolve(request.result);
+    };
+  }));
+  const snapshot = `offline-trip-v2:${user.id}:${shared.id}`;
+  const preview = `attachment:${user.id}:${shared.id}:${file.id}`;
+  assert.ok((await cacheKeys()).includes(snapshot));
+  assert.ok((await cacheKeys()).includes(preview));
+  await context.setOffline(true);
+  await page.waitForFunction(() => !navigator.onLine);
+  member = false;
+  await context.setOffline(false);
+  await page.getByText(owned.title, { exact: true }).waitFor();
+  assert.equal(await page.getByText(shared.title, { exact: true }).count(), 0);
+  assert.equal(await page.getByText(file.filename).count(), 0);
+  const keys = await cacheKeys();
+  assert.ok(!keys.includes(snapshot));
+  assert.ok(!keys.includes(preview));
 });

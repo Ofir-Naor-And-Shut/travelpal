@@ -2,6 +2,7 @@ import { del, get, set } from 'idb-keyval';
 import { supabase } from './supabase.js';
 import { getSession } from './auth.js';
 import { attachmentCachePrefix } from './offlineCache.js';
+import { getTripById } from './store.js';
 
 const bucket = () => supabase.storage.from('trip-attachments');
 const table = () => supabase.from('trip_attachments');
@@ -71,18 +72,27 @@ export async function removeAttachment(doc) {
 export async function attachmentUrl(doc) {
   const account = getSession()?.user.id;
   requireAccount(account);
+  if (!getTripById(doc.trip_id)) throw new Error('Trip no longer available');
   // Other people's files always require a fresh authorized download, even
   // if the editor has previously previewed this file on the same device.
   const own = account === doc.uploader_id;
   let blob = own && await get(cacheKey(doc)).catch(() => null);
   if (!blob) {
-    const { data, error } = await bucket().download(doc.id);
+    const { data, error } = await bucket().download(doc.id, undefined, { cache: 'no-store' });
     if (error) throw error;
     blob = data;
     requireAccount(account);
-    if (own) await set(cacheKey(doc), blob).catch(() => {});
+    if (!getTripById(doc.trip_id)) throw new Error('Trip no longer available');
+    if (own) {
+      await set(cacheKey(doc), blob).catch(() => {});
+      // Reconciliation can clear the trip while the IndexedDB write is open.
+      if (getSession()?.user.id === account && !getTripById(doc.trip_id)) {
+        await del(cacheKey(doc)).catch(() => {});
+      }
+    }
   }
   requireAccount(account);
+  if (!getTripById(doc.trip_id)) throw new Error('Trip no longer available');
   return URL.createObjectURL(blob);
 }
 
