@@ -234,10 +234,17 @@ in the same transaction. Declining an invitation does not transfer any files.
 No separate personal library is created. Other devices clear scoped downloads
 on a complete successful account refresh. External downloads cannot be recalled.
 
-After approval, apply the Phase 7 block and deploy `cleanup-attachments` to the
-same project. In one transaction, set `SET LOCAL travelpal.project_ref = '<target-ref>';`
-to the verified project reference, run `supabase/schedule-attachments.sql`, then
-commit. This enables pg_cron and pg_net. Every five minutes the database checks
+**Next staging rollout (pending approval).** Confirm the Phase 7 block in
+`supabase/schema.sql` is installed. Deploy the updated `cleanup-attachments`
+worker, then apply `supabase/attachment-upload-recovery.sql`, followed by
+`supabase/account-deletion.sql`. In one transaction, set
+`SET LOCAL travelpal.project_ref = '<target-ref>';` to the verified project
+reference, run `supabase/schedule-attachments.sql`, then commit. Release the
+matching client with the schema changes; older clients cannot start new
+attachment uploads once the upload migration is applied. These SQL overlays must
+be reapplied in order after any replay of `schema.sql`.
+
+Every five minutes the database reconciles interrupted uploads and checks
 for due work. Only then does it issue a POST with a single-use job ID that
 expires after 90 seconds. The worker must consume it through a server-only RPC
 before reading the queue. No project credentials go in the scheduled command.
@@ -246,8 +253,13 @@ It drains up to 100 queued IDs older than five minutes from `attachment_deletion
 through the Storage API per invocation. A failed batch stays queued. Monitor
 the oldest pending entry and failed HTTP responses in `net._http_response`;
 cron success alone records dispatch, not completion. Verify actual Storage removal
-and queue drain before enabling the release. This covers `trip-attachments` only;
-older shared files and trip covers are separate.
+and queue drain before enabling the release. The updated worker also handles
+legacy `trip-documents` entries queued by account deletion. Account deletion
+keeps files already shared with surviving trips, deletes owned trips and
+private attachments, and cleans this account's browser downloads after server
+confirmation. Verify the Auth session, owned trip, shared trip, both buckets,
+and cleanup queue with temporary staging fixtures. Backup retention is a
+separate production policy.
 
 ### 6.5 Secrets discipline (important)
 

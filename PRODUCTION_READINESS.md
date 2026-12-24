@@ -26,11 +26,13 @@ evidence separately. Do not mark a hosted check complete based on local tests.
    same dispatcher directly to verify HTTP 200 and Storage removal. Final counts
    zero for accounts, identities, sessions, trips, memberships, invitations, links,
    attachments, files, deletion queue and pending jobs. See OPERATIONS.md §6.4.
-   Next: interrupted uploads, account deletion and offline reconnection. No legacy
-   migration or production deployment approved.
-3. Complete P0-05: test remote membership removal and offline reconnection,
-   plan legacy cache handling and communicate the upgrade. P0-06 needs a
-   sender domain/provider decision before changing hosted mail configuration.
+3. Integrated interrupted upload recovery, offline revalidation, self-service
+   account deletion, and bilingual Auth email templates on `production-readiness`.
+   Local combined verification: 39 automated tests, 10 browser tests, build and lint.
+   Next: approve the coordinated staging rollout in OPERATIONS.md §6.4 and test
+   using temporary fixtures with verified cleanup. The email work still needs
+   a sender domain and SMTP provider, then hosted delivery verification. No
+   production deployment or legacy document migration approved.
 
 ## Product decisions (approved 2026-12-21)
 
@@ -70,13 +72,13 @@ evidence separately. Do not mark a hosted check complete based on local tests.
 | P0-01 | Database and Storage policies | Staging: RLS enabled on all five app tables and storage.objects, 14 app and 7 Storage policies. Both buckets private, 25 MiB limit. Staging role checks below; production verification pending. |
 | P0-02 | Permission matrix | Local `test/permissions.test.js` plus staging: owner creation, pending preview, editor acceptance and editing, owner-only deletion and link listing, unrelated account isolation and membership removal passed. Admin role not tested. |
 | P0-03 | Selective sharing | Staging: anonymous destination, flight, budget and legacy presentations passed, including hidden notes/labels, section-specific fields and revocation of each link. |
-| P0-04 | Document privacy | Staging API: sharing, both departures, rejoining and real file cleanup verified. Local browser: upload validation, sharing and deletion. Outage retry tested locally; staging confirmed repeated deletion of an absent file. Interrupted upload and legacy handling remain. |
-| P0-05 | Offline isolation | Account-keyed downloads, scoped private previews and Clear account downloads implemented. Other uploaders’ new attachments require online access. Local switch and cleanup tests passed. Remote revocation/reconnect and legacy data remain. |
-| P0-06 | Email and recovery | Configure sender domain and SMTP; verify confirmation, reset, invitation delivery. |
+| P0-04 | Document privacy | Staging API verified sharing, departure and file cleanup. Local tests verify unpublished interrupted uploads, server reconciliation and cleanup. New migrations and matching client need staging verification. |
+| P0-05 | Offline isolation | Local browser test verified reconnect hides a revoked open trip and removes the snapshot and attachment preview. Still-authorized pending edits retry within the same tab; a reload can lose unsent edits. Hosted reconnection and legacy cache handling remain. |
+| P0-06 | Email and recovery | Bilingual templates rendered locally. Follow `supabase/templates/README.md` after choosing a sender domain and SMTP provider; verify real signup, recovery and invite delivery. |
 | P0-07 | Authentication | Confirm redirects, password settings, email confirmation, admin MFA and Google publishing or hide Google. |
 | P0-08 | Credentials | Verify public vs server configuration, provider restrictions and rotation procedure. |
 | P0-09 | Quotas | Confirm request limits, budget and usage alerts for auth, invites, flights, AI, maps, photos and storage. |
-| P0-10 | Privacy and deletion | Publish retention and privacy terms, implement account deletion and complete export. |
+| P0-10 | Privacy and deletion | Self-service deletion implemented and tested locally with both attachment migration layers, including preserved shared files, retries and browser cleanup. Hosted verification, retention/privacy terms and complete export remain. |
 | P0-11 | Hosting | Confirm domain, HTTPS, headers, allowed origins and production redirects. |
 | P0-12 | Recovery | Separate database and file backups, document and exercise a synthetic restore. |
 | P0-13 | GitHub | Branch published. [GitHub checks](https://github.com/Ofir-Naor-And-Shut/travelpal/actions/runs/50807880244) passed for `52be20f`. Confirm security updates and required checks. |
