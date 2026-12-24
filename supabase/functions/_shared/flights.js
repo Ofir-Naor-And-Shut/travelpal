@@ -95,7 +95,8 @@ async function requestSchedule(number, date, key) {
   return { options: flightOptions(await response.json(), date) };
 }
 
-export async function lookupFlight(body, key) {
+/** @param {() => Promise<Response | null>} [beforeLookup] */
+export async function lookupFlight(body, key, beforeLookup) {
   const number = typeof body?.number === 'string' && normalizeNumber(body.number);
   const date = body?.date;
   if (!number || !/^(?:[A-Z]{3}|[A-Z]\d|\d[A-Z]|[A-Z]{2})\d{1,4}[A-Z]?$/.test(number) ||
@@ -104,6 +105,10 @@ export async function lookupFlight(body, key) {
     return { error: 'invalid' };
   }
   if (!key) return { error: 'unavailable' };
+  if (beforeLookup) {
+    const denied = await beforeLookup();
+    if (denied) return denied;
+  }
   try {
     const exact = await requestSchedule(number, date, key);
     if (exact.error || exact.options.length) return exact;

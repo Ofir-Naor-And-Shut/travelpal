@@ -1,0 +1,61 @@
+-- Optional freemium rollout. Apply before the three metered Edge Functions.
+-- Limits are per UTC day. No subscription row means Free; paid entitlements
+-- are provisioned only by the operator until billing is implemented.
+begin;
+create schema if not exists travelpal_usage;
+revoke all on schema travelpal_usage from public, anon, authenticated;
+
+create table if not exists travelpal_usage.plans (
+  name text primary key,
+  ai_requests integer not null check (ai_requests >= 0),
+  flight_lookups integer not null check (flight_lookups >= 0),
+  invite_emails integer not null check (invite_emails >= 0)
+);
+insert into travelpal_usage.plans values ('free', 20, 20, 10) on conflict do nothing;
+
+create table if not exists travelpal_usage.entitlements (
+  account uuid primary key references auth.users(id) on delete cascade,
+  plan text not null references travelpal_usage.plans(name),
+  expires_at timestamptz not null
+);
+
+-- Keep a single counter per account/service, not a log of trips or prompts.
+create table if not exists travelpal_usage.counters (
+  account uuid not null references auth.users(id) on delete cascade,
+  feature text not null,
+  usage_day date not null,
+  used integer not null,
+  primary key (account, feature)
+);
+revoke all on all tables in schema travelpal_usage from public, anon, authenticated;
+
+create or replace function public.reserve_daily_usage(feature_name text)
+returns boolean language plpgsql security definer set search_path = pg_catalog, pg_temp
+as $$
+declare
+  caller uuid := auth.uid();
+  today date := (statement_timestamp() at time zone 'UTC')::date;
+  allowance integer;
+begin
+  if caller is null then raise exception 'Sign in required' using errcode = '42501'; end if;
+  select case feature_name when 'ai' then p.ai_requests when 'flight' then p.flight_lookups
+           when 'invite' then p.invite_emails end into allowance
+  from travelpal_usage.plans p where p.name = coalesce((
+    select e.plan from travelpal_usage.entitlements e
+    where e.account = caller and e.expires_at > statement_timestamp()
+  ), 'free');
+  if allowance is null then raise exception 'Unknown usage policy'; end if;
+  if allowance = 0 then return false; end if;
+  -- The row lock and conditional increment are one statement. Parallel calls
+  -- cannot both consume the last slot or move the date backwards at midnight.
+  insert into travelpal_usage.counters as c (account, feature, usage_day, used)
+    values (caller, feature_name, today, 1)
+    on conflict (account, feature) do update set usage_day = today,
+      used = case when c.usage_day < today then 1 else c.used + 1 end
+    where c.usage_day < today or (c.usage_day = today and c.used < allowance);
+  return found;
+end;
+$$;
+revoke all on function public.reserve_daily_usage(text) from public, anon;
+grant execute on function public.reserve_daily_usage(text) to authenticated;
+commit;

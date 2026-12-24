@@ -253,6 +253,9 @@ export default function ShareModal({ trip, onClose }) {
             {inviteState === "added" && (
               <p className="mt-2 text-xs text-positive">{t("share.invited")}</p>
             )}
+            {inviteState === 'dailyLimit' && (
+              <p role="status" className="mt-2 text-xs text-muted">{t('share.dailyLimit')}</p>
+            )}
             {inviteState === "pending" && (
               <p className="mt-2 text-xs text-muted">
                 {t(

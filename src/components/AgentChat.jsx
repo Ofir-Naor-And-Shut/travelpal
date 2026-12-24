@@ -94,7 +94,8 @@ export default function AgentChat({ open = true, onClose, onSelect, canPlan = tr
       if (signal.aborted) return;
       // Replaying a turn after a successful tool call could duplicate a trip.
       const reason = error.code === "rate_limited" ? "errorRate" : "error";
-      setFailure({ text, key: applied ? "agent.checkTrip" : `${mode}.${reason}`, retry: !applied });
+      const daily = error.code === 'daily_limit';
+      setFailure({ text, key: applied ? 'agent.checkTrip' : daily ? 'agent.dailyLimit' : `${mode}.${reason}`, retry: !applied && !daily });
     } finally {
       setBusy(false);
       setPending(null);

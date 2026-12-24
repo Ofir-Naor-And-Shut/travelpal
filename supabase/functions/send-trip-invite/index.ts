@@ -33,6 +33,7 @@ Deno.serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  if (req.method !== 'POST') return json({ error: 'POST required' }, 405);
   try {
     const authHeader = req.headers.get("Authorization");
     if (!authHeader)
@@ -79,6 +80,9 @@ Deno.serve(async (req) => {
       return json({ error: "No pending invite for that email" }, 404);
     }
 
+    const { data: allowed, error: usageError } = await supabaseAsUser.rpc('reserve_daily_usage', { feature_name: 'invite' });
+    if (usageError || typeof allowed !== 'boolean') return json({ code: 'usage_unavailable' }, 503);
+    if (!allowed) return json({ code: 'daily_limit' }, 429);
     const siteUrl = Deno.env.get("SITE_URL") ?? supabaseUrl;
     const tripTitle = trip.data?.title || "a trip";
     const inviterEmail = userData.user.email ?? "Someone";
@@ -97,13 +101,13 @@ Deno.serve(async (req) => {
         data: { inviterEmail, tripTitle },
       });
     if (sendError) {
-      console.error("Supabase invite error:", sendError);
+      console.error("Supabase invite error:", sendError.status);
       return json({ error: "Failed to send invite email" }, 502);
     }
 
     return json({ ok: true });
-  } catch (err) {
-    console.error(err);
+  } catch {
+    console.error('Invitation request failed');
     return json({ error: "Unexpected error" }, 500);
   }
 });

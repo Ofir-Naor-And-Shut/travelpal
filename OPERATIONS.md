@@ -472,6 +472,27 @@ explicitly disabled. What's been configured so far for the existing project:
 
 ## 10. Costs & scaling (rough, plan-dependent — verify current pricing)
 
+### Freemium allowances (local proposal, not yet deployed)
+
+After approval, apply `supabase/usage-limits.sql` before deploying `agent-chat`,
+`flight-lookup` and `send-trip-invite` to staging. Test with synthetic accounts
+and approved test providers. Until the migration exists, updated functions will
+decline metered requests. Local development’s optional flight proxy is separate.
+
+The Free defaults are 20 AI provider requests (planner and assistant combined),
+20 valid flight searches, and 10 invitation email attempts per account per UTC day.
+An AI message can take multiple provider calls. A flight search may try up to
+three schedule dates. Existing-user in-app invites do not use email allowance.
+Requests count once reserved even if the external service fails. These are
+per-account limits, not a guarantee on the total bill. Configure provider budgets
+and alerts separately before launch.
+
+The private `travelpal_usage` schema holds a configurable `plans` table and
+expiring `entitlements`. No active entitlement means Free. Existing usage counts
+carry across plan changes. Counters store no message, itinerary or recipient data;
+they reset on first use each UTC day and cascade on account deletion. No paid
+pricing or checkout is configured.
+
 - **Static hosting + domain**: a few dollars a month at most to start (often just
   the ~US$12/yr domain; hosting free tier).
 - **Supabase Free tier**: fine for launch (limited database size, storage,

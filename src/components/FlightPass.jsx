@@ -83,9 +83,15 @@ function FlightLookup({ segment, destId, date }) {
     setResult({ loading: true });
     try {
       const body = { number, date };
-      const data = local ? await fetch('/api/flight-lookup', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-      }).then(r => r.json()) : (await supabase.functions.invoke('flight-lookup', { body })).data;
+      let data;
+      if (local) {
+        data = await fetch('/api/flight-lookup', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+        }).then(r => r.json());
+      } else {
+        const result = await supabase.functions.invoke('flight-lookup', { body });
+        data = result.error?.context?.status === 429 ? { error: 'dailyLimit' } : result.data;
+      }
       setResult(data?.options?.length ? data : {
         error: data?.error || (data?.options ? 'notFound' : 'unavailable'),
       });

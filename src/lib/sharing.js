@@ -59,18 +59,10 @@ export async function inviteEditor(tripId, email) {
     );
     if (fnError) throw fnError;
   } catch (err) {
-    // FunctionsHttpError's actual message (from our own function's JSON body)
-    // lives on `.context`, a Response — the top-level `.message` is just a
-    // generic "non-2xx status code" otherwise.
-    let detail = err?.message;
-    if (err?.context?.json) {
-      try {
-        detail = (await err.context.json())?.error ?? detail;
-      } catch {
-        // Body wasn't JSON — fall back to the generic message.
-      }
+    if (err?.context?.status === 429) {
+      return { status: 'dailyLimit', emailSent: false };
     }
-    console.error("Trip invite: failed to send notification email:", detail);
+    console.error('Trip invitation email failed', err?.context?.status);
     emailSent = false;
   }
 

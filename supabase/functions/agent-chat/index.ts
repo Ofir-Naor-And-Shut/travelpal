@@ -7,14 +7,14 @@
 // provider internally, so swapping Groq ⇄ OpenAI ⇄ Anthropic is a secrets
 // change, not a client rewrite.
 //
-// Auth: verify_jwt = true (see config.toml) rejects any request without a
-// valid signed-in session before it reaches this code, so only authenticated
-// users can spend the account's tokens.
+// The gateway checks JWTs; checkUsage verifies a signed-in account before billing.
 //
 // Secrets (set with `supabase secrets set`):
 //   AGENT_PROVIDER   groq | openai | anthropic   (default: groq)
 //   AGENT_MODEL      model id for that provider   (has a per-provider default)
 //   GROQ_API_KEY / OPENAI_API_KEY / ANTHROPIC_API_KEY — only the active one
+
+import { checkUsage } from '../_shared/usage.js';
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -205,30 +205,33 @@ Deno.serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  if (req.method !== 'POST') return json({ error: 'POST required' }, 405);
   try {
-    // verify_jwt already rejected sessionless requests; this just guards
-    // against a misconfigured deploy.
     if (!req.headers.get("Authorization")) {
       return json({ error: "Missing Authorization header" }, 401);
     }
 
-    const { messages, tools } = await req.json();
-    if (!Array.isArray(messages) || messages.length === 0) {
+    const { messages, tools } = (await req.json().catch(() => null)) ?? {};
+    if (!Array.isArray(messages) || messages.length === 0 || (tools != null && !Array.isArray(tools))) {
       return json({ error: "messages array is required" }, 400);
     }
 
     const provider = (Deno.env.get("AGENT_PROVIDER") ?? "groq").toLowerCase();
     const model = Deno.env.get("AGENT_MODEL") ?? DEFAULT_MODEL[provider];
     const trimmed: Message[] = messages.slice(-MAX_MESSAGES);
+    const keyName = provider === 'anthropic' ? 'ANTHROPIC_API_KEY' : provider === 'openai' ? 'OPENAI_API_KEY' : 'GROQ_API_KEY';
+    const key = Deno.env.get(keyName);
+    if (!key) return json({ error: 'Assistant unavailable' }, 503);
+    if (new TextEncoder().encode(JSON.stringify([trimmed, tools])).length > 128 * 1024) {
+      return json({ error: 'Conversation too large' }, 413);
+    }
+    const denied = await checkUsage(req, 'ai', corsHeaders, Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!);
+    if (denied) return denied;
 
     let result: Normalized;
     if (provider === "anthropic") {
-      const key = Deno.env.get("ANTHROPIC_API_KEY");
-      if (!key) return json({ error: "ANTHROPIC_API_KEY not set" }, 500);
       result = await callAnthropic(key, model, trimmed, tools ?? []);
     } else if (provider === "openai") {
-      const key = Deno.env.get("OPENAI_API_KEY");
-      if (!key) return json({ error: "OPENAI_API_KEY not set" }, 500);
       result = await callOpenAICompatible(
         "https://api.openai.com/v1",
         key,
@@ -237,8 +240,6 @@ Deno.serve(async (req) => {
         tools ?? [],
       );
     } else {
-      const key = Deno.env.get("GROQ_API_KEY");
-      if (!key) return json({ error: "GROQ_API_KEY not set" }, 500);
       result = await callOpenAICompatible(
         "https://api.groq.com/openai/v1",
         key,
@@ -250,13 +251,13 @@ Deno.serve(async (req) => {
 
     return json(result);
   } catch (err) {
-    console.error("agent-chat error:", err);
     // Provider errors arrive as "Provider <status>: <body>"; a 429 (or a body
     // that names a rate/token limit) means the account's tokens are spent for
     // now, which the client turns into a specific, informative message.
     const msg = err instanceof Error ? err.message : String(err);
     const m = msg.match(/^Provider (\d+): ([\s\S]*)$/);
     const status = m ? Number(m[1]) : 0;
+    console.error('agent-chat request failed', status);
     const body = m ? m[2] : msg;
     if (
       status === 429 ||

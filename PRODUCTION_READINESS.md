@@ -64,6 +64,10 @@ evidence separately. Do not mark a hosted check complete based on local tests.
 
 ## Product decisions (approved 2026-12-21)
 
+- **2026-12-24 — freemium.** Keep basic planning free. Higher allowances can
+  be attached to a paid plan later. Prices, paid benefits, numeric limits and
+  billing are undecided. The local daily defaults in `supabase/usage-limits.sql`
+  are proposals, not approved production limits. Confirm them before staging.
 - **2026-12-24 — v1 has no My Documents feature.** When an accepted editor
   leaves or is removed, their shared files stay shared under the trip owner's
   control. Remove their private attachments for that trip only. No transfer of
@@ -105,7 +109,7 @@ evidence separately. Do not mark a hosted check complete based on local tests.
 | P0-06 | Email and recovery | Bilingual templates rendered locally. [EU.org and Cloudflare setup](DOMAIN_AND_SMTP.md) documented; pending delegation, Resend verification, Supabase SMTP and real delivery tests. |
 | P0-07 | Authentication | Staging Auth reports email confirmation required. Google hidden in staging and opt-in for release builds; English and Hebrew sign-in screens verified locally. Confirm hosted callback/allowlist, password length, admin MFA and email delivery. |
 | P0-08 | Credentials | Verify public vs server configuration, provider restrictions and rotation procedure. |
-| P0-09 | Quotas | Confirm request limits, budget and usage alerts for auth, invites, flights, AI, maps, photos and storage. |
+| P0-09 | Quotas | Local daily counters for AI calls, flight searches and invitation emails; 41 tests passed and three functions type-checked. Confirm allowances, deploy to staging after approval, verify hosted behavior. Provider-wide budgets, auth limits, map/photo quotas, storage and trip caps still pending. See OPERATIONS.md §10. |
 | P0-10 | Privacy and deletion | Staging API verified self-service deletion, retry, retained shared files and Storage cleanup. Browser cleanup verified locally with simulated APIs. Retention/privacy terms and complete export remain. |
 | P0-11 | Hosting | Existing Vercel URL has HTTPS redirect and HSTS. Baseline headers verified on protected staging-only Vercel Preview HTML and JavaScript. Production release, canonical URL, Auth redirects and CSP evaluation remain. |
 | P0-12 | Recovery | Separate database and file backups, document and exercise a synthetic restore. |
