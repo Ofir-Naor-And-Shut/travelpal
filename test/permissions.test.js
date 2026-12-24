@@ -27,6 +27,52 @@ const platform = `
   grant select, insert, update, delete on storage.objects to authenticated;
 `;
 
+test('only the first Free activation can be undone for 15 minutes, preserving trip edits and membership', async t => {
+  const db = new PGlite();
+  t.after(() => db.close());
+  await db.exec(platform);
+  for (const file of ['schema', 'usage-limits', 'planning-slots']) {
+    await db.exec(await readFile(new URL(`../supabase/${file}.sql`, import.meta.url), 'utf8'));
+  }
+  const run = async (sql, ...params) => (await db.query(sql, params)).rows[0];
+  const [owner, editor, secondEditor, shared, personal] = Array.from({length:5}, () => crypto.randomUUID());
+  await run('insert into auth.users(id) values ($1),($2),($3)',owner,editor,secondEditor);
+  await run('insert into trips(id,owner_id) values ($1,$2),($3,$4)',shared,owner,personal,editor);
+  await run("insert into trip_members(trip_id,user_id,status) values ($1,$2,'accepted'),($1,$3,'accepted')",shared,editor,secondEditor);
+  async function login(id) {
+    await run("select set_config('fixture.uid',$1,false)",id);
+    await db.exec('set role authenticated');
+  }
+  const activate = async id => (await run('select * from activate_planning_trip($1)',id)).result;
+  const undo = async id => (await run('select undo_first_planning_trip($1) as ok',id)).ok;
+  const until = async id => (await run('select planning_undo_until($1) as deadline',id)).deadline;
+  await login(editor);
+  assert.equal(await activate(shared),'active');
+  const expires = await until(shared);
+  assert.ok(Math.abs(expires.getTime() - Date.now() - 15*60000) < 5000);
+  await run(`update trips set data='{"title":"Saved edit"}' where id=$1`,shared);
+  await login(owner);
+  assert.equal(await undo(shared),false);
+  await login(editor);
+  assert.equal(await activate(shared),'active');
+  assert.deepEqual(await until(shared),expires);
+  assert.equal(await undo(personal),false);
+  assert.equal(await undo(shared),true);
+  assert.equal(await undo(shared),false);
+  assert.deepEqual(await run('select data from trips where id=$1',shared),{data:{title:'Saved edit'}});
+  assert.equal(await activate(personal),'active');
+  assert.equal(await until(personal),null);
+  assert.equal(await undo(personal),false);
+  assert.equal((await run('select * from activate_planning_trip($1,$2)',shared,personal)).result,'cooldown');
+  await login(secondEditor);
+  assert.equal(await activate(shared),'active');
+  await db.exec('reset role');
+  await run('update travelpal_usage.first_activation set undo_until = now() where account=$1',secondEditor);
+  await login(secondEditor);
+  assert.equal(await until(shared),null);
+  assert.equal(await undo(shared),false);
+});
+
 test('a Plus owner cannot reset a Free editor’s personal planning clock', async t => {
   const db = new PGlite();
   t.after(() => db.close());
@@ -47,6 +93,7 @@ test('a Plus owner cannot reset a Free editor’s personal planning clock', asyn
   const activate = async (id, previous = null) => (await rows('select * from activate_planning_trip($1,$2)',id,previous))[0];
   await login(owner);
   assert.equal((await activate(first)).result, 'active');
+  assert.equal((await rows('select planning_undo_until($1) as deadline',first))[0].deadline,null);
   assert.equal((await activate(second)).result, 'active');
   await login(editor);
   const initial = await activate(first);

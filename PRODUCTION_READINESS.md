@@ -62,7 +62,14 @@ evidence separately. Do not mark a hosted check complete based on local tests.
    No production deployment or legacy document
    migration approved.
 
-## Product decisions (approved 2026-12-21)
+## Product decisions
+
+- **2026-12-24 — Option C grace period for Option D.** A Free account may
+  explicitly undo its first planning activation once, before 15 minutes elapse
+  on the server. This releases only its slot; edits, files and membership stay.
+  The next choice starts a fresh 30-day clock without another grace period.
+  No automatic replacement or emergency reset. The reservation functions are
+  local only; integrate the picker, countdown and write rules before rollout.
 
 - **2026-12-24 — freemium, Option D.** Each Free account can edit one trip at a
   time (owned or shared) and can activate a different trip once every rolling

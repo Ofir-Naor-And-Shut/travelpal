@@ -484,7 +484,11 @@ combined) per UTC day. Proposed daily flight searches are 20 / 100 and invitatio
 email attempts 10 / 50. Active trips (1 / 100) and collaborators per trip (1 / 10)
 are configured separately. Option D counts editable trips, owned or shared,
 independently of dates. A Free account can switch its one slot to a different
-trip every 30 days; Plus has 100 slots without a cooldown. The local
+trip every 30 days; Plus has 100 slots without a cooldown. A first activation
+on Free allows one explicit undo for 15 minutes. Read `planning_undo_until`
+for the server deadline and call `undo_first_planning_trip` with the expected
+trip ID. It releases the slot without changing the itinerary or membership.
+The local
 `supabase/planning-slots.sql` reservation layer is not a write restriction.
 Wait for editor integration and server write policies before deploying it.
 Reapplying the SQL
