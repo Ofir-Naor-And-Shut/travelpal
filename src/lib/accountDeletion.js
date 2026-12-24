@@ -1,5 +1,6 @@
 import { getSession } from './auth.js';
 import { clearAccountDownloads } from './offlineCache.js';
+import { forgetAccountTripChanges } from './store.js';
 import { supabase } from './supabase.js';
 
 export async function deleteOwnAccount(userId) {
@@ -9,6 +10,7 @@ export async function deleteOwnAccount(userId) {
 }
 
 export async function finishAccountDeletion(userId) {
+  forgetAccountTripChanges(userId);
   await clearAccountDownloads(userId);
   if (getSession()?.user.id !== userId) return;
   // The account and refresh tokens are already gone. Use the SDK to clear the

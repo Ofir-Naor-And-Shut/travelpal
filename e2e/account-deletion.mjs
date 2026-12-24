@@ -50,7 +50,13 @@ for (const lang of ['en', 'he']) test(`account deletion from the signed-in picke
       user, access_token: 'synthetic', refresh_token: 'synthetic', expires_in: 3600, token_type: 'bearer',
     } });
     if (pathname === '/auth/v1/user') return route.fulfill({ json: user });
-    if (pathname === '/rest/v1/trips') return route.fulfill({ json: [{ id: trip.id, owner_id: user.id, data: trip }] });
+    if (pathname === '/rest/v1/trips') return route.fulfill({
+      headers: { 'access-control-expose-headers': 'content-range', 'content-range': '0-0/1' },
+      json: [{ id: trip.id, owner_id: user.id, data: trip }],
+    });
+    if (pathname === '/rest/v1/trip_members') return route.fulfill({
+      headers: { 'access-control-expose-headers': 'content-range', 'content-range': '*/0' }, json: [],
+    });
     if (pathname === '/rest/v1/rpc/delete_my_account') {
       requests++;
       assert.deepEqual(request.postDataJSON(), { expected_user_id: user.id });
@@ -92,6 +98,7 @@ for (const lang of ['en', 'he']) test(`account deletion from the signed-in picke
   const dialog = page.getByRole('dialog', { name: title });
   const confirm = dialog.getByRole('button', { name: title });
   await entry.waitFor();
+  await page.getByText(trip.title, { exact: true }).waitFor();
   const fixtureKeys = [`offline-trip-v2:${user.id}:${trip.id}`, `attachment:${user.id}:${trip.id}:file`,
     `offline-trip-v2:other:${trip.id}`, `attachment:other:${trip.id}:file`, 'doc:local'];
   const withStore = (mode, keys = []) => page.evaluate(({ mode, keys }) => new Promise((resolve, reject) => {
@@ -129,6 +136,9 @@ for (const lang of ['en', 'he']) test(`account deletion from the signed-in picke
   await dialog.getByText(/Connect to the internet|יש להתחבר לאינטרנט/).waitFor();
   assert.equal(await confirm.isDisabled(), true);
   await context.setOffline(false);
+  // Reconnection re-verifies trip access and remounts the picker.
+  await dialog.waitFor({ state: 'detached' });
+  await entry.click();
   await confirm.click();
   await dialog.getByRole('alert').waitFor();
   assert.equal(signouts, 0);
