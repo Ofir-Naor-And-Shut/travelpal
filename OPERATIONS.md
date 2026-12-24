@@ -234,7 +234,7 @@ in the same transaction. Declining an invitation does not transfer any files.
 No separate personal library is created. Other devices clear scoped downloads
 on a complete successful account refresh. External downloads cannot be recalled.
 
-**Next staging rollout (pending approval).** Confirm the Phase 7 block in
+**Upload recovery and account deletion (verified on staging 2026-12-24).** Confirm the Phase 7 block in
 `supabase/schema.sql` is installed. Deploy the updated `cleanup-attachments`
 worker, then apply `supabase/attachment-upload-recovery.sql`, followed by
 `supabase/account-deletion.sql`. In one transaction, set
