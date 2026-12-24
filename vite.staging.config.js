@@ -16,6 +16,7 @@ export default defineConfig(() => {
       'import.meta.env.VITE_SUPABASE_URL': JSON.stringify('https://oeibpgnyxptcvqxlcory.supabase.co'),
       'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify(key),
       'import.meta.env.VITE_SITE_URL': JSON.stringify('http://127.0.0.1:5187'),
+      'import.meta.env.VITE_GOOGLE_SIGN_IN': JSON.stringify('false'),
     },
   })
 })

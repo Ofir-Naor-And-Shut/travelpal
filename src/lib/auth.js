@@ -1,6 +1,11 @@
 import { useSyncExternalStore } from "react";
 import { hasSupabase, supabase } from "./supabase.js";
 
+// Let existing local testers keep using Google. Other modes should only
+// advertise it when explicitly enabled for their Supabase environment.
+export const googleSignInEnabled = hasSupabase &&
+  (import.meta.env.VITE_GOOGLE_SIGN_IN ?? String(import.meta.env.MODE === 'development')) === 'true';
+
 /**
  * Auth state, layered so the rest of the app can stay oblivious to Supabase.
  *
@@ -132,7 +137,7 @@ export async function signInWithPassword(email, password) {
  * automatic linking for verified emails) is configured for the project.
  */
 export async function signInWithGoogle() {
-  if (!hasSupabase) throw new Error("Supabase is not configured");
+  if (!googleSignInEnabled) throw new Error("Google sign-in is not enabled");
   const { error } = await supabase.auth.signInWithOAuth({
     provider: "google",
     options: { redirectTo: siteUrl() },

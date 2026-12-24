@@ -8,6 +8,7 @@ import Wordmark from "./Wordmark.jsx";
 import { modeColor } from "../lib/store.js";
 import { formatDuration } from "../lib/money.js";
 import {
+  googleSignInEnabled,
   sendPasswordResetLink,
   setLocalOnly,
   signInWithGoogle,
@@ -420,7 +421,7 @@ export default function AuthScreen({ embedded = false }) {
             </form>
           )}
 
-          {!sent && mode !== "forgot" && (
+          {googleSignInEnabled && !sent && mode !== "forgot" && (
             <>
               <div className="my-4 flex items-center gap-3">
                 <div className="h-px flex-1 bg-line" />

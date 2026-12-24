@@ -42,7 +42,16 @@ evidence separately. Do not mark a hosted check complete based on local tests.
    the shared trip and preview and removed their IndexedDB entries, while the
    editor's own downloaded trip stayed available. Clean staging counts verified
    after testing, including Auth sessions and the deletion queue.
-   Next: authentication and deployment configuration checks. Resend is selected;
+5. Authentication/deployment checks on 2026-12-24: staging's public Auth settings
+   report email enabled, confirmation required, signups allowed and Google disabled.
+   Google is now opt-in for release builds and hidden in the staging launcher.
+   The existing Vercel origin redirected HTTP to HTTPS and returned HSTS. Added
+   `vercel.json` with framing, MIME, referrer and browser capability headers; not
+   deployed. Before public release, verify them on an approved preview (including
+   root and assets), then check map tiles/Google Maps, PDF preview/download, shared
+   links and Auth redirects. Choose the canonical app URL, match Supabase and
+   invite return URLs, and evaluate a report-only CSP against enabled services.
+   Resend is selected;
    EU.org delegation is awaiting manual approval. See [domain and SMTP setup](DOMAIN_AND_SMTP.md).
    No production deployment or legacy document
    migration approved.
@@ -88,11 +97,11 @@ evidence separately. Do not mark a hosted check complete based on local tests.
 | P0-04 | Document privacy | Staging API verified sharing, departure, file cleanup, interrupted upload recovery and abandoned upload expiry. Matching browser flow tested with simulated APIs. Production rollout pending. |
 | P0-05 | Offline isolation | Hosted staging browser verified reconnect closes a revoked open trip and removes its offline snapshot and attachment preview while retaining the user's other download. Still-authorized pending edits retry within the same tab; a reload can lose unsent edits. Legacy cache handling remains. |
 | P0-06 | Email and recovery | Bilingual templates rendered locally. [EU.org and Cloudflare setup](DOMAIN_AND_SMTP.md) documented; pending delegation, Resend verification, Supabase SMTP and real delivery tests. |
-| P0-07 | Authentication | Confirm redirects, password settings, email confirmation, admin MFA and Google publishing or hide Google. |
+| P0-07 | Authentication | Staging Auth reports email confirmation required. Google hidden in staging and opt-in for release builds; English and Hebrew sign-in screens verified locally. Confirm hosted callback/allowlist, password length, admin MFA and email delivery. |
 | P0-08 | Credentials | Verify public vs server configuration, provider restrictions and rotation procedure. |
 | P0-09 | Quotas | Confirm request limits, budget and usage alerts for auth, invites, flights, AI, maps, photos and storage. |
 | P0-10 | Privacy and deletion | Staging API verified self-service deletion, retry, retained shared files and Storage cleanup. Browser cleanup verified locally with simulated APIs. Retention/privacy terms and complete export remain. |
-| P0-11 | Hosting | Confirm domain, HTTPS, headers, allowed origins and production redirects. |
+| P0-11 | Hosting | Existing Vercel URL has HTTPS redirect and HSTS. Baseline headers prepared in `vercel.json`; verify on an approved preview, set canonical URL and redirects, evaluate CSP. |
 | P0-12 | Recovery | Separate database and file backups, document and exercise a synthetic restore. |
 | P0-13 | GitHub | Branch published. [GitHub checks](https://github.com/Ofir-Naor-And-Shut/travelpal/actions/runs/50807880244) passed for `52be20f`. Confirm security updates and required checks. |
 | P0-14 | AI and third parties | Minimize and disclose provider data, exclude private identifiers, documents and credentials; verify approvals. |

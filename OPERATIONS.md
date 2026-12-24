@@ -284,6 +284,7 @@ committed). Only variables prefixed `VITE_` reach the browser.
 | `VITE_SUPABASE_URL`        | Your Supabase project URL.                                                                                                                                | Public                                 |
 | `VITE_SUPABASE_ANON_KEY`   | Supabase anon/publishable key (RLS-protected).                                                                                                            | Public                                 |
 | `VITE_SITE_URL`            | The deployed app URL that confirmation and password-reset emails redirect back to. Required in production; falls back to the current origin in local dev. | Public                                 |
+| `VITE_GOOGLE_SIGN_IN`      | Set to `true` for builds only after verifying Google sign-in in that environment. Regular local development still defaults to on for existing testers; the isolated staging launcher pins it off. | Public |
 | `VITE_GOOGLE_MAPS_API_KEY` | _(Optional)_ enables Google place search + Google map. Omit to use free OpenStreetMap instead.                                                            | Public, but **restrict it** (see §9.6) |
 | `VITE_PEXELS_API_KEY`      | _(Optional)_ enables Pexels photos for trip covers + destination cards. Omit to fall back to the emoji picture.                                           | Public                                 |
 
@@ -429,10 +430,13 @@ Verify against the _running_ app, not the code:
 - Create a view-only share link; open it in a private window (no account).
 - Sign out; confirm "continue without an account" still works fully offline.
 
-### 9.10 Google OAuth — configured, testing-only for now
+### 9.10 Google OAuth — testing-only until approved
 
-The code (`signInWithGoogle` in `src/lib/auth.js`, the "Continue with Google"
-button in `AuthScreen`) is live. What's been configured so far:
+Google sign-in is hidden by default in production builds. Set
+`VITE_GOOGLE_SIGN_IN=true` in the matching build environment and redeploy
+only once the Supabase provider, Google publishing, callbacks and smoke tests
+are ready. Existing regular development retains the testing behavior unless
+explicitly disabled. What's been configured so far for the existing project:
 
 - **Google Cloud Console**: an OAuth 2.0 Client ID (Web application type)
   exists, with the app's own URL(s) added to its **Authorized redirect URIs**
