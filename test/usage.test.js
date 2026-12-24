@@ -4,6 +4,7 @@ import test from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { lookupFlight } from '../supabase/functions/_shared/flights.js';
 import { checkUsage } from '../supabase/functions/_shared/usage.js';
+import { isDailyLimit } from '../src/lib/usage.js';
 
 test('allowances follow the account, day and current plan, including expiry and deletion', async t => {
   const db = new PGlite();
@@ -18,6 +19,10 @@ test('allowances follow the account, day and current plan, including expiry and 
   await db.query("insert into travelpal_usage.entitlements values ($1,'plus',now()+interval '1 day')", [plus]);
   for (const [account, limit] of [[free, 30], [plus, 100]]) {
     await login(account);
+    const { rows: [{ plans }] } = await db.query('select public.my_plan_comparison() as plans');
+    assert.equal(plans.current.name, account === free ? 'free' : 'plus');
+    assert.equal(plans.current.ai_requests, limit);
+    assert.equal(plans.plus.ai_requests, 100);
     const { rows } = await db.query(`select count(*) filter (where public.reserve_daily_usage('ai'))::int as allowed
       from generate_series(1, $1::int)`, [limit + 1]);
     assert.equal(rows[0].allowed, limit);
@@ -50,6 +55,7 @@ test('allowances follow the account, day and current plan, including expiry and 
   await db.exec(`reset role; update travelpal_usage.entitlements set expires_at=now()-interval '1 day'`);
   await login(a);
   assert.equal(await reserve('invite'), false);
+  assert.equal((await db.query('select public.my_plan_comparison() as plans')).rows[0].plans.current.name, 'free');
   await db.exec('reset role; update travelpal_usage.counters set usage_day=usage_day-1');
   await login(a);
   assert.equal(await reserve('ai'), true);
@@ -77,7 +83,9 @@ test('invalid and over-limit flight lookups never reach the provider; a quota ou
   const flight = { number: 'BA117', date: new Date().toISOString().slice(0,10) };
   assert.equal((await lookupFlight({}, 'test', check)).error, 'invalid');
   assert.equal(calls.length,0);
-  assert.equal((await lookupFlight(flight, 'test', check)).status,429);
+  const denied = await lookupFlight(flight, 'test', check);
+  assert.equal(await isDailyLimit({ context: denied }), true);
+  assert.equal(await isDailyLimit({ context: Response.json({ code: 'rate_limited' }, {status:429}) }), false);
   quota = null;
   assert.equal((await lookupFlight(flight, 'test', check)).status,503);
   assert.ok(calls.every(path => path.startsWith(url)));

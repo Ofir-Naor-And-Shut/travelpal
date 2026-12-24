@@ -8,6 +8,8 @@ import { useI18n } from '../lib/i18n.js';
 import { destName, setSegmentStation, updateSegment } from '../lib/store.js';
 import PlaceSearchInput from './PlaceSearchInput.jsx';
 import TimeField from './TimeField.jsx';
+import PlanLimit from './PlanLimit.jsx';
+import { isDailyLimit } from '../lib/usage.js';
 
 const airports = ['airport'];
 
@@ -90,7 +92,7 @@ function FlightLookup({ segment, destId, date }) {
         }).then(r => r.json());
       } else {
         const result = await supabase.functions.invoke('flight-lookup', { body });
-        data = result.error?.context?.status === 429 ? { error: 'dailyLimit' } : result.data;
+        data = await isDailyLimit(result.error) ? { error: 'dailyLimit' } : result.data;
       }
       setResult(data?.options?.length ? data : {
         error: data?.error || (data?.options ? 'notFound' : 'unavailable'),
@@ -131,7 +133,8 @@ function FlightLookup({ segment, destId, date }) {
       <Source />
     </div>
     <div aria-live="polite" className="space-y-3 text-sm">
-      {result?.error && <p className="text-muted">{t(`flight.${result.error}`)}</p>}
+      {result?.error === 'dailyLimit' ? <PlanLimit feature="flight" />
+        : result?.error && <p className="text-muted">{t(`flight.${result.error}`)}</p>}
       {result?.options?.map((option, i) => {
         const statusKey = `flight.status.${option.status}`;
         const status = t(statusKey);

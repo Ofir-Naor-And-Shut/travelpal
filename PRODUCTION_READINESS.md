@@ -64,6 +64,12 @@ evidence separately. Do not mark a hosted check complete based on local tests.
 
 ## Product decisions
 
+- **2026-12-24 — Free limit messaging.** Every Free-only restriction should
+  name the plan, explain the allowance or wait, show what Plus adds and offer
+  an upgrade path. Do not upsell outages, access denials or Plus limits. AI,
+  flight and invite email limits use `PlanLimit` now. Apply the same pattern
+  when building planning-slot, collaborator and storage enforcement. Checkout
+  is not live; until then the comparison explains that subscriptions are pending.
 - **2026-12-24 — Option C grace period for Option D.** A Free account may
   explicitly undo its first planning activation once, before 15 minutes elapse
   on the server. This releases only its slot; edits, files and membership stay.

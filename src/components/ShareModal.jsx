@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import Sheet from './Sheet.jsx';
 import ConfirmSheet from './ConfirmSheet.jsx';
+import PlanLimit from './PlanLimit.jsx';
 import { Check, Copy, Eye, Pencil, Send, Trash2, X } from "lucide-react";
 import SectionPicker from './SectionPicker.jsx';
 import TripPresentation from './TripPresentation.jsx';
@@ -254,7 +255,7 @@ export default function ShareModal({ trip, onClose }) {
               <p className="mt-2 text-xs text-positive">{t("share.invited")}</p>
             )}
             {inviteState === 'dailyLimit' && (
-              <p role="status" className="mt-2 text-xs text-muted">{t('share.dailyLimit')}</p>
+              <div role="status"><PlanLimit feature="share" /></div>
             )}
             {inviteState === "pending" && (
               <p className="mt-2 text-xs text-muted">

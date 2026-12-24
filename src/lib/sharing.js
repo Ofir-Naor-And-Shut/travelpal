@@ -1,5 +1,6 @@
 import { getSession } from "./auth.js";
 import { supabase } from "./supabase.js";
+import { isDailyLimit } from './usage.js';
 
 /**
  * Sharing a trip, two independent mechanisms (see supabase/schema.sql):
@@ -59,7 +60,7 @@ export async function inviteEditor(tripId, email) {
     );
     if (fnError) throw fnError;
   } catch (err) {
-    if (err?.context?.status === 429) {
+    if (await isDailyLimit(err)) {
       return { status: 'dailyLimit', emailSent: false };
     }
     console.error('Trip invitation email failed', err?.context?.status);

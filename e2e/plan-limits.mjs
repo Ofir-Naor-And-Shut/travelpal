@@ -1,0 +1,105 @@
+// node --test e2e/plan-limits.mjs — all accounts and provider replies are synthetic.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
+import { createServer } from 'vite';
+import react from '@vitejs/plugin-react';
+import tailwind from '@tailwindcss/vite';
+
+const free = { name: 'free', ai_requests: 30, flight_lookups: 20, invite_emails: 10 };
+const plus = { name: 'plus', ai_requests: 100, flight_lookups: 100, invite_emails: 50 };
+let browser, server;
+before(async () => {
+  server = await createServer({ configFile: false, envDir: false, plugins: [react(), tailwind()],
+    server: { host: '127.0.0.1', port: 0 },
+    define: { 'import.meta.env.VITE_SUPABASE_URL': JSON.stringify('https://plans.supabase.co'),
+      'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify('synthetic'),
+      'import.meta.env.VITE_FLIGHT_LOOKUP': JSON.stringify('true') } });
+  await server.listen();
+  browser = await chromium.launch({ channel: 'chrome' });
+});
+after(async () => { await browser?.close(); await server?.close(); });
+
+for (const lang of ['en', 'he']) test(`Free quota explains Plus, while Plus and upstream errors never upsell (${lang})`, async t => {
+  const context = await browser.newContext({ reducedMotion: 'reduce' });
+  t.after(() => context.close());
+  const page = await context.newPage();
+  page.setDefaultTimeout(12000);
+  const url = server.resolvedUrls.local[0];
+  const user = { id: crypto.randomUUID(), email: 'fixture@example.invalid' };
+  const trip = { id: crypto.randomUUID(), title: 'Test itinerary', startDate: '2090-01-01', endDate: '2090-01-03',
+    destinations: [{id:'a', name:'Rome', nights:1, transportOut:[{mode:'plane', flight:{number:'BA 117'}}]},
+      {id:'b', name:'London', nights:1}] };
+  let current = free, code = 'daily_limit';
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route('**/*', route => {
+    const req = route.request();
+    if (req.url().startsWith(url)) return route.continue();
+    const { hostname, pathname } = new URL(req.url());
+    if (hostname !== 'plans.supabase.co') return route.abort();
+    const reply = json => route.fulfill({ json, headers: Array.isArray(json) ? {
+      'content-range': json.length ? '0-0/1' : '*/0', 'access-control-expose-headers':'content-range',
+    } : {} });
+    if (pathname === '/auth/v1/token') return reply({ user, access_token:'fixture', refresh_token:'fixture', expires_in:3600, token_type:'bearer' });
+    if (pathname === '/auth/v1/user') return reply(user);
+    if (pathname === '/rest/v1/trips') return reply([{ id:trip.id, data:trip }]);
+    if (pathname.endsWith('/my_plan_comparison')) return reply({ current, plus });
+    if (pathname.endsWith('/find_user_id_by_email')) return route.fulfill({body:'null',contentType:'application/json'});
+    if (pathname.startsWith('/functions/v1/')) return route.fulfill({ status:429, json:{code} });
+    return reply([]);
+  });
+  await page.addInitScript(language => {
+    localStorage.setItem('project-travel:lang',language);
+    localStorage.setItem('project-travel:tour-seen', JSON.stringify(['picker:1','editor:1']));
+  },lang);
+  await page.goto(url);
+  await page.locator('input[type=email]').fill(user.email);
+  await page.locator('input[type=password]').fill('fixture-only');
+  await page.locator('button[type=submit]').click();
+  const explore = page.getByRole('button',{name:/Explore TravelPal Plus|מידע על TravelPal Plus/});
+  const compare = page.getByRole('dialog',{name:'TravelPal Plus',exact:true});
+  const send = async () => {
+    const field = page.locator('[data-tour=pip] input');
+    await field.fill('Test trip');
+    await field.press('Enter');
+  };
+  await send();
+  await explore.click();
+  assert.match(await compare.innerText(), /100/);
+  for (const width of [375,768,1440]) for (const colorScheme of ['light','dark']) {
+    await page.setViewportSize({width,height:820});
+    await page.emulateMedia({colorScheme});
+    assert.ok(await compare.evaluate(d => d.querySelector('section').scrollWidth <= d.querySelector('section').clientWidth));
+  }
+  await compare.getByRole('button',{name:/Stay on Free|להישאר במסלול/}).click();
+  await compare.waitFor({state:'detached'});
+  current = plus;
+  const loaded = page.waitForResponse(r=>r.url().endsWith('/my_plan_comparison'));
+  await send();
+  await loaded;
+  await page.getByRole('alert').getByText(/UTC/).waitFor();
+  assert.equal(await explore.count(),0);
+  current = free;
+  code = 'rate_limited';
+  await send();
+  await page.getByRole('alert').getByRole('button').waitFor();
+  assert.equal(await explore.count(),0);
+  code = 'daily_limit';
+  await page.getByText(trip.title,{exact:true}).first().click();
+  await page.getByRole('button',{name:/BA 117/}).click();
+  await page.getByRole('button',{name:/Find flight|איתור טיסה/}).click();
+  await explore.click();
+  await compare.getByText(/100 times|100 פעמים/).waitFor();
+  await page.keyboard.press('Escape');
+  await compare.waitFor({state:'detached'});
+  await page.locator('[data-tour=trip-menu] button').first().click();
+  await page.getByRole('menuitem',{name:/Share trip|שיתוף הטיול/}).click();
+  const sharing = page.locator('dialog').first();
+  await sharing.locator('button[aria-pressed]').nth(1).click();
+  await sharing.locator('input[type=email]').fill('guest@example.invalid');
+  await sharing.locator('button[type=submit]').click();
+  await sharing.getByRole('button',{name:/TravelPal Plus/}).click();
+  await compare.getByText(/50 invitation|50 הזמנות/).waitFor();
+  assert.deepEqual(errors,[]);
+});

@@ -8,6 +8,7 @@ import FormattedText from "./FormattedText.jsx";
 import FloatingAssistant from "./FloatingAssistant.jsx";
 import Pip from "./Pip.jsx";
 import Skeleton from "./Skeleton.jsx";
+import PlanLimit from './PlanLimit.jsx';
 
 const MAX_INPUT = 2000;
 
@@ -95,7 +96,7 @@ export default function AgentChat({ open = true, onClose, onSelect, canPlan = tr
       // Replaying a turn after a successful tool call could duplicate a trip.
       const reason = error.code === "rate_limited" ? "errorRate" : "error";
       const daily = error.code === 'daily_limit';
-      setFailure({ text, key: applied ? 'agent.checkTrip' : daily ? 'agent.dailyLimit' : `${mode}.${reason}`, retry: !applied && !daily });
+      setFailure({ text, daily, key: applied ? 'agent.checkTrip' : daily ? null : `${mode}.${reason}`, retry: !applied && !daily });
     } finally {
       setBusy(false);
       setPending(null);
@@ -127,7 +128,8 @@ export default function AgentChat({ open = true, onClose, onSelect, canPlan = tr
             </div>
           ) : busy && <p className="flex items-center gap-2 text-muted"><Skeleton className="h-3 w-12" />{t(`${mode}.thinking`)}</p>}
           {failure && <div role="alert">
-            <p>{t(failure.key)}</p>
+            {failure.key && <p>{t(failure.key)}</p>}
+            {failure.daily && <PlanLimit feature="agent" />}
             {failure.retry && <button type="button" className="btn-ghost mt-1" disabled={!online} onClick={() => send(failure.text, true)}>
               <RotateCcw size={16} /> {t("agent.retry")}
             </button>}

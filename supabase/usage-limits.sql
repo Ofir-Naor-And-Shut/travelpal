@@ -78,4 +78,20 @@ end;
 $$;
 revoke all on function public.reserve_daily_usage(text) from public, anon;
 grant execute on function public.reserve_daily_usage(text) to authenticated;
+
+-- A read-only comparison for the signed-in caller. Never infer Free from a
+-- network failure or from another traveler's role on the trip.
+create or replace function public.my_plan_comparison()
+returns jsonb language sql stable security definer set search_path = pg_catalog, pg_temp
+as $$
+  select jsonb_build_object('current', to_jsonb(p), 'plus', to_jsonb(upgrade))
+  from travelpal_usage.plans p
+  left join travelpal_usage.plans upgrade on upgrade.name = 'plus'
+  where auth.uid() is not null and p.name = coalesce((
+    select e.plan from travelpal_usage.entitlements e
+    where e.account = auth.uid() and e.expires_at > statement_timestamp()
+  ), 'free');
+$$;
+revoke all on function public.my_plan_comparison() from public, anon;
+grant execute on function public.my_plan_comparison() to authenticated;
 commit;

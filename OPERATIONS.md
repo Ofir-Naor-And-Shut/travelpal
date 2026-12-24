@@ -474,6 +474,14 @@ explicitly disabled. What's been configured so far for the existing project:
 
 ### Freemium allowances (local proposal, not yet deployed)
 
+`my_plan_comparison()` in `supabase/usage-limits.sql` supplies the signed-in
+account's current limits and Plus limits for display. Reapply the migration
+before testing the matching client. The Free comparison is informational until
+an approved HTTPS subscription page is configured as `VITE_PLUS_URL` at build
+time. This public URL must not contain credentials. Billing and entitlement
+updates are separate server-side work. Run `node --test e2e/plan-limits.mjs`
+for English/Hebrew browser checks with simulated quota responses.
+
 After approval, apply `supabase/usage-limits.sql` before deploying `agent-chat`,
 `flight-lookup` and `send-trip-invite` to staging. Test with synthetic accounts
 and approved test providers. Until the migration exists, updated functions will
