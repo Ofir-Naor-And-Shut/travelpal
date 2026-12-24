@@ -64,13 +64,19 @@ evidence separately. Do not mark a hosted check complete based on local tests.
 
 ## Product decisions (approved 2026-12-21)
 
-- **2026-12-24 — freemium.** Free / Plus: 1 / 100 active trips, 30 / 100 daily
-  AI provider requests, 1 / 10 collaborators per trip. Seeded locally in
-  `supabase/usage-limits.sql`. AI metering is implemented; capacity enforcement
-  awaits decisions. Proposed: count only ongoing and upcoming trips the account
-  owns. The owner's plan sets seats (excluding the owner), and any plan can join.
-  Each participant uses their own AI quota. Confirm these rules, remaining limits
-  and staging deployment separately. Pricing and billing remain undecided.
+- **2026-12-24 — freemium, Option D.** Each Free account can edit one trip at a
+  time (owned or shared) and can activate a different trip once every rolling
+  30 days. Staying on the same trip costs nothing and never extends the timer.
+  Once eligible, switching makes the previous trip read-only for that person.
+  Plus accounts can edit 100 trips with no cooldown. Viewing is unlimited.
+  The owner's plan sets collaborator seats (1 / 10, owner excluded); it never
+  grants extra planning slots. AI provider requests are personal (30 / 100 daily).
+- Invitations, viewing, automatic demo creation, date changes, archiving,
+  restoration, leaving, removal and deletion cannot start or reset someone
+  else's clock. Access still requires ownership or current accepted membership.
+  The clock survives loss of access. Show the switch date before confirmation.
+  Keep personal file privacy, deletion and export available independently of
+  planning limits. Pricing, billing and staging rollout are separate decisions.
 - **2026-12-24 — v1 has no My Documents feature.** When an accepted editor
   leaves or is removed, their shared files stay shared under the trip owner's
   control. Remove their private attachments for that trip only. No transfer of

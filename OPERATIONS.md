@@ -482,7 +482,12 @@ decline metered requests. Local development’s optional flight proxy is separat
 Free / Plus defaults are 30 / 100 AI provider requests (planner and assistant
 combined) per UTC day. Proposed daily flight searches are 20 / 100 and invitation
 email attempts 10 / 50. Active trips (1 / 100) and collaborators per trip (1 / 10)
-are configured only, pending agreement on counting rules. Reapplying the SQL
+are configured separately. Option D counts editable trips, owned or shared,
+independently of dates. A Free account can switch its one slot to a different
+trip every 30 days; Plus has 100 slots without a cooldown. The local
+`supabase/planning-slots.sql` reservation layer is not a write restriction.
+Wait for editor integration and server write policies before deploying it.
+Reapplying the SQL
 preserves existing plan rows. These defaults apply to newly seeded plans.
 An AI message can take multiple provider calls. A flight search may try up to
 three schedule dates. Existing-user in-app invites do not use email allowance.

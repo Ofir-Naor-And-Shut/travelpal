@@ -27,6 +27,54 @@ const platform = `
   grant select, insert, update, delete on storage.objects to authenticated;
 `;
 
+test('a Plus owner cannot reset a Free editor’s personal planning clock', async t => {
+  const db = new PGlite();
+  t.after(() => db.close());
+  await db.exec(platform);
+  for (const file of ['schema', 'usage-limits', 'planning-slots']) {
+    await db.exec(await readFile(new URL(`../supabase/${file}.sql`, import.meta.url), 'utf8'));
+  }
+  const rows = async (sql, ...params) => (await db.query(sql, params)).rows;
+  const [owner, editor, first, second, personal] = Array.from({length:5}, () => crypto.randomUUID());
+  await rows('insert into auth.users(id) values ($1),($2)',owner,editor);
+  await rows("insert into travelpal_usage.entitlements values ($1,'plus',now()+interval '1 year')",owner);
+  await rows('insert into trips(id,owner_id) values ($1,$2),($3,$2),($4,$5)',first,owner,second,personal,editor);
+  await rows("insert into trip_members(trip_id,user_id,status) values ($1,$2,'accepted'),($3,$2,'accepted')",first,editor,second);
+  async function login(id) {
+    await rows("select set_config('fixture.uid',$1,false)", id);
+    await db.exec('set role authenticated');
+  }
+  const activate = async (id, previous = null) => (await rows('select * from activate_planning_trip($1,$2)',id,previous))[0];
+  await login(owner);
+  assert.equal((await activate(first)).result, 'active');
+  assert.equal((await activate(second)).result, 'active');
+  await login(editor);
+  const initial = await activate(first);
+  assert.equal(initial.result,'active');
+  assert.ok(Math.abs(initial.next_switch_at.getTime() - Date.now() - 30*86400000) < 5000);
+  await login(owner);
+  await rows(`update trips set data='{"endDate":"2020-01-01","archived":true}' where id=$1`, first);
+  await rows(`update trips set data='{"endDate":"2090-01-01","archived":false}' where id=$1`, first);
+  await login(editor);
+  assert.deepEqual(await activate(first), initial);
+  assert.equal((await activate(second)).result,'selection_required');
+  assert.equal((await activate(second,first)).result,'cooldown');
+  await login(owner);
+  await rows('delete from trip_members where trip_id=$1 and user_id=$2',first,editor);
+  await login(editor);
+  assert.equal((await activate(first)).result,'unavailable');
+  assert.equal((await activate(personal,first)).result,'cooldown');
+  await login(owner);
+  await rows('delete from trips where id=$1',first);
+  await login(editor);
+  assert.equal((await activate(second,first)).result,'cooldown');
+  await db.exec('reset role');
+  await rows("update travelpal_usage.planning_slots set switch_at=now()-interval '1 second' where account=$1",editor);
+  await login(editor);
+  assert.equal((await activate(personal,first)).result,'active');
+  assert.equal((await activate(second,personal)).result,'cooldown');
+});
+
 test('trip permissions from invitation through acceptance, public sharing and revocation', async t => {
   const db = new PGlite();
   t.after(() => db.close());
