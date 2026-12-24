@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import AppControls from "./AppControls.jsx";
+import AccountDeletion from "./AccountDeletion.jsx";
 import AgentChat from "./AgentChat.jsx";
 import Skeleton from './Skeleton.jsx';
 import RouteSketch from "./RouteSketch.jsx";
@@ -29,7 +30,6 @@ import {
 import { MAX_FILE_BYTES, formatBytes } from "../lib/docs.js";
 import { saveTripCover } from "../lib/tripCover.js";
 import {
-  sessionEmail,
   setLocalOnly,
   signOut,
   useLocalOnly,
@@ -445,19 +445,20 @@ function CoverUpload({ trip, cloudMode, className }) {
 }
 
 function AccountBar({ session, localOnly, t }) {
-  const email = sessionEmail(session);
-
-  if (email) {
+  if (session?.user && !localOnly) {
     return (
-      <button
-        type="button"
-        className="btn-ghost h-9 !py-0 text-xs lg:h-8"
+      <>
+        <AccountDeletion key={session.user.id} user={session.user} />
+        <button
+          type="button"
+          className="btn-ghost h-9 !py-0 text-xs lg:h-8"
           onClick={signOut}
           aria-label={t('picker.signOut')}
-      >
-        <LogOut size={14} className="rtl:-scale-x-100" />
-        <span className="hidden sm:inline">{t("picker.signOut")}</span>
-      </button>
+        >
+          <LogOut size={14} className="rtl:-scale-x-100" />
+          <span className="hidden sm:inline">{t("picker.signOut")}</span>
+        </button>
+      </>
     );
   }
 

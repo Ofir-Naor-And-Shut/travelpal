@@ -3,17 +3,23 @@
 export async function cleanAttachments(admin) {
   const queue = () => admin.from('attachment_deletions');
   const cutoff = new Date(Date.now() - 5 * 60_000).toISOString();
-  const { data, error } = await queue().select('object_id')
+  // Selecting all queue columns also works before the account-deletion migration.
+  const { data, error } = await queue().select('*')
     .lt('queued_at', cutoff).order('queued_at').limit(100);
   if (error) throw error;
-  const ids = data.map(item => item.object_id);
-  if (!ids.length) return 0;
-
-  // An individual file may already have been removed via the UI. Storage's
-  // bulk delete also succeeds on missing objects, making retries idempotent.
-  const result = await admin.storage.from('trip-attachments').remove(ids);
-  if (result.error) throw result.error;
-  const ack = await queue().delete().in('object_id', ids);
-  if (ack.error) throw ack.error;
-  return ids.length;
+  const batches = [
+    ['trip-attachments', data.filter(item => !item.legacy_path)],
+    ['trip-documents', data.filter(item => item.legacy_path)],
+  ];
+  const results = await Promise.allSettled(batches.map(async ([bucket, items]) => {
+    if (!items.length) return;
+    // Missing objects are safe to remove again, including after a failed ack.
+    const result = await admin.storage.from(bucket).remove(items.map(item => item.legacy_path ?? item.object_id));
+    if (result.error) throw result.error;
+    const ack = await queue().delete().in('object_id', items.map(item => item.object_id));
+    if (ack.error) throw ack.error;
+  }));
+  const failure = results.find(result => result.status === 'rejected');
+  if (failure) throw failure.reason;
+  return data.length;
 }

@@ -2,11 +2,11 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 
 // Native modality keeps focus inside the topmost sheet, including nested previews.
-export default function Sheet({ label, onClose, children, wide, lightbox, centered }) {
+export default function Sheet({ label, onClose, children, wide, lightbox, centered, blockDismiss }) {
   const dialog = useRef(null);
   const [closing, setClosing] = useState(false);
   const reduced = useReducedMotion();
-  const close = () => setClosing(true);
+  const close = () => { if (!blockDismiss) setClosing(true); };
   useLayoutEffect(() => {
     const node = dialog.current;
     node.showModal();
@@ -27,7 +27,7 @@ export default function Sheet({ label, onClose, children, wide, lightbox, center
       onClick={event => { if (event.target === dialog.current) close(); }}
       initial={centered ? false : {opacity:0,y:16}} animate={closing ? {opacity:0,y:centered ? 0 : 10} : {opacity:1,y:0}}
       transition={{ duration: reduced ? 0 : closing ? .15 : .22 }}
-      onAnimationComplete={() => { if (closing) onClose(); }}>
+      onAnimationComplete={() => { if (closing && !blockDismiss) onClose(); }}>
       <div className={lightbox ? 'relative' : centered
         ? 'relative flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden rounded-card bg-surface'
         : 'sheet relative flex max-h-[92dvh] flex-col overflow-hidden p-0!'}>
