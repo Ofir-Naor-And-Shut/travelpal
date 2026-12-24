@@ -39,6 +39,21 @@ export async function removeOfflineTrip(userId, tripId) {
   await Promise.all(entries.map(k => del(k)));
 }
 
+// On a successful account refresh, discard snapshots and preview blobs for
+// trips whose membership ended on a different device. Never infer a removal
+// from an offline response, an incomplete page, or an unscoped legacy key.
+export async function reconcileDownloads(userId, allowedIds) {
+  const snapshots = prefix(userId);
+  const files = `attachment:${userId}:`;
+  const obsolete = (await keys()).filter(k => {
+    if (typeof k !== 'string') return false;
+    if (k.startsWith(snapshots)) return !allowedIds.has(k.slice(snapshots.length));
+    if (k.startsWith(files)) return !allowedIds.has(k.slice(files.length).split(':')[0]);
+    return false;
+  });
+  await Promise.all(obsolete.map(k => del(k)));
+}
+
 // Clear only this account's downloads, including trips no longer on its list.
 // Leave device-only documents and unassigned legacy downloads intact.
 export async function clearAccountDownloads(userId) {

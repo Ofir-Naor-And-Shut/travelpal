@@ -13,6 +13,7 @@ import {
   loadAllOfflineTrips,
   isTripDownloaded,
   removeOfflineTrip,
+  reconcileDownloads,
   saveTripOffline,
 } from "./offlineCache.js";
 import { fetchPexelsPhotos, hasPexelsKey } from "./pexels.js";
@@ -751,15 +752,15 @@ async function enterCloudMode(previousMode, generation) {
     if (generation !== authGeneration) return;
   }
 
-  const [{ data, error }, { data: memberships, error: membershipError }] =
+  const [{ data, error, count: ownedCount }, { data: memberships, error: membershipError, count: memberCount }] =
     await Promise.all([
       supabase
         .from("trips")
-        .select("id, data, updated_at")
+        .select("id, data, updated_at", { count: 'exact' })
         .eq("owner_id", session.user.id),
       supabase
         .from("trip_members")
-        .select("trip_id, status")
+        .select("trip_id, status", { count: 'exact' })
         .eq("user_id", session.user.id),
     ]);
 
@@ -820,6 +821,12 @@ async function enterCloudMode(previousMode, generation) {
   }));
 
   const ownedRows = data ?? [];
+  if (!membershipError && ownedCount === ownedRows.length && memberCount === memberships?.length) {
+    const allowed = new Set([...ownedRows.map(r => r.id), ...accepted.map(m => m.trip_id)]);
+    reconcileDownloads(session.user.id, allowed).catch(() => {
+      console.warn('Offline storage: could not refresh download permissions');
+    });
+  }
   if (ownedRows.length === 0 && memberRows.length === 0) {
     // Brand-new account, nothing adopted and nothing in the cloud yet.
     const seed = normalize(seedTrip());
@@ -1309,8 +1316,8 @@ export async function acceptTripInvitation(tripId) {
 /**
  * Leave a shared trip — declining an invitation before accepting it, or
  * removing an already-accepted one from your own list (e.g. it was shared by
- * mistake). Only ever removes YOUR OWN membership; the owner and the trip
- * itself are untouched.
+ * mistake). The server transfers shared attachments and retires private ones
+ * only when an accepted membership ends.
  */
 export async function leaveSharedTrip(tripId) {
   if (!hasSupabase) return;
@@ -1323,12 +1330,12 @@ export async function leaveSharedTrip(tripId) {
     .delete()
     .eq("trip_id", tripId)
     .eq("user_id", session.user.id);
-  if (generation !== authGeneration) return;
   if (error) {
     console.error("Cloud sync: failed to leave shared trip", error);
     return;
   }
   discardDownload(session.user.id, tripId);
+  if (generation !== authGeneration) return;
 
   if (invitations.some((t) => t.id === tripId)) {
     invitations = invitations.filter((t) => t.id !== tripId);

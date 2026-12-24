@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import Sheet from './Sheet.jsx';
+import ConfirmSheet from './ConfirmSheet.jsx';
 import { Check, Copy, Eye, Pencil, Send, Trash2, X } from "lucide-react";
 import SectionPicker from './SectionPicker.jsx';
 import TripPresentation from './TripPresentation.jsx';
@@ -28,6 +29,7 @@ const looksLikeEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 export default function ShareModal({ trip, onClose }) {
   const { t } = useI18n();
   const [collaborators, setCollaborators] = useState([]);
+  const [removing, setRemoving] = useState(null);
   const [pending, setPending] = useState([]);
   const [links, setLinks] = useState([]);
   const [loadError, setLoadError] = useState(false);
@@ -283,7 +285,7 @@ export default function ShareModal({ trip, onClose }) {
                   <button
                     type="button"
                     className="btn-ghost !px-2 !py-1 text-xs"
-                    onClick={() => doRemoveCollaborator(c.user_id)}
+                    onClick={() => c.status === 'accepted' ? setRemoving(c) : doRemoveCollaborator(c.user_id)}
                     aria-label={t("share.removeCollaborator", {
                       email: c.email,
                     })}
@@ -388,6 +390,9 @@ export default function ShareModal({ trip, onClose }) {
             </button>
           </div>
         </footer>}
+        {removing && <ConfirmSheet title={t('share.confirmRemoveTitle')}
+          message={t('share.confirmRemove', {email: removing.email})}
+          onClose={() => setRemoving(null)} onConfirm={() => doRemoveCollaborator(removing.user_id)} />}
         {preview && <Sheet wide label={t('share.preview')} onClose={() => setPreview(false)}>
           {dismiss => <>
             <header className="flex shrink-0 items-center justify-between border-b border-line px-5 py-2">

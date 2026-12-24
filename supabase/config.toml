@@ -18,3 +18,10 @@ entrypoint = "./functions/agent-chat/index.ts"
 enabled = true
 verify_jwt = true
 entrypoint = "./functions/flight-lookup/index.ts"
+
+[functions.cleanup-attachments]
+enabled = true
+# Machine-only scheduled job. The handler verifies the named cron credential
+# through @supabase/server instead of accepting end-user JWTs.
+verify_jwt = false
+entrypoint = "./functions/cleanup-attachments/index.ts"

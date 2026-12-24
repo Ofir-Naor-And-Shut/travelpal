@@ -767,3 +767,69 @@ create policy attachment_bytes_delete on storage.objects for delete to authentic
     where a.id::text = objects.name and a.uploader_id = auth.uid()
   ));
 
+-- Phase 7 — membership ends, not a personal document library. Removal and
+-- voluntary departure are the same database event. Never reassign private data.
+-- A committed removal immediately hides the object via attachment_bytes_read.
+-- Storage bytes must be removed through the Storage API, not by deleting SQL
+-- rows in storage.objects. Keep a durable, server-only retry list of UUIDs.
+create table if not exists public.attachment_deletions (
+  object_id uuid primary key,
+  queued_at timestamptz not null default now()
+);
+alter table public.attachment_deletions enable row level security;
+revoke all on public.attachment_deletions from public, anon, authenticated;
+grant select, delete on public.attachment_deletions to service_role;
+
+create or replace function public.queue_attachment_deletion()
+returns trigger language plpgsql security definer set search_path = pg_catalog, pg_temp
+as $$
+begin
+  insert into public.attachment_deletions (object_id) values (old.id)
+    on conflict do nothing;
+  return old;
+end;
+$$;
+drop trigger if exists attachment_deleted on public.trip_attachments;
+create trigger attachment_deleted after delete on public.trip_attachments
+  for each row execute function public.queue_attachment_deletion();
+
+-- Serialize new attachment registration with departure, including when an
+-- upload starts on another device while the owner is removing the editor.
+create or replace function public.lock_attachment_membership()
+returns trigger language plpgsql security definer set search_path = pg_catalog, pg_temp
+as $$
+begin
+  if not exists (select 1 from public.trips where id = new.trip_id and owner_id = new.uploader_id) then
+    perform 1 from public.trip_members where trip_id = new.trip_id
+      and user_id = new.uploader_id and status = 'accepted' for key share;
+    if not found then raise exception 'Active trip membership required'; end if;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists attachment_membership on public.trip_attachments;
+create trigger attachment_membership before insert on public.trip_attachments
+  for each row execute function public.lock_attachment_membership();
+
+create or replace function public.finish_trip_membership()
+returns trigger language plpgsql security definer set search_path = pg_catalog, pg_temp
+as $$
+declare
+  trip_owner uuid;
+begin
+  select owner_id into trip_owner from public.trips where id = old.trip_id;
+  -- A parent trip deletion cascades all attachments separately.
+  if trip_owner is null or trip_owner = old.user_id then return old; end if;
+  perform 1 from public.trip_attachments
+    where trip_id = old.trip_id and uploader_id = old.user_id for update;
+  update public.trip_attachments set uploader_id = trip_owner
+    where trip_id = old.trip_id and uploader_id = old.user_id and shared;
+  delete from public.trip_attachments
+    where trip_id = old.trip_id and uploader_id = old.user_id and not shared;
+  return old;
+end;
+$$;
+drop trigger if exists editor_departed on public.trip_members;
+create trigger editor_departed after delete on public.trip_members
+  for each row when (old.status = 'accepted') execute function public.finish_trip_membership();
+

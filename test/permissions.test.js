@@ -2,12 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
+import { cleanAttachments } from '../supabase/functions/_shared/cleanAttachments.js';
 
 // Only the Supabase-owned interfaces are stand-ins. Postgres executes the
 // actual TravelPal schema, grants, triggers, policies and sharing functions.
 const platform = `
   create role authenticated;
   create role anon;
+  create role service_role;
   create schema auth;
   create table auth.users (id uuid primary key, email text);
   create function auth.uid() returns uuid language sql as $$
@@ -119,4 +121,85 @@ test('trip permissions from invitation through acceptance, public sharing and re
   await checkAttachment(false);
   await asUser(owner);
   assert.deepEqual(await rows('delete from trips returning id'), [{ id: trip }]);
+});
+
+test('leaving or removing an editor keeps shared files and retires only their private files in that trip', async t => {
+  const db = new PGlite();
+  t.after(() => db.close());
+  await db.exec(platform);
+  await db.exec(await readFile(new URL('../supabase/schema.sql', import.meta.url), 'utf8'));
+  const rows = async (sql, ...params) => (await db.query(sql, params)).rows;
+  const owner = crypto.randomUUID(), editor = crypto.randomUUID(), peer = crypto.randomUUID();
+  async function login(id) {
+    await db.exec('reset role');
+    await rows("select set_config('fixture.uid',$1,false)", id);
+    await db.exec('set role authenticated');
+  }
+  for (const id of [owner, editor, peer]) await rows('insert into auth.users(id) values ($1)', id);
+  async function addFile(trip, shared) {
+    const [{id}] = await rows(`insert into trip_attachments(trip_id,slot,filename,mime_type,size_bytes)
+      values ($1,'travelDocs:d','fixture.pdf','application/pdf',10) returning id`, trip);
+    await rows("insert into storage.objects values ('trip-attachments',$1)", id);
+    if (shared) await rows('update trip_attachments set shared=true where id=$1', id);
+    return id;
+  }
+  await login(editor);
+  const [{id: unrelated}] = await rows('insert into trips(owner_id) values ($1) returning id', editor);
+  const untouched = await addFile(unrelated, false);
+  const removed = [];
+  for (const actor of [editor, owner]) {
+    await login(owner);
+    const [{id: trip}] = await rows('insert into trips(owner_id) values ($1) returning id', owner);
+    for (const id of [editor, peer]) {
+      await login(owner);
+      await rows('insert into trip_members(trip_id,user_id) values ($1,$2)', trip, id);
+      await login(id);
+      await rows("update trip_members set status='accepted' where trip_id=$1", trip);
+    }
+    const peerFile = await addFile(trip, false);
+    await login(editor);
+    const shared = await addFile(trip, true);
+    const personal = await addFile(trip, false);
+    removed.push(personal);
+    await login(actor);
+    await rows('delete from trip_members where trip_id=$1 and user_id=$2', trip, editor);
+    await login(owner);
+    assert.deepEqual(await rows('select id,shared,uploader_id from trip_attachments where trip_id=$1',trip),
+      [{id:shared,shared:true,uploader_id:owner}]);
+    await login(peer);
+    assert.deepEqual(await rows('select id from trip_attachments where id=$1',peerFile), [{id:peerFile}]);
+    assert.deepEqual(await rows('select name from storage.objects where name in ($1,$2)',shared,personal), [{name:shared}]);
+    await login(editor);
+    assert.deepEqual(await rows('select id from trip_attachments where trip_id=$1',trip), []);
+    assert.deepEqual(await rows('select id from trip_attachments where id=$1',untouched), [{id:untouched}]);
+    await login(owner);
+    await rows('insert into trip_members(trip_id,user_id) values ($1,$2)',trip,editor);
+    await login(editor);
+    await rows("update trip_members set status='accepted' where trip_id=$1",trip);
+    assert.deepEqual(await rows('select id from trip_attachments where trip_id=$1',trip), [{id:shared}]);
+    assert.deepEqual(await rows('delete from trip_attachments where id=$1 returning id',shared), []);
+  }
+  await db.exec('reset role');
+  const pending = () => rows('select object_id from attachment_deletions');
+  assert.deepEqual(new Set((await pending()).map(r => r.object_id)),new Set(removed));
+  // Exercise the worker against the real queue, with a simulated Storage outage.
+  let fail = true;
+  const admin = {
+    from: () => ({
+      select() { return this; }, lt() { return this; }, order() { return this; },
+      limit: async () => ({ data: await pending() }),
+      delete: () => ({ in: (_,ids) => rows('delete from attachment_deletions where object_id=any($1::uuid[])',ids) }),
+    }),
+    storage: { from: bucket => ({ remove: async ids => {
+      assert.equal(bucket,'trip-attachments');
+      if (fail) return {error:new Error('offline')};
+      assert.deepEqual(new Set(ids),new Set(removed));
+      return {error:null};
+    } }) },
+  };
+  await assert.rejects(cleanAttachments(admin), /offline/);
+  assert.equal((await pending()).length,2);
+  fail = false;
+  assert.equal(await cleanAttachments(admin),2);
+  assert.deepEqual(await pending(),[]);
 });

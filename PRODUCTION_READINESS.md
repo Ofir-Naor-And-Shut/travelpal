@@ -17,17 +17,22 @@ evidence separately. Do not mark a hosted check complete based on local tests.
    Email delivery, browser flows and production were outside this run. Keep the regular
    CLI link separate; coordinate any future production rollout because older
    clients will not show pending invitations under the new policies.
-2. Next: finish P0-04/P0-10 deletion lifecycle. Deleting a parent trip/account
-   cascades metadata but not Storage bytes. Plan retryable server-side removal
-   for all uploaders before enabling production; verify interrupted uploads and
-   signed-in browser flows in staging with temporary fixtures. Decide how to
-   handle existing uploads with the owner before migrating any data.
+2. Next: obtain approval to apply the Phase 7 SQL block and deploy/schedule
+   `cleanup-attachments` in staging only. See OPERATIONS.md §6.4. Verify both
+   exit paths, expired access, actual file removal, retry and an empty queue with
+   temporary fixtures. Verify interrupted uploads and account/trip deletion
+   separately. No legacy migration is approved.
 3. Complete P0-05: test remote membership removal and offline reconnection,
    plan legacy cache handling and communicate the upgrade. P0-06 needs a
    sender domain/provider decision before changing hosted mail configuration.
 
 ## Product decisions (approved 2026-12-21)
 
+- **2026-12-24 — v1 has no My Documents feature.** When an accepted editor
+  leaves or is removed, their shared files stay shared under the trip owner's
+  control. Remove their private attachments for that trip only. No transfer of
+  private files, no personal vault, no restoration on rejoining. Confirm before
+  leaving/removing, and explain retention at sharing time.
 - **Always clean up** test accounts, trips, files and other fixtures even on failure.
   Verify against the starting state. No permanent staging users or real documents.
 - New signed-in documents are **private to the uploader by default**. Only explicit sharing
@@ -59,7 +64,7 @@ evidence separately. Do not mark a hosted check complete based on local tests.
 | P0-01 | Database and Storage policies | Staging: RLS enabled on all five app tables and storage.objects, 14 app and 7 Storage policies. Both buckets private, 25 MiB limit. Staging role checks below; production verification pending. |
 | P0-02 | Permission matrix | Local `test/permissions.test.js` plus staging: owner creation, pending preview, editor acceptance and editing, owner-only deletion and link listing, unrelated account isolation and membership removal passed. Admin role not tested. |
 | P0-03 | Selective sharing | Staging: anonymous destination, flight, budget and legacy presentations passed, including hidden notes/labels, section-specific fields and revocation of each link. |
-| P0-04 | Document privacy | Staging API: private PNG, explicit sharing, download, unsharing and membership removal passed. Local UI: upload signature/size checks, confirmation, share/unshare, preview, individual deletion and failed upload rollback tested with simulated services. Parent deletion and migration decisions pending. |
+| P0-04 | Document privacy | Staging API: private PNG, sharing, download, unsharing and membership access passed on the prior schema. Local UI: upload validation, sharing and deletion. Phase 7 departure, rejoin, scoped cleanup and retry tested locally with simulated Storage. Hosted worker and end-to-end verification pending. |
 | P0-05 | Offline isolation | Account-keyed downloads, scoped private previews and Clear account downloads implemented. Other uploaders’ new attachments require online access. Local switch and cleanup tests passed. Remote revocation/reconnect and legacy data remain. |
 | P0-06 | Email and recovery | Configure sender domain and SMTP; verify confirmation, reset, invitation delivery. |
 | P0-07 | Authentication | Confirm redirects, password settings, email confirmation, admin MFA and Google publishing or hide Google. |
@@ -84,6 +89,6 @@ incident response, browser regression tests, admin governance and restore drills
 
 ## Phase 3 — future
 
-Optional user MFA, passkeys, personal vault, device sessions, login notifications,
+Optional user MFA, passkeys, device sessions, login notifications,
 sharing history, advanced offline controls, automated retention, admin tools,
 independent assessment and formal compliance planning.

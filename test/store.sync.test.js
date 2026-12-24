@@ -390,3 +390,19 @@ test("offline snapshots stay with the downloading account across direct switches
   assert.ok(offlineMap.has('offline-trip:legacy'));
   assert.ok(await cache.isTripDownloaded('user-1', 'offline-cached-trip'));
 });
+
+test('membership refresh removes only departed trip downloads and previews', async () => {
+  const account = 'departing';
+  for (const id of ['left', 'kept']) {
+    await cache.saveTripOffline(account, {id});
+    offlineMap.set(`attachment:${account}:${id}:file`, 'preview');
+  }
+  offlineMap.set('attachment:peer:left:file', 'other account');
+  await cache.reconcileDownloads(account, new Set(['kept']));
+  assert.equal(await cache.isTripDownloaded(account, 'left'), false);
+  assert.ok(!offlineMap.has('attachment:departing:left:file'));
+  assert.ok(await cache.isTripDownloaded(account, 'kept'));
+  assert.ok(offlineMap.has('attachment:departing:kept:file'));
+  assert.ok(offlineMap.has('attachment:peer:left:file'));
+  assert.ok(offlineMap.has('doc:device-only'));
+});
