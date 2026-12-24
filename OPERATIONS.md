@@ -227,21 +227,25 @@ Legacy files and covers still use `trip-documents` (private bucket, shared
 with accepted editors). Device-only uploads remain in IndexedDB. No automatic
 migration. The full attachment schema is required before rolling out the client.
 
-**Editor departure (Phase 7, pending staging deployment).** An accepted member
+**Editor departure (Phase 7, verified on staging 2026-12-24).** An accepted member
 leaving or being removed transfers management of their shared attachments to
 the trip owner, preserving sharing and object IDs. Their private rows are deleted
 in the same transaction. Declining an invitation does not transfer any files.
 No separate personal library is created. Other devices clear scoped downloads
 on a complete successful account refresh. External downloads cannot be recalled.
 
-After approval, apply the Phase 7 block, deploy `cleanup-attachments` to the
-same project, and schedule a POST every five minutes using Supabase Cron with
-the named `cron` credential supplied by the hosted secret manager. The handler
-uses `@supabase/server` machine authentication. Never put credentials in client
-settings, SQL source or logs. The job takes no object paths from the caller.
+After approval, apply the Phase 7 block and deploy `cleanup-attachments` to the
+same project. In one transaction, set `SET LOCAL travelpal.project_ref = '<target-ref>';`
+to the verified project reference, run `supabase/schedule-attachments.sql`, then
+commit. This enables pg_cron and pg_net. Every five minutes the database checks
+for due work. Only then does it issue a POST with a single-use job ID that
+expires after 90 seconds. The worker must consume it through a server-only RPC
+before reading the queue. No project credentials go in the scheduled command.
+The job takes no object paths from the caller.
 It drains up to 100 queued IDs older than five minutes from `attachment_deletions`
 through the Storage API per invocation. A failed batch stays queued. Monitor
-the oldest pending entry and failed job responses. Verify actual Storage removal
+the oldest pending entry and failed HTTP responses in `net._http_response`;
+cron success alone records dispatch, not completion. Verify actual Storage removal
 and queue drain before enabling the release. This covers `trip-attachments` only;
 older shared files and trip covers are separate.
 

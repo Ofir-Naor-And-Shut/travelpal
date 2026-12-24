@@ -21,7 +21,6 @@ entrypoint = "./functions/flight-lookup/index.ts"
 
 [functions.cleanup-attachments]
 enabled = true
-# Machine-only scheduled job. The handler verifies the named cron credential
-# through @supabase/server instead of accepting end-user JWTs.
+# Cron sends a single-use job ID. The handler consumes it before doing any work.
 verify_jwt = false
 entrypoint = "./functions/cleanup-attachments/index.ts"
