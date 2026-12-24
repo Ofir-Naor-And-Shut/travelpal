@@ -21,12 +21,12 @@ before(async () => {
       'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify('synthetic'),
       'import.meta.env.VITE_FLIGHT_LOOKUP': JSON.stringify('true') } });
   await server.listen();
-  browser = await chromium.launch({ channel: 'chrome', headless: !preview });
+  browser = await chromium.launch({ channel: 'chrome', headless: !preview, args: preview ? ['--start-maximized'] : [] });
 });
 after(async () => { await browser?.close(); await server?.close(); });
 
 for (const lang of (preview ? ['en'] : ['en', 'he'])) test(`Free quota explains Plus, while Plus and upstream errors never upsell (${lang})`, async t => {
-  const context = await browser.newContext({ reducedMotion: 'reduce' });
+  const context = await browser.newContext({ reducedMotion: 'reduce', ...(preview ? { viewport: null } : {}) });
   t.after(() => context.close());
   const page = await context.newPage();
   page.setDefaultTimeout(12000);
@@ -71,6 +71,10 @@ for (const lang of (preview ? ['en'] : ['en', 'he'])) test(`Free quota explains 
   };
   await send();
   await explore.click();
+  await page.waitForFunction(() => {
+    const dialog = document.querySelector('dialog[open]');
+    return dialog && getComputedStyle(dialog).opacity === '1' && getComputedStyle(dialog).transform === 'none';
+  });
   assert.match(await compare.innerText(), /100/);
   assert.equal(await compare.getByRole('rowheader').count(),8);
   assert.match(await compare.innerText(), /2 GB/);
@@ -78,15 +82,30 @@ for (const lang of (preview ? ['en'] : ['en', 'he'])) test(`Free quota explains 
   if (preview) {
     await page.evaluate(() => { document.title = 'TravelPal · All Plus benefits'; });
     await page.bringToFront();
-    console.log('TravelPal comparison visible: eight benefits and shared features');
+    console.log('Preview layout:', await compare.getByRole('region').evaluate(el => ({
+      width: innerWidth, height: innerHeight, hiddenContentPixels: el.scrollHeight - el.clientHeight,
+    })));
     await page.waitForEvent('close', { timeout: 0 });
     return;
   }
-  for (const width of [375,768,1440]) for (const colorScheme of ['light','dark']) {
-    await page.setViewportSize({width,height:820});
+  for (const [width,height] of [[375,667],[768,820],[844,390],[1280,585],[1280,720],[1440,900]]) for (const colorScheme of ['light','dark']) {
+    await page.setViewportSize({width,height});
     await page.emulateMedia({colorScheme});
+    await page.evaluate(() => document.fonts.ready);
     assert.ok(await compare.evaluate(d => [...d.querySelectorAll('section,section > div,td,th')].every(el=>el.scrollWidth<=el.clientWidth+1)));
-    assert.ok(await compare.locator('footer button').evaluate(b=>b.getBoundingClientRect().bottom<=innerHeight));
+    const region = compare.getByRole('region');
+    if (width >= 768 && height >= 585) {
+      assert.ok(await region.evaluate(el=>el.scrollHeight<=el.clientHeight+1), `all benefits visible at ${width}x${height}`);
+    }
+    assert.ok(await region.evaluate(el=>{
+      el.scrollTop=el.scrollHeight;
+      return el.lastElementChild.getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom+1;
+    }), `last benefit reachable at ${width}x${height}`);
+    const bounds = await compare.evaluate(el => {
+      const { top, bottom } = el.getBoundingClientRect();
+      return { top, bottom, viewport: innerHeight };
+    });
+    assert.ok(bounds.top >= -1 && bounds.bottom <= bounds.viewport + 1, `${width}x${height}: ${JSON.stringify(bounds)}`);
   }
   await compare.getByRole('button',{name:/Stay on Free|להישאר במסלול/}).click();
   await compare.waitFor({state:'detached'});

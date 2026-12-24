@@ -26,7 +26,7 @@ function PlanComparison({ plans, highlighted }) {
     if (field === 'storage_mb') return value && value % 1024 === 0 ? `${value / 1024} GB` : `${value} MB`;
     return value;
   }
-  return <table className="mt-4 w-full table-fixed text-sm">
+  return <table className="mt-3 w-full table-fixed text-sm sm:[@media(max-height:680px)]:mt-1">
     <thead><tr>
       <th scope="col" className="w-1/2 py-2 text-start text-xs font-medium text-muted">{t('planLimit.benefits')}</th>
       <th scope="col" className="text-muted">{t('planLimit.free')}</th>
@@ -36,7 +36,7 @@ function PlanComparison({ plans, highlighted }) {
       const free = plans.current[field], plus = plans.plus[field];
       if (!Number.isInteger(free) || !Number.isInteger(plus)) return null;
       return <tr key={field} className={`border-t border-line ${field === highlighted ? 'bg-accent-soft text-accent-ink' : ''}`}>
-        <th scope="row" className="py-2.5 pe-2 text-start font-medium">
+        <th scope="row" className="py-2 pe-2 text-start font-medium sm:py-1.5 sm:[@media(max-height:680px)]:py-1">
           <span className="flex items-center gap-2"><Icon aria-hidden size={15} className="shrink-0 text-accent" />{t(`planLimit.${name}Label`)}</span>
         </th>
         <td className="tabular px-1 text-center text-muted"><bdi>{format(field, free)}</bdi></td>
@@ -74,24 +74,24 @@ export default function PlanLimit({ feature }) {
       <button type="button" className="btn-soft mt-2 min-h-11 max-w-full whitespace-normal" onClick={() => setOpen(true)}>
         {t('planLimit.explore')} <ArrowRight size={16} className="shrink-0 rtl:-scale-x-100" aria-hidden />
       </button>
-      {open && <Sheet label={t('planLimit.title')} onClose={() => setOpen(false)}>
+      {open && <Sheet wide label={t('planLimit.title')} onClose={() => setOpen(false)}>
         {close => <section className="flex min-h-0 flex-col text-start text-fg">
-          <header className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-2">
+          <header className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-2 sm:[@media(max-height:680px)]:py-0">
             <h2 className="display text-2xl">{t('planLimit.title')}</h2>
             <button type="button" className="icon-btn min-h-11 min-w-11" onClick={close} aria-label={t('share.close')}><X size={18} /></button>
           </header>
-          <div className="min-h-0 overflow-y-auto overscroll-contain px-5 py-4">
+          <div tabIndex={0} role="region" aria-label={t('planLimit.benefits')}
+            className="min-h-0 overflow-y-auto overscroll-contain px-4 py-3 sm:px-5 sm:[@media(max-height:680px)]:py-1.5">
             <p className="text-base font-semibold">{t(`planLimit.${feature}Plus`, { plus })}</p>
             <p className="mt-1 text-sm text-muted">{t('planLimit.summary')}</p>
             <PlanComparison plans={plans} highlighted={field} />
-            <p className="mt-3 text-xs text-muted">{t('planLimit.requests')}</p>
-            <h3 className="mt-4 text-sm font-semibold">{t('planLimit.included')}</h3>
-            <p className="mt-1 text-sm text-muted">{t('planLimit.common')}</p>
+            <p className="mt-2 text-xs text-muted">{t('planLimit.requests')}</p>
+            <p className="mt-2 text-sm text-muted"><strong className="font-semibold text-fg">{t('planLimit.included')}: </strong>{t('planLimit.common')}</p>
           </div>
-          <footer className="shrink-0 border-t border-line px-5 py-3">
-            {checkoutReady ? <a href={plusUrl} target="_blank" rel="noopener noreferrer" className="btn-primary min-h-11 w-full">{t('planLimit.upgrade')}</a>
-              : <p className="text-center text-sm font-medium">{t('planLimit.comingSoon')}</p>}
-            <button type="button" className="btn-ghost mt-1 min-h-11 w-full" onClick={close}>{t('planLimit.keepFree')}</button>
+          <footer className="flex shrink-0 flex-col items-center gap-1 border-t border-line px-4 py-2 pb-[max(.5rem,env(safe-area-inset-bottom))] sm:flex-row sm:justify-between sm:gap-3 sm:px-5">
+            {checkoutReady ? <a href={plusUrl} target="_blank" rel="noopener noreferrer" className="btn-primary min-h-11 w-full sm:w-auto">{t('planLimit.upgrade')}</a>
+              : <p className="text-center text-xs font-medium text-muted sm:text-start sm:text-sm">{t('planLimit.comingSoon')}</p>}
+            <button type="button" className="btn-ghost min-h-11 w-full shrink-0 sm:w-auto" onClick={close}>{t('planLimit.keepFree')}</button>
           </footer>
         </section>}
       </Sheet>}
