@@ -13,6 +13,18 @@ test('allowances follow the account, day and current plan, including expiry and 
     create function auth.uid() returns uuid language sql as $$ select current_setting('fixture.uid')::uuid $$;`);
   const schema = await readFile(new URL('../supabase/usage-limits.sql', import.meta.url), 'utf8');
   await db.exec(schema);
+  const [free, plus] = [crypto.randomUUID(), crypto.randomUUID()];
+  await db.query('insert into auth.users values ($1),($2)', [free, plus]);
+  await db.query("insert into travelpal_usage.entitlements values ($1,'plus',now()+interval '1 day')", [plus]);
+  for (const [account, limit] of [[free, 30], [plus, 100]]) {
+    await login(account);
+    const { rows } = await db.query(`select count(*) filter (where public.reserve_daily_usage('ai'))::int as allowed
+      from generate_series(1, $1::int)`, [limit + 1]);
+    assert.equal(rows[0].allowed, limit);
+    assert.equal(await reserve('ai'), false);
+    await db.exec('reset role');
+  }
+  await db.query('delete from auth.users where id in ($1,$2)', [free, plus]);
   const [a, b] = [crypto.randomUUID(), crypto.randomUUID()];
   await db.query('insert into auth.users values ($1),($2)', [a,b]);
   await db.exec("update travelpal_usage.plans set ai_requests=2, invite_emails=0 where name='free'");
@@ -30,7 +42,7 @@ test('allowances follow the account, day and current plan, including expiry and 
   assert.equal(await reserve('invite'), false);
   await login(b);
   assert.equal(await reserve('ai'), true);
-  await db.exec(`reset role; insert into travelpal_usage.plans values ('paid-test',3,50,50)`);
+  await db.exec(`reset role; insert into travelpal_usage.plans (name,ai_requests,flight_lookups,invite_emails) values ('paid-test',3,50,50)`);
   await db.query("insert into travelpal_usage.entitlements values ($1,'paid-test',now()+interval '1 day')", [a]);
   await login(a);
   assert.equal(await reserve('ai'), true);

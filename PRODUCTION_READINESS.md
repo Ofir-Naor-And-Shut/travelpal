@@ -64,10 +64,13 @@ evidence separately. Do not mark a hosted check complete based on local tests.
 
 ## Product decisions (approved 2026-12-21)
 
-- **2026-12-24 — freemium.** Keep basic planning free. Higher allowances can
-  be attached to a paid plan later. Prices, paid benefits, numeric limits and
-  billing are undecided. The local daily defaults in `supabase/usage-limits.sql`
-  are proposals, not approved production limits. Confirm them before staging.
+- **2026-12-24 — freemium.** Free / Plus: 1 / 100 active trips, 30 / 100 daily
+  AI provider requests, 1 / 10 collaborators per trip. Seeded locally in
+  `supabase/usage-limits.sql`. AI metering is implemented; capacity enforcement
+  awaits decisions. Proposed: count only ongoing and upcoming trips the account
+  owns. The owner's plan sets seats (excluding the owner), and any plan can join.
+  Each participant uses their own AI quota. Confirm these rules, remaining limits
+  and staging deployment separately. Pricing and billing remain undecided.
 - **2026-12-24 — v1 has no My Documents feature.** When an accepted editor
   leaves or is removed, their shared files stay shared under the trip owner's
   control. Remove their private attachments for that trip only. No transfer of

@@ -1,5 +1,5 @@
 -- Optional freemium rollout. Apply before the three metered Edge Functions.
--- Limits are per UTC day. No subscription row means Free; paid entitlements
+-- Request limits are per UTC day. No subscription row means Free; paid entitlements
 -- are provisioned only by the operator until billing is implemented.
 begin;
 create schema if not exists travelpal_usage;
@@ -11,7 +11,17 @@ create table if not exists travelpal_usage.plans (
   flight_lookups integer not null check (flight_lookups >= 0),
   invite_emails integer not null check (invite_emails >= 0)
 );
-insert into travelpal_usage.plans values ('free', 20, 20, 10) on conflict do nothing;
+-- Capacity settings are independent of daily requests. Enforcement awaits
+-- the product decision on shared trips and which dates count as active.
+alter table travelpal_usage.plans
+  add column if not exists active_trips integer not null default 1 check (active_trips >= 0),
+  add column if not exists collaborators_per_trip integer not null default 1 check (collaborators_per_trip >= 0);
+
+-- Seed new installations without overwriting operator-tuned allowances on replay.
+insert into travelpal_usage.plans
+  (name, active_trips, ai_requests, collaborators_per_trip, flight_lookups, invite_emails)
+values ('free', 1, 30, 1, 20, 10), ('plus', 100, 100, 10, 100, 50)
+on conflict (name) do nothing;
 
 create table if not exists travelpal_usage.entitlements (
   account uuid primary key references auth.users(id) on delete cascade,

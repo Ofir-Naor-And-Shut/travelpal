@@ -479,8 +479,11 @@ After approval, apply `supabase/usage-limits.sql` before deploying `agent-chat`,
 and approved test providers. Until the migration exists, updated functions will
 decline metered requests. Local development’s optional flight proxy is separate.
 
-The Free defaults are 20 AI provider requests (planner and assistant combined),
-20 valid flight searches, and 10 invitation email attempts per account per UTC day.
+Free / Plus defaults are 30 / 100 AI provider requests (planner and assistant
+combined) per UTC day. Proposed daily flight searches are 20 / 100 and invitation
+email attempts 10 / 50. Active trips (1 / 100) and collaborators per trip (1 / 10)
+are configured only, pending agreement on counting rules. Reapplying the SQL
+preserves existing plan rows. These defaults apply to newly seeded plans.
 An AI message can take multiple provider calls. A flight search may try up to
 three schedule dates. Existing-user in-app invites do not use email allowance.
 Requests count once reserved even if the external service fails. These are
