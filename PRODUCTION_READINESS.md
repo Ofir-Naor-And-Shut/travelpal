@@ -36,8 +36,15 @@ evidence separately. Do not mark a hosted check complete based on local tests.
    file on a surviving trip. Used the scheduler's dispatcher on synthetic
    fixtures; final counts for users, sessions, trips, files and queued work
    returned to zero. The matching local staging client targets this project.
-   Next: hosted browser reconnection and email delivery. Email still needs a
-   sender domain and SMTP provider. No production deployment or legacy document
+4. Hosted browser reconnection verified on 2026-12-24: an editor downloaded
+   their own trip and a shared trip, then previewed a private attachment. The
+   owner removed the editor while the browser was offline. Reconnection closed
+   the shared trip and preview and removed their IndexedDB entries, while the
+   editor's own downloaded trip stayed available. Clean staging counts verified
+   after testing, including Auth sessions and the deletion queue.
+   Next: authentication and deployment configuration checks. Resend is selected;
+   EU.org delegation is awaiting manual approval. See [domain and SMTP setup](DOMAIN_AND_SMTP.md).
+   No production deployment or legacy document
    migration approved.
 
 ## Product decisions (approved 2026-12-21)
@@ -79,8 +86,8 @@ evidence separately. Do not mark a hosted check complete based on local tests.
 | P0-02 | Permission matrix | Local `test/permissions.test.js` plus staging: owner creation, pending preview, editor acceptance and editing, owner-only deletion and link listing, unrelated account isolation and membership removal passed. Admin role not tested. |
 | P0-03 | Selective sharing | Staging: anonymous destination, flight, budget and legacy presentations passed, including hidden notes/labels, section-specific fields and revocation of each link. |
 | P0-04 | Document privacy | Staging API verified sharing, departure, file cleanup, interrupted upload recovery and abandoned upload expiry. Matching browser flow tested with simulated APIs. Production rollout pending. |
-| P0-05 | Offline isolation | Local browser test verified reconnect hides a revoked open trip and removes the snapshot and attachment preview. Still-authorized pending edits retry within the same tab; a reload can lose unsent edits. Hosted reconnection and legacy cache handling remain. |
-| P0-06 | Email and recovery | Bilingual templates rendered locally. Follow `supabase/templates/README.md` after choosing a sender domain and SMTP provider; verify real signup, recovery and invite delivery. |
+| P0-05 | Offline isolation | Hosted staging browser verified reconnect closes a revoked open trip and removes its offline snapshot and attachment preview while retaining the user's other download. Still-authorized pending edits retry within the same tab; a reload can lose unsent edits. Legacy cache handling remains. |
+| P0-06 | Email and recovery | Bilingual templates rendered locally. [EU.org and Cloudflare setup](DOMAIN_AND_SMTP.md) documented; pending delegation, Resend verification, Supabase SMTP and real delivery tests. |
 | P0-07 | Authentication | Confirm redirects, password settings, email confirmation, admin MFA and Google publishing or hide Google. |
 | P0-08 | Credentials | Verify public vs server configuration, provider restrictions and rotation procedure. |
 | P0-09 | Quotas | Confirm request limits, budget and usage alerts for auth, invites, flights, AI, maps, photos and storage. |

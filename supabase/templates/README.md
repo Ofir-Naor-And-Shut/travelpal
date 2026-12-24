@@ -15,6 +15,9 @@ and do not load remote images or fonts. Local-only use has no mail dependency.
 
 ## Operator inputs and approval
 
+See [TravelPal's domain and SMTP setup](../../DOMAIN_AND_SMTP.md) for the current
+EU.org delegation, Cloudflare DNS and Resend setup.
+
 Before hosted work, confirm the target Supabase project references, approved
 staging return URL and canonical production HTTPS app URL, sender domain (or
 subdomain) and DNS access, chosen transactional SMTP provider, and sender address
