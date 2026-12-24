@@ -36,16 +36,18 @@ export async function listAttachments(tripId) {
 
 export async function uploadAttachment(account, tripId, slot, file) {
   requireAccount(account);
-  const { data, error } = await table().insert({ trip_id: tripId, slot,
-    filename: file.name, mime_type: file.type, size_bytes: file.size }).select().single();
-  if (error) throw error;
+  const { data: id, error: registrationError } = await supabase.rpc('begin_attachment_upload', {
+    trip: tripId, slot, filename: file.name, mime_type: file.type, size_bytes: file.size,
+  });
+  if (registrationError) throw registrationError;
   requireAccount(account);
-  const { error: failed } = await bucket().upload(data.id, file, { contentType: file.type });
-  if (failed) {
-    requireAccount(account);
-    await table().delete().eq('id', data.id).throwOnError();
-    throw failed;
-  }
+  const upload = await bucket().upload(id, file, { contentType: file.type }).catch(error => ({ error }));
+  requireAccount(account);
+  // A lost Storage response can still mean the bytes arrived. Finalization
+  // checks Storage on the server; the scheduler handles abandoned attempts.
+  const { data, error } = await supabase.rpc('finish_attachment_upload', { attachment_id: id }).single();
+  if (error) throw upload.error ?? error;
+  requireAccount(account);
   return descriptor(data);
 }
 

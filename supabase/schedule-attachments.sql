@@ -1,4 +1,4 @@
--- Run after Phase 7 and deploying cleanup-attachments. Set the target project
+-- Run after attachment-upload-recovery.sql and deploying cleanup-attachments. Set the target project
 -- ref in the same transaction via SET LOCAL travelpal.project_ref = '...'.
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
@@ -29,6 +29,7 @@ declare
 begin
   if project_ref is null or project_ref !~ '^[a-z]{20}$' then raise exception 'Invalid project ref'; end if;
   delete from travelpal_jobs.attachment_runs where expires_at <= now();
+  perform public.reconcile_attachment_uploads();
   if not exists (select 1 from public.attachment_deletions
                  where queued_at < now() - interval '5 minutes') then return null; end if;
   insert into travelpal_jobs.attachment_runs default values returning id into job;
