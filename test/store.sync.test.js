@@ -1,4 +1,4 @@
-import { test, mock } from "node:test";
+import { after, test, mock } from "node:test";
 import assert from "node:assert/strict";
 
 /**
@@ -29,24 +29,37 @@ globalThis.localStorage = {
 // has a read-only global `navigator`, whose `.language` being undefined is
 // handled fine by i18n.js's own optional chaining).
 globalThis.document = { documentElement: { lang: "", dir: "" } };
+globalThis.window = new EventTarget();
+let online = true;
+Object.defineProperty(navigator, "onLine", { get: () => online, configurable: true });
+function setOnline(value) {
+  online = value;
+  window.dispatchEvent(new Event(value ? "online" : "offline"));
+}
 
 // ---- fake Supabase `trips` table -------------------------------------------
 const cloudRows = []; // stands in for the Postgres table
+const membershipRows = [];
+const updates = [];
 let failNextFetch = false;
-let failUpsertForId = null; // simulate one trip's push failing (e.g. a blip)
+let failInsertForId = null; // simulate one trip's push failing (e.g. a blip)
+let failInserts = false;
+let failUpdateForId = null;
+let failMembershipFetch = false;
+let truncateSharedFetch = false;
+let holdOwnedFetch;
 
 function fakeSupabase() {
   return {
     from(tableName) {
-      // Sharing (trip_members / trip_share_links) isn't exercised by this
-      // scripted run-through — just enough of trip_members to let
-      // enterCloudMode's "any shared-with-me trips?" check no-op.
       if (tableName === "trip_members") {
         return {
           select() {
             return {
-              eq() {
-                return Promise.resolve({ data: [], error: null });
+              async eq(col, val) {
+                if (failMembershipFetch) return { error: { message: "membership error" } };
+                const data = membershipRows.filter(row => row[col] === val).map(row => ({ ...row }));
+                return { data, count: data.length, error: null };
               },
             };
           },
@@ -56,7 +69,7 @@ function fakeSupabase() {
       return {
         select() {
           return {
-            eq(col, val) {
+            async eq(col, val) {
               if (failNextFetch) {
                 failNextFetch = false;
                 return Promise.resolve({
@@ -67,34 +80,46 @@ function fakeSupabase() {
               const data = cloudRows
                 .filter((r) => r[col] === val)
                 .map((r) => ({ ...r }));
-              return Promise.resolve({ data, error: null });
+              if (holdOwnedFetch) await holdOwnedFetch(val);
+              return { data, count: data.length, error: null };
+            },
+            async in(col, values) {
+              const data = cloudRows.filter(row => values.includes(row[col]) && canEdit(row));
+              return { data: truncateSharedFetch ? [] : data, count: data.length, error: null };
             },
           };
         },
-        upsert(row) {
-          if (row.id === failUpsertForId) {
-            return Promise.resolve({ error: { message: "upsert failed" } });
-          }
-          const i = cloudRows.findIndex((r) => r.id === row.id);
-          if (i >= 0) cloudRows[i] = { ...row };
-          else cloudRows.push({ ...row });
-          return Promise.resolve({ error: null });
+        insert(row) {
+          return writeResult(() => {
+            if (failInserts || row.id === failInsertForId || cloudRows.some(r => r.id === row.id)) {
+              return { error: { message: "insert failed" } };
+            }
+            cloudRows.push({ ...row });
+            return { data: { id: row.id }, error: null };
+          });
         },
         update(patch) {
           return {
             eq(col, val) {
-              const i = cloudRows.findIndex((r) => r[col] === val);
-              if (i >= 0) cloudRows[i] = { ...cloudRows[i], ...patch };
-              return Promise.resolve({ error: null });
+              return writeResult(() => {
+                updates.push({ id: val, account: currentSession?.user.id, patch });
+                if (val === failUpdateForId) return { error: { message: "update failed" } };
+                const i = cloudRows.findIndex((r) => r[col] === val && canEdit(r));
+                if (i < 0) return { data: null, error: null };
+                cloudRows[i] = { ...cloudRows[i], ...patch };
+                return { data: { id: val }, error: null };
+              });
             },
           };
         },
         delete() {
           return {
             eq(col, val) {
-              const i = cloudRows.findIndex((r) => r[col] === val);
-              if (i >= 0) cloudRows.splice(i, 1);
-              return Promise.resolve({ error: null });
+              return pinnedWrite(() => {
+                const i = cloudRows.findIndex((r) => r[col] === val);
+                if (i >= 0) cloudRows.splice(i, 1);
+                return { error: null };
+              });
             },
           };
         },
@@ -110,13 +135,27 @@ const listeners = new Set();
 const notify = () => listeners.forEach((l) => l());
 
 function signIn(userId = "user-1") {
-  currentSession = { user: { id: userId } };
+  currentSession = { user: { id: userId }, access_token: `fixture:${userId}` };
   notify();
 }
 
 function signOut() {
   currentSession = null;
   notify();
+}
+
+const pinnedWrite = (write) => ({
+  async setHeader(name, value) {
+    assert.equal(name, "Authorization");
+    assert.equal(value, `Bearer ${currentSession.access_token}`);
+    return write();
+  },
+});
+const writeResult = (write) => ({ select: () => ({ maybeSingle: () => pinnedWrite(write) }) });
+function canEdit(row) {
+  const account = currentSession?.user.id;
+  return row.owner_id === account || membershipRows.some(m =>
+    m.trip_id === row.id && m.user_id === account && m.status === "accepted");
 }
 
 // ---- fake offline cache (stands in for IndexedDB via offlineCache.js) -----
@@ -302,10 +341,10 @@ test("adoption keeps a trip locally when its cloud push fails (no silent data lo
   assert.ok(localStorage.getItem(`project-travel:trip:${failId}`));
 
   // Make exactly one trip's adoption push fail, then sign in.
-  failUpsertForId = failId;
+  failInsertForId = failId;
   signIn();
   await wait(50);
-  failUpsertForId = null;
+  failInsertForId = null;
 
   assert.equal(store.isCloudMode(), true);
 
@@ -366,6 +405,7 @@ test("offline snapshots stay with the downloading account across direct switches
   await store.downloadTripOffline(id);
   assert.equal(await store.checkTripDownloaded(id), true);
   offlineMap.set("offline-trip:legacy", { id: "legacy" });
+  await cache.saveTripOffline("user-1", store.normalize({ id: "offline-cached-trip" }));
   failNextFetch = true;
   signIn("user-1");
   await wait(50);
@@ -405,4 +445,143 @@ test('membership refresh removes only departed trip downloads and previews', asy
   assert.ok(offlineMap.has('attachment:departing:kept:file'));
   assert.ok(offlineMap.has('attachment:peer:left:file'));
   assert.ok(offlineMap.has('doc:device-only'));
+});
+
+test("reconnection refreshes active access before retries and purges only revoked downloads", async () => {
+  const account = "reconnecting-editor";
+  const owned = store.normalize({ id: "owned", title: "My trip" });
+  const revoked = store.normalize({ id: "revoked", title: "Old shared trip" });
+  const retained = store.normalize({ id: "retained", title: "Current shared trip" });
+  cloudRows.push({ id: owned.id, owner_id: account, data: owned },
+    ...[revoked, retained].map(trip => ({ id: trip.id, owner_id: "peer", data: trip })));
+  for (const trip of [revoked, retained]) membershipRows.push({
+    trip_id: trip.id, user_id: account, status: "accepted",
+  });
+
+  signIn(account);
+  await wait(20);
+  for (const trip of [owned, revoked, retained]) {
+    await store.downloadTripOffline(trip.id);
+    offlineMap.set(`attachment:${account}:${trip.id}:preview`, "account preview");
+  }
+  await cache.saveTripOffline("peer", revoked);
+  offlineMap.set(`attachment:peer:${revoked.id}:preview`, "peer preview");
+  const localBefore = [...storageMap];
+
+  store.switchTrip(owned.id);
+  store.updateTrip({ title: "Unsent owner edit" });
+  store.switchTrip(retained.id);
+  store.updateTrip({ title: "Unsent collaborator edit" });
+  store.switchTrip(revoked.id);
+  store.updateTrip({ title: "Do not replay this edit" });
+  setOnline(false);
+  membershipRows.splice(membershipRows.findIndex(m => m.trip_id === revoked.id), 1);
+
+  failMembershipFetch = true;
+  setOnline(true);
+  await wait(20);
+  failMembershipFetch = false;
+  assert.equal(store.getActiveTrip().id, revoked.id, "unknown permissions cannot prove revocation");
+  assert.equal(await store.checkTripDownloaded(revoked.id), true);
+  assert.equal(updates.filter(update => update.account === account).length, 0);
+
+  truncateSharedFetch = true;
+  window.dispatchEvent(new Event("focus"));
+  await wait(20);
+  truncateSharedFetch = false;
+  assert.equal(await store.checkTripDownloaded(retained.id), true);
+  assert.equal(await store.checkTripDownloaded(revoked.id), true);
+
+  window.dispatchEvent(new Event("focus"));
+  await wait(20);
+  assert.equal(store.getTripById(revoked.id), undefined);
+  assert.equal(store.getActiveTrip().id, owned.id);
+  assert.equal(await store.checkTripDownloaded(revoked.id), false);
+  assert.equal(await cache.isTripDownloaded(account, revoked.id), false);
+  assert.ok(!offlineMap.has(`attachment:${account}:${revoked.id}:preview`));
+  assert.ok(offlineMap.has(`attachment:${account}:${retained.id}:preview`));
+  assert.ok(await cache.isTripDownloaded("peer", revoked.id));
+  assert.ok(offlineMap.has(`attachment:peer:${revoked.id}:preview`));
+  assert.deepEqual([...storageMap], localBefore);
+  const pushed = updates.filter(update => update.account === account);
+  assert.deepEqual(pushed.map(({ id }) => id).sort(), [owned.id, retained.id]);
+  assert.ok(pushed.every(({ patch }) => !("owner_id" in patch)));
+  assert.equal(cloudRows.find(row => row.id === retained.id).owner_id, "peer");
+  assert.equal(cloudRows.find(row => row.id === retained.id).data.title, "Unsent collaborator edit");
+  assert.equal(cloudRows.find(row => row.id === revoked.id).data.title, "Old shared trip");
+});
+
+test("a failed cloud write survives reconnect and is never sent as a different account", async (t) => {
+  const account = currentSession.user.id;
+  const id = store.getActiveTrip().id;
+  const firstTitle = store.getActiveTrip().title;
+  failUpdateForId = id;
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  store.updateTrip({ title: "Retry this edit" });
+  t.mock.timers.tick(1500);
+  t.mock.timers.reset();
+  await wait(20);
+  assert.equal(cloudRows.find(row => row.id === id).data.title, firstTitle);
+  failUpdateForId = null;
+
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  holdOwnedFetch = userId => userId === account ? held : undefined;
+  setOnline(false);
+  setOnline(true);
+  await wait(20);
+  signIn("user-2");
+  await wait(20);
+  release();
+  holdOwnedFetch = null;
+  await wait(20);
+  assert.equal(store.getTripById(id), undefined);
+  assert.ok(!updates.some(update => update.id === id && update.account !== account));
+  assert.equal(cloudRows.find(row => row.id === id).data.title, firstTitle);
+
+  signIn(account);
+  await wait(20);
+  assert.equal(store.getTripById(id).title, "Retry this edit");
+  assert.equal(cloudRows.find(row => row.id === id).data.title, "Retry this edit");
+});
+
+test("reconnection refreshes remote edits and retries a new trip without recreating a deleted one", async () => {
+  const account = currentSession.user.id;
+  const deleted = store.getActiveTrip().id;
+  store.updateTrip({ title: "Edit queued before the owner trip disappeared" });
+
+  // Create as the network starts failing, before the browser signals offline.
+  let draftId;
+  const before = cloudRows.length;
+  failInserts = true;
+  try {
+    draftId = store.createTrip({ title: "My unconfirmed new trip" });
+    await wait(20);
+    assert.equal(cloudRows.length, before);
+  } finally {
+    failInserts = false;
+  }
+  setOnline(false);
+  cloudRows.splice(cloudRows.findIndex(row => row.id === deleted), 1);
+  const remote = store.normalize({ id: "new-remote-trip", title: "Created on another device" });
+  cloudRows.push({ id: remote.id, owner_id: account, data: remote });
+  setOnline(true);
+  await wait(20);
+
+  assert.equal(store.getTripById(deleted), undefined);
+  assert.ok(!cloudRows.some(row => row.id === deleted));
+  assert.equal(store.getTripById(remote.id).title, remote.title);
+  assert.equal(store.getActiveTrip().id, draftId);
+  assert.equal(cloudRows.find(row => row.id === draftId)?.owner_id, account);
+});
+
+after(() => {
+  signOut();
+  for (const { owner_id: ownerId } of cloudRows) store.forgetAccountTripChanges(ownerId);
+  cloudRows.length = 0;
+  membershipRows.length = 0;
+  updates.length = 0;
+  storageMap.clear();
+  offlineMap.clear();
+  assert.equal(storageMap.size + offlineMap.size + cloudRows.length + membershipRows.length + updates.length, 0);
 });

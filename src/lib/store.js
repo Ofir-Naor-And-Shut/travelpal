@@ -635,6 +635,10 @@ function persistIndex() {
 
 const PUSH_DEBOUNCE_MS = 1500;
 const pushTimers = new Map();
+// Cloud edits that have not been acknowledged live only in this tab, scoped to
+// their account even across sign-out. They must never become local-only trips.
+const pendingByAccount = new Map();
+let cloudSync;
 
 function isOnline() {
   // Only an explicit `false` counts as offline — environments without a real
@@ -642,72 +646,84 @@ function isOnline() {
   return typeof navigator === "undefined" || navigator.onLine !== false;
 }
 
-/** Push a brand-new trip to the cloud (create, adopt, or reseed) — the only
- *  paths where the current user is establishing themselves as the owner.
- *  Returns true only on a confirmed write — the adoption path relies on this
- *  to know a local trip is safe to drop. Also exported for callers that need
- *  to guarantee a trip's row exists before writing something that references
- *  it (e.g. a Storage object whose RLS check looks the trip up by id). */
+async function writeTrip(account, trip, create) {
+  const session = getSession();
+  if (!isOnline() || session?.user.id !== account) return false;
+  const table = supabase.from("trips");
+  const patch = { data: trip, updated_at: trip.updatedAt };
+  // Updates never recreate a missing trip or change a collaborator's ownership.
+  // RLS can filter an update to zero rows without returning an error.
+  const query = create
+    ? table.insert({ id: trip.id, owner_id: account, ...patch })
+    : table.update(patch).eq("id", trip.id);
+  try {
+    // Supabase otherwise resolves the bearer token asynchronously at dispatch,
+    // which could pick up a newly selected account with access to the same trip.
+    const { data, error } = await query.select("id").maybeSingle()
+      .setHeader("Authorization", `Bearer ${session.access_token}`);
+    if (error) throw error;
+    return data?.id === trip.id;
+  } catch (error) {
+    console.error("Cloud sync: failed to push trip", error);
+    return false;
+  }
+}
+
+function cancelPush(id) {
+  clearTimeout(pushTimers.get(id));
+  pushTimers.delete(id);
+}
+
+async function flushTrip(sync, id) {
+  const entry = sync.pending.get(id);
+  if (cloudSync !== sync) return false;
+  cancelPush(id);
+  if (!entry || !sync.verified || !isOnline()) return false;
+  const existing = sync.writing.get(id);
+  if (existing) {
+    await existing;
+    if (sync.pending.has(id)) return flushTrip(sync, id);
+    return true;
+  }
+
+  const write = writeTrip(sync.account, entry.trip, entry.create);
+  sync.writing.set(id, write);
+  const saved = await write;
+  sync.writing.delete(id);
+  const latest = sync.pending.get(id);
+  if (saved && latest) {
+    if (latest === entry) sync.pending.delete(id);
+    else latest.create = false;
+  }
+  return saved;
+}
+
+function pushTrip(trip, { create = false } = {}) {
+  const sync = cloudSync;
+  if (!sync) return;
+  sync.pending.set(trip.id, { trip, create: create || Boolean(sync.pending.get(trip.id)?.create) });
+  cancelPush(trip.id);
+  if (create) void flushTrip(sync, trip.id);
+  else pushTimers.set(trip.id, setTimeout(() => flushTrip(sync, trip.id), PUSH_DEBOUNCE_MS));
+}
+
+/** Ensure an owned trip has a remote row before uploading its cover photo. */
 export async function upsertTripNow(trip) {
-  const session = getSession();
-  if (!hasSupabase || !session) return false;
-  const { error } = await supabase.from("trips").upsert({
-    id: trip.id,
-    owner_id: session.user.id,
-    data: trip,
-    updated_at: trip.updatedAt,
-  });
-  if (error) {
-    console.error("Cloud sync: failed to push trip", error);
-    return false;
-  }
+  const sync = cloudSync;
+  if (!sync?.verified || !isOnline() || trips.get(trip.id) !== trip || tripRoles.get(trip.id) !== "owner") return false;
+  if (sync.pending.has(trip.id)) return flushTrip(sync, trip.id);
   return true;
 }
 
-/** Push an edit to a trip that already exists remotely. Deliberately never
- *  touches owner_id — an editor collaborator saving a change must not be able
- *  to reassign ownership away from the real owner (also enforced server-side
- *  by a trigger; this is belt-and-suspenders — see supabase/schema.sql). */
-async function updateTripRemote(trip) {
-  const session = getSession();
-  if (!hasSupabase || !session) return false;
-  const { error } = await supabase
-    .from("trips")
-    .update({ data: trip, updated_at: trip.updatedAt })
-    .eq("id", trip.id);
-  if (error) {
-    console.error("Cloud sync: failed to push trip", error);
-    return false;
-  }
-  return true;
-}
-
-function pushTrip(trip, { immediate = false } = {}) {
-  if (!hasSupabase || !getSession()) return;
-
-  const existing = pushTimers.get(trip.id);
-  if (existing) clearTimeout(existing);
-
-  if (immediate) {
-    pushTimers.delete(trip.id);
-    updateTripRemote(trip);
-  } else {
-    pushTimers.set(
-      trip.id,
-      setTimeout(() => {
-        pushTimers.delete(trip.id);
-        updateTripRemote(trip);
-      }, PUSH_DEBOUNCE_MS),
-    );
-  }
+/** Discard unsent trip edits after this account has been permanently deleted. */
+export function forgetAccountTripChanges(account) {
+  pendingByAccount.get(account)?.pending.clear();
+  pendingByAccount.delete(account);
 }
 
 function deleteTripRemote(id) {
-  const timer = pushTimers.get(id);
-  if (timer) {
-    clearTimeout(timer);
-    pushTimers.delete(id);
-  }
+  cancelPush(id);
+  cloudSync?.pending.delete(id);
   if (!hasSupabase) return;
   const session = getSession();
   if (!session) return;
@@ -715,9 +731,15 @@ function deleteTripRemote(id) {
     .from("trips")
     .delete()
     .eq("id", id)
+    .setHeader("Authorization", `Bearer ${session.access_token}`)
     .then(({ error }) => {
       if (error) console.error("Cloud sync: failed to delete trip", error);
-      else discardDownload(session.user.id, id);
+      else {
+        discardDownload(session.user.id, id);
+        if (cloudSync?.account === session.user.id && !cloudSync.verified && isOnline()) {
+          void refreshCloudTrips(cloudSync);
+        }
+      }
     });
 }
 
@@ -727,131 +749,137 @@ function discardDownload(userId, tripId) {
   });
 }
 
-/**
- * Cross into cloud mode (sign-in): if there was a real local-only trip set,
- * adopt it into the account (push, then wipe it from localStorage — it now
- * lives in the cloud only), then load the authoritative list from the DB. If
- * the fetch itself fails (offline), fall back to whatever's been explicitly
- * downloaded for offline use rather than showing nothing.
- */
-async function enterCloudMode(previousMode, generation) {
-  const session = getSession();
-  if (!session) return;
-
-  const adopting = previousMode === "local";
-  // Which local trips the cloud has *confirmed* it stored. Only these may be
-  // dropped from localStorage below; a swallowed push failure must never cost
-  // the user a trip.
-  let adoptedIds = new Set();
-  if (adopting) {
-    const ids = [...order];
-    const results = await Promise.all(
-      ids.map((id) => upsertTripNow(trips.get(id))),
-    );
-    adoptedIds = new Set(ids.filter((_, i) => results[i]));
-    if (generation !== authGeneration) return;
-  }
-
-  const [{ data, error, count: ownedCount }, { data: memberships, error: membershipError, count: memberCount }] =
+// Every list used to infer revocation must be complete. PostgREST can return a
+// successful but capped result; RLS can also filter an accepted trip between
+// the membership and trip queries, in which case only the returned rows count.
+async function fetchPermittedTrips(account) {
+  const [owned, membership] =
     await Promise.all([
       supabase
         .from("trips")
         .select("id, data, updated_at", { count: 'exact' })
-        .eq("owner_id", session.user.id),
+        .eq("owner_id", account),
       supabase
         .from("trip_members")
         .select("trip_id, status", { count: 'exact' })
-        .eq("user_id", session.user.id),
+        .eq("user_id", account),
     ]);
-
-  if (generation !== authGeneration) return;
-  if (error) {
-    console.error("Cloud sync: failed to fetch trips", error);
-    const offline = await loadAllOfflineTrips(session.user.id);
-    if (generation !== authGeneration) return;
-    if (offline.length > 0) {
-      trips = new Map(offline.map((t) => [t.id, normalize(t)]));
-      order = offline.map((t) => t.id);
-      activeId = trips.has(activeId) ? activeId : order[0];
-      state = trips.get(activeId);
-    }
-    // Otherwise leave whatever was already showing (e.g. the placeholder) —
-    // it's stale but better than a blank app.
-    cloudModeActive = true;
-    tripsReady = true;
-    invitations = [];
-    listeners.forEach((l) => l());
-    refreshRegistry();
-    notifyInvitations();
-    return;
+  for (const result of [owned, membership]) {
+    if (result.error) throw result.error;
+    if (!Array.isArray(result.data) || result.count !== result.data.length) throw new Error("Incomplete trip list");
   }
-
-  // Trips owned by someone else but shared with this user — either already
-  // accepted (editable, merged below into the normal trip set) or still
-  // awaiting a decision (kept separate in `invitations`, never merged).
-  if (membershipError) {
-    console.error("Cloud sync: failed to fetch shared trips", membershipError);
-  }
-  const accepted = (memberships ?? []).filter((m) => m.status === "accepted");
-  let memberRows = [];
-  let pendingRows = [];
-  if (accepted.length > 0) {
-    const { data: shared, error: sharedError } = await supabase
+  const accepted = membership.data.filter((m) => m.status === "accepted");
+  let shared = [];
+  if (accepted.length) {
+    const result = await supabase
       .from("trips")
-      .select("id, data, updated_at")
+      .select("id, data, updated_at", { count: 'exact' })
       .in("id", accepted.map((m) => m.trip_id));
-    if (sharedError) {
-      console.error("Cloud sync: failed to fetch shared trips", sharedError);
-    } else {
-      memberRows = shared ?? [];
+    if (result.error) throw result.error;
+    if (!Array.isArray(result.data) || result.count !== result.data.length) throw new Error("Incomplete shared trip list");
+    shared = result.data;
+  }
+  const roles = new Map([
+    ...shared.map(({ id }) => [id, "editor"]),
+    ...owned.data.map(({ id }) => [id, "owner"]),
+  ]);
+  const permitted = new Map([...owned.data, ...shared].map(({ id, data }) => [id, normalize({ ...data, id })]));
+  return { permitted, roles, hasInvitations: membership.data.some((m) => m.status === "pending") };
+}
+
+function showCloudTrips(nextTrips, roles) {
+  trips = nextTrips;
+  tripRoles = roles;
+  order = [...trips.keys()];
+  activeId = trips.has(activeId) ? activeId : order[0];
+  state = trips.get(activeId) ?? normalize(tripDefaults());
+}
+
+async function refreshCloudTrips(sync) {
+  const ticket = ++sync.revision;
+  const current = () => sync === cloudSync && ticket === sync.revision;
+  sync.verified = false;
+  tripsReady = false;
+  listeners.forEach((l) => l());
+
+  // Don't pull a snapshot taken before a write we already sent settles.
+  await Promise.all([sync.adoption, ...sync.writing.values()]);
+  if (!current()) return;
+
+  let remote;
+  try {
+    if (isOnline()) remote = await fetchPermittedTrips(sync.account);
+  } catch (error) {
+    console.error("Cloud sync: failed to verify trips", error);
+  }
+  if (!current()) return;
+
+  if (remote) {
+    const { permitted, roles, hasInvitations } = remote;
+    const allowed = new Set(permitted.keys());
+    for (const [id, entry] of sync.pending) {
+      if (allowed.has(id)) {
+        // A creation may have succeeded before its response was lost. All
+        // subsequent writes to a confirmed row must use UPDATE.
+        entry.create = false;
+        permitted.set(id, entry.trip);
+      } else if (entry.create) {
+        permitted.set(id, entry.trip);
+        roles.set(id, "owner");
+        allowed.add(id);
+      } else {
+        sync.pending.delete(id);
+        cancelPush(id);
+      }
     }
-  }
-  if (memberships?.some((m) => m.status === "pending")) {
-    const { data: previews, error: previewError } = await supabase.rpc("list_trip_invitations");
-    if (previewError) console.error("Cloud sync: failed to load invitations", previewError.code);
-    else pendingRows = previews ?? [];
-  }
-
-  if (generation !== authGeneration) return;
-  if (adopting) clearAdoptedLocalStorage(adoptedIds);
-  cloudModeActive = true;
-  tripsReady = true;
-  invitations = pendingRows.map(({ id, title, startDate, endDate }) => ({
-    id, title, startDate, endDate,
-  }));
-
-  const ownedRows = data ?? [];
-  if (!membershipError && ownedCount === ownedRows.length && memberCount === memberships?.length) {
-    const allowed = new Set([...ownedRows.map(r => r.id), ...accepted.map(m => m.trip_id)]);
-    reconcileDownloads(session.user.id, allowed).catch(() => {
+    invitations = [];
+    showCloudTrips(permitted, roles);
+    refreshRegistry();
+    await reconcileDownloads(sync.account, allowed).catch(() => {
       console.warn('Offline storage: could not refresh download permissions');
     });
-  }
-  if (ownedRows.length === 0 && memberRows.length === 0) {
-    // Brand-new account, nothing adopted and nothing in the cloud yet.
-    const seed = normalize(seedTrip());
-    trips = new Map([[seed.id, seed]]);
-    order = [seed.id];
-    activeId = seed.id;
-    state = seed;
-    tripRoles = new Map([[seed.id, "owner"]]);
-    upsertTripNow(seed);
-  } else {
-    trips = new Map(
-      [...ownedRows, ...memberRows].map((row) => [row.id, normalize(row.data)]),
-    );
-    order = [...ownedRows.map((r) => r.id), ...memberRows.map((r) => r.id)];
-    tripRoles = new Map([
-      ...ownedRows.map((r) => [r.id, "owner"]),
-      ...memberRows.map((r) => [r.id, "editor"]),
-    ]);
-    activeId = trips.has(activeId) ? activeId : order[0];
-    state = trips.get(activeId);
+    if (!current()) return;
+
+    if (hasInvitations) {
+      const { data, error } = await supabase.rpc("list_trip_invitations");
+      if (!current()) return;
+      if (error) console.error("Cloud sync: failed to load invitations", error.code);
+      else invitations = (data ?? []).map(({ id, title, startDate, endDate }) => ({ id, title, startDate, endDate }));
+    }
+    sync.verified = true;
+    if (!sync.loaded && !trips.size) createTrip(seedTrip());
+    else for (const id of sync.pending.keys()) void flushTrip(sync, id);
+  } else if (!sync.loaded) {
+    const offline = await loadAllOfflineTrips(sync.account).catch(() => []);
+    if (!current()) return;
+    const cached = new Map(offline.map((t) => [t.id, normalize(t)]));
+    for (const [id, { trip, create }] of sync.pending) {
+      if (create || cached.has(id)) cached.set(id, trip);
+    }
+    showCloudTrips(cached, new Map());
   }
 
+  sync.loaded = true;
+  tripsReady = true;
   listeners.forEach((l) => l());
   refreshRegistry();
   notifyInvitations();
+}
+
+function enterCloudMode(previousMode, account) {
+  const localTrips = previousMode === "local" ? [...trips.values()] : [];
+  if (!pendingByAccount.has(account)) pendingByAccount.set(account, { pending: new Map(), writing: new Map() });
+  const sync = { account, ...pendingByAccount.get(account), revision: 0, loaded: false, verified: false };
+  cloudSync = sync;
+  cloudModeActive = true;
+  showCloudTrips(new Map(), new Map());
+  refreshRegistry();
+  sync.adoption = Promise.all(localTrips.map(async (trip) => ({
+    id: trip.id, saved: await writeTrip(account, trip, true),
+  }))).then((results) => {
+    if (cloudSync === sync && results.length) clearAdoptedLocalStorage(results);
+  });
+  void refreshCloudTrips(sync);
 }
 
 /** Cross into (or back into) local-only mode: reload straight from localStorage. */
@@ -872,21 +900,21 @@ function enterLocalMode() {
 
 /**
  * After adopting local trips into a freshly signed-in account, drop from
- * localStorage only the trips the cloud confirmed it stored (`adoptedIds`). Any
+ * localStorage only the trips the cloud confirmed it stored. Any
  * trip whose push failed is left in place — and if even one failed, the index
  * is kept too — so a later sign-out still finds the survivors (loadAll simply
  * skips the adopted keys that are now gone). This closes the earlier data-loss
  * path where a swallowed push error still wiped the trip locally.
  */
-function clearAdoptedLocalStorage(adoptedIds) {
+function clearAdoptedLocalStorage(results) {
   try {
-    for (const id of order) {
-      if (adoptedIds.has(id)) localStorage.removeItem(tripKey(id));
+    for (const { id, saved } of results) {
+      if (saved) localStorage.removeItem(tripKey(id));
     }
-    if (order.every((id) => adoptedIds.has(id))) {
+    if (results.every(({ saved }) => saved)) {
       localStorage.removeItem(INDEX_KEY);
     } else {
-      const failed = order.filter((id) => !adoptedIds.has(id)).length;
+      const failed = results.filter(({ saved }) => !saved).length;
       console.warn(
         `Cloud sync: ${failed} trip(s) failed to adopt into the account; kept in local storage as a fallback.`,
       );
@@ -919,6 +947,7 @@ function syncAuthMode() {
     // transition. Drop the old view before awaiting the next network request.
     for (const timer of pushTimers.values()) clearTimeout(timer);
     pushTimers.clear();
+    cloudSync = undefined;
     if (next !== "local") {
       state = normalize(seedTrip());
       activeId = state.id;
@@ -933,7 +962,7 @@ function syncAuthMode() {
       notifyInvitations();
     }
   }
-  if (next === "cloud") enterCloudMode(previous, authGeneration);
+  if (next === "cloud") enterCloudMode(previous, account);
   else if (next === "local") enterLocalMode();
 }
 
@@ -1092,7 +1121,7 @@ export function useTripsReady() {
 function commit(next) {
   // Cloud mode with no connection is read-only — nothing could be saved
   // anyway, and the UI disables input for the same reason.
-  if (cloudModeActive && !isOnline()) return;
+  if (cloudModeActive && (!isOnline() || !tripsReady || !trips.has(activeId))) return;
   const stamped = { ...next, updatedAt: new Date().toISOString() };
   state = stamped;
   trips.set(activeId, stamped);
@@ -1199,6 +1228,15 @@ if (hasSupabase) {
   subscribeSession(syncAuthMode);
   subscribeLocalOnly(syncAuthMode);
   syncAuthMode(); // localOnly is known synchronously; session may resolve later.
+  globalThis.window?.addEventListener("offline", () => {
+    if (cloudSync) cloudSync.verified = false;
+  });
+  globalThis.window?.addEventListener("online", () => {
+    if (cloudSync) void refreshCloudTrips(cloudSync);
+  });
+  globalThis.window?.addEventListener("focus", () => {
+    if (cloudSync && !cloudSync.verified && tripsReady && isOnline()) void refreshCloudTrips(cloudSync);
+  });
 }
 
 /** Create a new trip and switch to it; returns its id. */
@@ -1213,7 +1251,7 @@ export function createTrip(partial = {}) {
   persistIndex();
   if (cloudModeActive) {
     tripRoles.set(trip.id, "owner");
-    upsertTripNow(trip);
+    pushTrip(trip, { create: true });
   }
   listeners.forEach((l) => l());
   refreshRegistry();
@@ -1231,7 +1269,7 @@ export function switchTrip(id) {
 
 export function deleteTrip(id) {
   if (!trips.has(id)) return;
-  if (cloudModeActive && !isOnline()) return;
+  if (cloudModeActive && (!isOnline() || !cloudSync?.verified || tripRoles.get(id) !== "owner")) return;
   trips.delete(id);
   order = order.filter((x) => x !== id);
   tripRoles.delete(id);
@@ -1254,7 +1292,7 @@ export function deleteTrip(id) {
       persistTrip(seed);
       if (cloudModeActive) {
         tripRoles.set(seed.id, "owner");
-        upsertTripNow(seed);
+        pushTrip(seed, { create: true });
       }
     } else {
       activeId = order[0];
@@ -1272,7 +1310,7 @@ export function deleteTrip(id) {
  * the trip out of `invitations` into the normal, editable trip set.
  */
 export async function acceptTripInvitation(tripId) {
-  if (!hasSupabase) return;
+  if (!cloudSync?.verified) return;
   const generation = authGeneration;
   const session = getSession();
   if (!session) return;
@@ -1281,10 +1319,15 @@ export async function acceptTripInvitation(tripId) {
     .from("trip_members")
     .update({ status: "accepted" })
     .eq("trip_id", tripId)
-    .eq("user_id", session.user.id);
+    .eq("user_id", session.user.id)
+    .setHeader("Authorization", `Bearer ${session.access_token}`);
   if (generation !== authGeneration) return;
   if (error) {
     console.error("Cloud sync: failed to accept trip invitation", error);
+    return;
+  }
+  if (!cloudSync.verified) {
+    if (isOnline()) void refreshCloudTrips(cloudSync);
     return;
   }
 
@@ -1296,7 +1339,7 @@ export async function acceptTripInvitation(tripId) {
     .select("id, data, updated_at")
     .eq("id", tripId)
     .single();
-  if (generation !== authGeneration || trips.has(tripId)) return;
+  if (generation !== authGeneration || !cloudSync.verified || trips.has(tripId)) return;
   if (fetchError || !data) {
     console.error(
       "Cloud sync: accepted invitation but couldn't load the trip",
@@ -1320,7 +1363,7 @@ export async function acceptTripInvitation(tripId) {
  * only when an accepted membership ends.
  */
 export async function leaveSharedTrip(tripId) {
-  if (!hasSupabase) return;
+  if (!cloudSync?.verified) return;
   const generation = authGeneration;
   const session = getSession();
   if (!session) return;
@@ -1329,13 +1372,20 @@ export async function leaveSharedTrip(tripId) {
     .from("trip_members")
     .delete()
     .eq("trip_id", tripId)
-    .eq("user_id", session.user.id);
+    .eq("user_id", session.user.id)
+    .setHeader("Authorization", `Bearer ${session.access_token}`);
   if (error) {
     console.error("Cloud sync: failed to leave shared trip", error);
     return;
   }
   discardDownload(session.user.id, tripId);
   if (generation !== authGeneration) return;
+  cancelPush(tripId);
+  cloudSync.pending.delete(tripId);
+  if (!cloudSync.verified) {
+    if (isOnline()) void refreshCloudTrips(cloudSync);
+    return;
+  }
 
   if (invitations.some((t) => t.id === tripId)) {
     invitations = invitations.filter((t) => t.id !== tripId);
@@ -1356,7 +1406,7 @@ export async function leaveSharedTrip(tripId) {
       activeId = seed.id;
       persistTrip(seed);
       tripRoles.set(seed.id, "owner");
-      upsertTripNow(seed);
+      pushTrip(seed, { create: true });
     } else {
       activeId = order[0];
     }
@@ -1376,12 +1426,12 @@ export async function leaveSharedTrip(tripId) {
 
 export async function downloadTripOffline(id = activeId) {
   const trip = trips.get(id);
-  if (!trip || !cloudModeActive || !activeAccount) return;
+  if (!trip || !cloudSync?.verified || !isOnline()) return;
   await saveTripOffline(activeAccount, trip);
 }
 
 export async function checkTripDownloaded(id = activeId) {
-  return activeAccount ? isTripDownloaded(activeAccount, id) : false;
+  return activeAccount && trips.has(id) ? isTripDownloaded(activeAccount, id) : false;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1624,7 +1674,7 @@ export function getTripById(id) {
  * clears any remote photo it supersedes.
  */
 export function setTripCover(tripId, coverDoc) {
-  if (cloudModeActive && !isOnline()) return;
+  if (cloudModeActive && (!isOnline() || !tripsReady)) return;
   const trip = trips.get(tripId);
   if (!trip) return;
   const next = {
