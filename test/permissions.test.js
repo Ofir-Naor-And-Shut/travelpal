@@ -110,6 +110,11 @@ test('a Plus owner cannot reset a Free editor’s personal planning clock', asyn
   await rows('delete from trip_members where trip_id=$1 and user_id=$2',first,editor);
   await login(editor);
   assert.equal((await activate(first)).result,'unavailable');
+  const [{ state }] = await rows('select my_planning_state() as state');
+  assert.deepEqual(state.active_ids, []);
+  assert.equal(state.replace_id, first);
+  assert.equal(Date.parse(state.switch_at), initial.next_switch_at.getTime());
+  assert.deepEqual(await rows('update trips set data=data where id=$1 returning id',first), []);
   assert.equal((await activate(personal,first)).result,'cooldown');
   await login(owner);
   await rows('delete from trips where id=$1',first);
@@ -120,6 +125,67 @@ test('a Plus owner cannot reset a Free editor’s personal planning clock', asyn
   await login(editor);
   assert.equal((await activate(personal,first)).result,'active');
   assert.equal((await activate(second,personal)).result,'cooldown');
+  assert.deepEqual(await rows('update trips set data=data returning id'), [{id:personal}]);
+});
+
+test('unmetered inserts, atomic planning creation, owner upserts and Plus downgrade selection', async t => {
+  const db = new PGlite();
+  t.after(() => db.close());
+  await db.exec(platform);
+  const apply = async file => db.exec(await readFile(new URL(`../supabase/${file}.sql`, import.meta.url), 'utf8'));
+  for (const file of ['schema', 'usage-limits', 'planning-slots']) await apply(file);
+  const rows = async (sql, ...params) => (await db.query(sql, params)).rows;
+  const [owner, demo, first, second] = Array.from({length:4}, () => crypto.randomUUID());
+  await rows('insert into auth.users(id) values ($1)', owner);
+  await rows("select set_config('fixture.uid',$1,false)", owner);
+  await db.exec('set role authenticated');
+  const state = async () => (await rows('select my_planning_state() as state'))[0].state;
+  const create = async (id, replace = null) => (await rows('select * from create_planning_trip($1,$2)',
+    {id, title:'Original'}, replace))[0];
+  const upsert = id => rows(`insert into trips(id,owner_id,data) values ($1,$2,$3)
+    on conflict(id) do update set data=excluded.data,owner_id=excluded.owner_id returning id`,
+    id, owner, {id, title:'Saved', demo:true});
+  const edit = () => rows('update trips set data=data returning id');
+  await upsert(demo);
+  assert.deepEqual(await state(), {plan:'free', capacity:1, active_ids:[], switch_at:null,
+    undo_until:null, replace_id:null, needs_selection:false});
+  assert.deepEqual(await edit(), []);
+  await assert.rejects(upsert(demo), {code:'42501'});
+  const initial = await create(first);
+  assert.equal(initial.result,'active');
+  const active = await state();
+  assert.deepEqual(active.active_ids,[first]);
+  assert.equal(Date.parse(active.switch_at),initial.next_switch_at.getTime());
+  assert.ok(Date.parse(active.undo_until) > Date.now());
+  assert.deepEqual(await upsert(first),[{id:first}]);
+  assert.equal((await create(first)).result,'unavailable');
+  assert.equal((await create(second)).result,'selection_required');
+  assert.deepEqual(await create(second,first), {...initial, result:'cooldown'});
+  assert.deepEqual(await rows('select id from trips where id=$1',second),[]);
+  assert.deepEqual(await state(),active);
+
+  await db.exec('reset role');
+  await apply('planning-slots');
+  assert.deepEqual(await state(),active);
+  await rows("insert into travelpal_usage.entitlements values ($1,'plus',now()+interval '1 day')",owner);
+  await db.exec('set role authenticated');
+  assert.deepEqual(await create(second),{result:'active', next_switch_at:null});
+  assert.deepEqual((await state()).active_ids,[first,second]);
+  assert.equal((await state()).capacity,100);
+  assert.equal((await edit()).length,2);
+  await db.exec('reset role');
+  await rows('update travelpal_usage.entitlements set expires_at=now() where account=$1',owner);
+  await db.exec('set role authenticated');
+  assert.deepEqual(await state(),{plan:'free', capacity:1, active_ids:[], switch_at:null,
+    undo_until:null, replace_id:null, needs_selection:true});
+  assert.deepEqual(await edit(),[]);
+  const activate = async (id, replace = null) => (await rows('select * from activate_planning_trip($1,$2)',id,replace))[0];
+  assert.equal((await activate(second)).result,'active');
+  assert.equal((await activate(first,second)).result,'cooldown');
+  assert.deepEqual(await edit(),[{id:second}]);
+  assert.equal((await state()).undo_until,null);
+  assert.equal((await rows('select id from trips')).length,3);
+  assert.deepEqual(await rows('select data from trips where id=$1',first),[{data:{id:first,title:'Saved',demo:true}}]);
 });
 
 test('trip permissions from invitation through acceptance, public sharing and revocation', async t => {
