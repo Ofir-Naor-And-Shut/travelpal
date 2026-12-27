@@ -1,6 +1,7 @@
 import { Home, Map as MapIcon, Trash2 } from "lucide-react";
 import { isPlaced, removeOrigin, updateOrigin } from "../lib/store.js";
 import { useI18n } from "../lib/i18n.js";
+import { useEditorReadOnly } from './EditorAccess.js';
 
 /**
  * The trip's optional starting point. Deliberately unlike DestinationRow: no
@@ -11,6 +12,7 @@ import { useI18n } from "../lib/i18n.js";
  */
 export default function OriginRow({ origin }) {
   const { t } = useI18n();
+  const readOnly = useEditorReadOnly();
   const placed = isPlaced(origin);
 
   return (
@@ -23,6 +25,7 @@ export default function OriginRow({ origin }) {
       </span>
       <div className="min-w-0 flex-1">
         <input
+          readOnly={readOnly}
           value={origin.name}
           onChange={(e) => updateOrigin({ name: e.target.value })}
           aria-label={t("plan.originNameLabel")}
@@ -32,6 +35,7 @@ export default function OriginRow({ origin }) {
           <p className="truncate text-xs text-subtle">{origin.country}</p>
         )}
       </div>
+      {!readOnly && <>
       <button
         type="button"
         disabled={!placed}
@@ -53,6 +57,7 @@ export default function OriginRow({ origin }) {
       >
         <Trash2 size={16} />
       </button>
+      </>}
     </div>
   );
 }

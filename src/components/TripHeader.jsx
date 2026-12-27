@@ -3,6 +3,7 @@ import { addDays, format, parseISO } from "date-fns";
 import { CalendarDays, Check, HelpCircle, Moon, Pencil } from "lucide-react";
 import Pip from "./Pip.jsx";
 import { TripCurrencySelect } from './CurrencyAccess.jsx';
+import { useEditorReadOnly } from './EditorAccess.js';
 import ProgressRing from "./ProgressRing.jsx";
 import AppControls from "./AppControls.jsx";
 import TripMenu from "./TripMenu.jsx";
@@ -17,6 +18,7 @@ import { useI18n } from "../lib/i18n.js";
 export default function TripHeader({ trip, stats, onBackToTrips, assisting, onAssistantChange }) {
   const [editing, setEditing] = useState(false);
   const { t, dateLocale } = useI18n();
+  const readOnly = useEditorReadOnly();
 
   // One date style across the app (picker, rows, header): day and short month,
   // with the year once at the end of the range.
@@ -33,7 +35,7 @@ export default function TripHeader({ trip, stats, onBackToTrips, assisting, onAs
           (with the way back to All trips) sits alongside it. */}
       <div className="mb-1 flex flex-wrap items-center gap-1 lg:mb-3 lg:gap-2">
         <span data-tour="trip-menu" className="inline-flex">
-          <TripMenu trip={trip} onBackToTrips={onBackToTrips} onOpenAssistant={() => onAssistantChange(true)} />
+          <TripMenu trip={trip} onBackToTrips={onBackToTrips} onOpenAssistant={readOnly ? undefined : () => onAssistantChange(true)} />
         </span>
         <AppControls />
         <button
@@ -47,7 +49,7 @@ export default function TripHeader({ trip, stats, onBackToTrips, assisting, onAs
         >
           <HelpCircle size={14} />
         </button>
-        {hasSupabase && (
+        {hasSupabase && !readOnly && (
           <button type="button" onClick={() => onAssistantChange(!assisting)} aria-haspopup="dialog" aria-expanded={assisting}
             data-assistant-launcher data-tour={assisting ? undefined : 'pip'}
             aria-label={t('agent.button')} title={t('agent.button')}
@@ -62,7 +64,7 @@ export default function TripHeader({ trip, stats, onBackToTrips, assisting, onAs
 
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0 flex-1">
-          {editing ? (
+          {editing && !readOnly ? (
             <div className="flex flex-wrap items-end gap-2">
               <input
                 className="field !w-auto max-w-64 text-lg font-medium"
@@ -113,14 +115,14 @@ export default function TripHeader({ trip, stats, onBackToTrips, assisting, onAs
               <h1 className="flex items-center gap-2 text-2xl font-medium text-fg lg:text-3xl">
                 <TripPhotoControl trip={trip} />
                 <span className="truncate" dir="auto">{trip.title}</span>
-                <button
+                {!readOnly && <button
                   type="button"
                   className="icon-btn"
                   onClick={() => setEditing(true)}
                   aria-label={t("header.editTrip")}
                 >
                   <Pencil size={16} />
-                </button>
+                </button>}
               </h1>
               <p className="tabular ms-[3.25rem] flex items-center gap-1.5 text-xs text-muted lg:text-sm">
                 <CalendarDays size={14} className="text-subtle" />
@@ -156,6 +158,7 @@ export default function TripHeader({ trip, stats, onBackToTrips, assisting, onAs
 /** The cost + currency and nights-ring blocks, shared by the desktop card and
  * the phone popover so they never drift apart. */
 function BudgetProgressDetails({ trip, stats, t }) {
+  const readOnly = useEditorReadOnly();
   return (
     <>
       <div className="text-end">
@@ -164,7 +167,7 @@ function BudgetProgressDetails({ trip, stats, t }) {
         </p>
         <div className="mt-0.5 flex items-center justify-end gap-1 text-xs text-muted">
           {t("header.costIn")}
-          <TripCurrencySelect currency={trip.currency} />
+          {readOnly ? <bdi>{trip.currency}</bdi> : <TripCurrencySelect currency={trip.currency} />}
         </div>
       </div>
 

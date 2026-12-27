@@ -1,6 +1,6 @@
 import { deleteDocEverywhere, saveFile } from "./docs.js";
 import { uploadDocToCloud } from "./documentStorage.js";
-import { getTripById, setTripCover, upsertTripNow } from "./store.js";
+import { canEditTrip, getTripById, setTripCover, upsertTripNow } from "./store.js";
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -12,6 +12,7 @@ const uid = () => Math.random().toString(36).slice(2, 10);
  * check looks it up by trip id.
  */
 export async function saveTripCover({ tripId, role, file, cloudMode }) {
+  if (!canEditTrip(tripId)) throw new Error('Trip is read-only');
   const id = uid();
   const previous = getTripById(tripId)?.coverDoc ?? null;
   await saveFile(id, file);

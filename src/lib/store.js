@@ -3,6 +3,7 @@ import { addDays, differenceInCalendarDays, format, parseISO } from "date-fns";
 import { LANGUAGES, currentDateLocale, currentLang } from "./i18n.js";
 import { fetchPlaceNames } from "./places.js";
 import { hasSupabase, supabase } from "./supabase.js";
+import { canPlan, planningEnabled, refreshPlanning, resetPlanning } from './planningState.js';
 import {
   getLocalOnly,
   getSession,
@@ -412,6 +413,7 @@ function seedTrip() {
 
   return {
     title: "An Italian Adventure",
+    example: true,
     emoji: "🌍",
     startDate: "2026-06-09",
     endDate: "2026-06-25",
@@ -679,6 +681,7 @@ async function flushTrip(sync, id) {
   if (cloudSync !== sync) return false;
   cancelPush(id);
   if (!entry || !sync.verified || !isOnline()) return false;
+  if (!entry.create && !canPlan(sync.account, id)) return false;
   const existing = sync.writing.get(id);
   if (existing) {
     await existing;
@@ -719,6 +722,15 @@ export async function upsertTripNow(trip) {
 export function forgetAccountTripChanges(account) {
   pendingByAccount.get(account)?.pending.clear();
   pendingByAccount.delete(account);
+}
+
+// Never release an editing slot while its last change is still debounced.
+export async function preparePlanningChange(account) {
+  const sync = cloudSync;
+  if (!sync?.verified || sync.account !== account || !isOnline()) return false;
+  const ids = [...sync.pending.keys()].filter(id => canPlan(account, id));
+  await Promise.all(ids.map(id => flushTrip(sync, id)));
+  return sync === cloudSync && sync.verified && ids.every(id => !sync.pending.has(id));
 }
 
 function deleteTripRemote(id) {
@@ -808,7 +820,7 @@ async function refreshCloudTrips(sync) {
 
   let remote;
   try {
-    if (isOnline()) remote = await fetchPermittedTrips(sync.account);
+    if (isOnline()) [remote] = await Promise.all([fetchPermittedTrips(sync.account), refreshPlanning()]);
   } catch (error) {
     console.error("Cloud sync: failed to verify trips", error);
   }
@@ -822,7 +834,7 @@ async function refreshCloudTrips(sync) {
         // A creation may have succeeded before its response was lost. All
         // subsequent writes to a confirmed row must use UPDATE.
         entry.create = false;
-        permitted.set(id, entry.trip);
+        if (canPlan(sync.account, id)) permitted.set(id, entry.trip);
       } else if (entry.create) {
         permitted.set(id, entry.trip);
         roles.set(id, "owner");
@@ -942,6 +954,7 @@ function syncAuthMode() {
   activeMode = next;
   activeAccount = account;
   authGeneration++;
+  resetPlanning(account);
   if (previous === "cloud") {
     // A session can change directly between accounts, without a local-mode
     // transition. Drop the old view before awaiting the next network request.
@@ -1122,7 +1135,8 @@ function commit(next) {
   // Cloud mode with no connection is read-only — nothing could be saved
   // anyway, and the UI disables input for the same reason.
   if (cloudModeActive && (!isOnline() || !tripsReady || !trips.has(activeId))) return;
-  const stamped = { ...next, updatedAt: new Date().toISOString() };
+  if (!canEditTrip(activeId)) return;
+  const stamped = { ...next, example: false, updatedAt: new Date().toISOString() };
   state = stamped;
   trips.set(activeId, stamped);
   persistTrip(stamped);
@@ -1157,6 +1171,7 @@ function computeRegistry() {
       return {
         id,
         title: trip.title,
+        example: trip.example === true,
         emoji: trip.emoji,
         photoUrl: trip.photoUrl,
         coverDoc: trip.coverDoc,
@@ -1236,13 +1251,45 @@ if (hasSupabase) {
   });
   globalThis.window?.addEventListener("focus", () => {
     if (cloudSync && !cloudSync.verified && tripsReady && isOnline()) void refreshCloudTrips(cloudSync);
+    else if (cloudSync?.verified && isOnline()) void refreshPlanning();
   });
+}
+
+export function canEditTrip(id) {
+  return cloudModeActive ? canPlan(activeAccount, id) : !hasSupabase || id === order[0];
+}
+
+export function makeNewTrip(partial = {}) {
+  const trip = normalize({ ...tripDefaults(), ...partial, currency: tripCurrency(partial.currency), id: newId() });
+  // Planner drafts are inserted in one RPC, never as a blank trip followed by
+  // a sequence of edits which could be interrupted by a slot change.
+  if (partial.destinations?.length && !partial.endDate) {
+    const nights = trip.destinations.reduce((total, stop) => total + stop.nights, 0);
+    if (nights > 0) trip.endDate = format(addDays(parseISO(trip.startDate), nights), 'yyyy-MM-dd');
+    for (const stop of trip.destinations.slice(0, -1)) {
+      if (!stop.transportOut.length) stop.transportOut = [makeSegment({mode: 'none'})];
+    }
+  }
+  return trip;
+}
+
+export function createGuestTrip(partial = {}) {
+  if (cloudModeActive || getSession()) return null;
+  if (!order.length) return createTrip(partial);
+  if (order.length !== 1 || !state.example) return null;
+  // Replace only the untouched example, in place, so a failed write can't
+  // orphan an older trip or leave a dangling entry in the local index.
+  commit({ ...makeNewTrip(partial), id: activeId });
+  return activeId;
 }
 
 /** Create a new trip and switch to it; returns its id. */
 export function createTrip(partial = {}) {
-  if (cloudModeActive && !isOnline()) return activeId;
-  const trip = normalize({ ...tripDefaults(), ...partial, currency: tripCurrency(partial.currency), id: newId() });
+  if (cloudModeActive && (!isOnline() || (planningEnabled && !partial.example))) return activeId;
+  return registerPlanningTrip(makeNewTrip(partial), false);
+}
+
+export function registerPlanningTrip(trip, alreadySaved = true) {
   trips.set(trip.id, trip);
   order = [...order, trip.id];
   activeId = trip.id;
@@ -1251,7 +1298,7 @@ export function createTrip(partial = {}) {
   persistIndex();
   if (cloudModeActive) {
     tripRoles.set(trip.id, "owner");
-    pushTrip(trip, { create: true });
+    if (!alreadySaved) pushTrip(trip, { create: true });
   }
   listeners.forEach((l) => l());
   refreshRegistry();
@@ -1674,11 +1721,13 @@ export function getTripById(id) {
  * clears any remote photo it supersedes.
  */
 export function setTripCover(tripId, coverDoc) {
+  if (!canEditTrip(tripId)) return;
   if (cloudModeActive && (!isOnline() || !tripsReady)) return;
   const trip = trips.get(tripId);
   if (!trip) return;
   const next = {
     ...trip,
+    example: false,
     coverDoc: coverDoc || null,
     photoUrl: "",
     updatedAt: new Date().toISOString(),

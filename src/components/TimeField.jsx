@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useEditorReadOnly } from './EditorAccess.js';
 
 /**
  * A 24-hour time field.
@@ -49,9 +50,10 @@ export default function TimeField({
   className = "",
 }) {
   const [draft, setDraft] = useState(value);
+  const readOnly = useEditorReadOnly();
 
   // Follow the stored value when it changes elsewhere (reorder, undo, reload).
-  useEffect(() => setDraft(value), [value]);
+  useEffect(() => setDraft(value), [value, readOnly]);
 
   function commit(next) {
     const normalized = normalize(next);
@@ -81,13 +83,15 @@ export default function TimeField({
         inputMode="numeric"
         // Always read left-to-right, even inside the Hebrew RTL layout.
         dir="ltr"
-        value={draft}
+        readOnly={readOnly}
+        value={readOnly ? value : draft}
         placeholder="--:--"
         maxLength={5}
         className="field tabular w-full"
         onChange={(e) => setDraft(format(e.target.value))}
-        onBlur={(e) => commit(e.target.value)}
+        onBlur={readOnly ? undefined : (e) => commit(e.target.value)}
         onKeyDown={(e) => {
+          if (readOnly) return;
           if (e.key === "Enter") {
             e.preventDefault();
             commit(e.currentTarget.value);

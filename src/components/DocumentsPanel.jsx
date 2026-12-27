@@ -1,5 +1,7 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import Sheet from './Sheet.jsx';
+import PlusOffer from './PlusOffer.jsx';
+import { usePlanning } from '../lib/planning.js';
 import ConfirmSheet from './ConfirmSheet.jsx';
 import { Download, Eye, LockKeyhole, Trash2, Upload, Users, X } from "lucide-react";
 import {
@@ -35,6 +37,8 @@ export default function DocumentsPanel({
 }) {
   const { t } = useI18n();
   const cloudMode = useCloudMode();
+  const { usage } = usePlanning();
+  const [storageFull, setStorageFull] = useState(false);
   const attachments = useContext(AttachmentContext);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -53,6 +57,7 @@ export default function DocumentsPanel({
       const files = Array.from(fileList ?? []);
       if (!files.length) return;
       setError("");
+      setStorageFull(false);
 
       for (const file of files) {
         if (getActiveTrip().id !== tripId || getSession()?.user.id !== (attachments.account ?? undefined)) return;
@@ -74,7 +79,11 @@ export default function DocumentsPanel({
             }
             const doc = await uploadAttachment(attachments.account, tripId, slot, file);
             attachments.update(doc);
-          } catch {
+          } catch (err) {
+            if (err?.message === 'capacity.storage') {
+              setStorageFull(true);
+              continue;
+            }
             setError(t('docs.uploadFailed', { name: file.name }));
           }
           continue;
@@ -149,6 +158,9 @@ export default function DocumentsPanel({
         {cloudMode && <p role="status" className="text-xs text-muted">
           {t(attachments.failed ? 'docs.unavailable' : busy || !attachments.ready ? 'docs.loading' : 'docs.cloudHint', { size: formatBytes(MAX_FILE_BYTES) })}
         </p>}
+        {cloudMode && usage?.storage_mb != null && <p className="text-xs text-muted">
+          {t('capacity.allowance', { size: formatBytes(usage.storage_mb * 1048576) })}
+        </p>}
         {!cloudMode && !compact && (
           <p className="text-xs text-subtle">
             {t("docs.privacy", { size: formatBytes(MAX_FILE_BYTES) })}
@@ -180,6 +192,10 @@ export default function DocumentsPanel({
         />
       </div>
 
+      {cloudMode && storageFull && <>
+        <p role="alert" className="mt-2 text-sm text-danger">{t('capacity.storage')}</p>
+        <PlusOffer feature="storage" />
+      </>}
       {error && (
         <p role="alert" className="mt-2 text-xs font-medium text-danger">
           {error}

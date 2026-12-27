@@ -36,6 +36,7 @@ export async function inviteEditor(tripId, email) {
   );
   if (lookupError) throw lookupError;
 
+  if (userId === invitedBy && userId) return { status: 'owner' };
   if (userId) {
     const { error } = await supabase
       .from("trip_members")
@@ -77,7 +78,8 @@ export async function listCollaborators(tripId) {
     p_trip_id: tripId,
   });
   if (error) throw error;
-  return data ?? [];
+  const owner = getSession()?.user.id;
+  return (data ?? []).filter(member => member.user_id !== owner);
 }
 
 export async function removeCollaborator(tripId, userId) {

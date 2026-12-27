@@ -5,6 +5,7 @@ import { CURRENCIES, expenseCost, num, startConversion, useTrip } from '../lib/s
 import { formatMoney } from '../lib/money.js';
 import { useI18n } from '../lib/i18n.js';
 import { CurrencyControl } from './CurrencyAccess.jsx';
+import { useEditorReadOnly } from './EditorAccess.js';
 
 export default function ExpenseField({ item, onChange, className = '', action, autoFocus }) {
   const trip = useTrip();
@@ -13,6 +14,7 @@ export default function ExpenseField({ item, onChange, className = '', action, a
   const reduced = useReducedMotion();
   const currency = item.currency || trip.currency;
   const foreign = currency !== trip.currency;
+  const readOnly = useEditorReadOnly();
 
   return (
     <div className={`min-w-0 text-xs text-muted ${className}`}>
@@ -26,7 +28,9 @@ export default function ExpenseField({ item, onChange, className = '', action, a
         </output>
         {action}
       </div>
-      <div className="field flex items-stretch border-0 p-0 ring-1 ring-line ring-inset hover:ring-line-strong focus-within:ring-accent">
+      {readOnly ? <bdi className="tabular flex min-h-11 items-center text-fg" dir="ltr">
+        {formatMoney(item.cost || 0, currency)}
+      </bdi> : <div className="field flex items-stretch border-0 p-0 ring-1 ring-line ring-inset hover:ring-line-strong focus-within:ring-accent">
         <input id={id} type="number" inputMode="decimal" min="0" step="0.01" placeholder="0"
           className="tabular min-h-11 min-w-0 flex-1 rounded-s-lg bg-transparent px-2 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
           autoFocus={autoFocus} value={item.cost || ''}
@@ -42,7 +46,7 @@ export default function ExpenseField({ item, onChange, className = '', action, a
           <ChevronDown aria-hidden size={13} className="pointer-events-none absolute end-2" />
           </CurrencyControl>
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { useI18n } from '../lib/i18n.js';
 import { destName, setSegmentStation, updateSegment } from '../lib/store.js';
 import PlaceSearchInput from './PlaceSearchInput.jsx';
 import TimeField from './TimeField.jsx';
+import { useEditorReadOnly } from './EditorAccess.js';
 import PlanLimit from './PlanLimit.jsx';
 import { isDailyLimit } from '../lib/usage.js';
 
@@ -160,6 +161,7 @@ function FlightLookup({ segment, destId, date }) {
 }
 
 export function FlightFields({ segment, departureDate, destId, originBias, destinationBias }) {
+  const readOnly = useEditorReadOnly();
   const { t } = useI18n();
   const flight = segment.flight ?? {};
   // Keep airport-local dates independent: overnight and date-line flights
@@ -173,7 +175,7 @@ export function FlightFields({ segment, departureDate, destId, originBias, desti
     const code = !date && key !== 'airline';
     return <label className="grid min-w-0 gap-1 text-xs text-muted">
       {t(key === 'terminal' ? 'flight.departureTerminal' : `flight.${key}`)}
-      <input className="field min-w-0 px-1.5!" type={date ? 'date' : 'text'} dir={code ? 'ltr' : 'auto'}
+      <input readOnly={readOnly} className="field min-w-0 px-1.5!" type={date ? 'date' : 'text'} dir={code ? 'ltr' : 'auto'}
         value={key === 'departureDate' ? departureDate : flight[key] ?? ''} maxLength={length} autoComplete="off"
         placeholder={key === 'number' ? 'LY 315' : undefined}
         onChange={e => set(key, code ? e.target.value.toUpperCase() : e.target.value)} />
@@ -193,7 +195,7 @@ export function FlightFields({ segment, departureDate, destId, originBias, desti
   }
   return <div className="@container space-y-3 py-2">
     <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] gap-2">{field('number', 10)}{field('departureDate')}</div>
-    <FlightLookup key={`${flight.number}/${departureDate}`} date={departureDate} segment={segment} destId={destId} />
+    {!readOnly && <FlightLookup key={`${flight.number}/${departureDate}`} date={departureDate} segment={segment} destId={destId} />}
     {field('airline', 64)}
     <div className="grid gap-3 @[490px]:grid-cols-2">
       {airport('origin', originBias, 'departure')}

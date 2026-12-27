@@ -7,6 +7,7 @@ import {
   ZoomIn,
 } from "lucide-react";
 import TripAvatar from "./TripAvatar.jsx";
+import { useEditorReadOnly } from './EditorAccess.js';
 import Skeleton from './Skeleton.jsx';
 import { updateTrip, useCloudMode, useTripRole } from "../lib/store.js";
 import {
@@ -38,6 +39,7 @@ export default function TripPhotoControl({ trip }) {
   // The picture actually shown (a live object URL for an uploaded cover, or
   // the remote photo) — what the preview opens.
   const [displayUrl, setDisplayUrl] = useState("");
+  const readOnly = useEditorReadOnly();
   const boxRef = useRef(null);
   const menuRef = useRef(null);
   const inputRef = useRef(null);
@@ -111,6 +113,13 @@ export default function TripPhotoControl({ trip }) {
       setBusy(false);
     }
   }
+
+  if (readOnly) return (
+    <button type="button" disabled={!displayUrl} aria-label={t('header.previewPhoto')}
+      onClick={() => openLightbox(displayUrl)}>
+      <TripAvatar trip={trip} size={44} onUrl={setDisplayUrl} />
+    </button>
+  );
 
   return (
     <div ref={boxRef} className="relative">

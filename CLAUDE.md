@@ -1,5 +1,12 @@
 # TravelPal
 
+## Model handoff — Claude Opus
+
+If tokens renew while another model is working here, **pause and re-check the
+latest commits, working changes and `PRODUCTION_READINESS.md` before editing**.
+The active work may already be mid-integration. Review the changes for data
+safety and consistency; do not revert or redo them based only on this note.
+
 ## Communication preference
 
 Keep replies and progress updates short. Lead with the result or decision needed.

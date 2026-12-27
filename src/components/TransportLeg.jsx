@@ -45,6 +45,7 @@ import { formatDuration, formatExpense } from "../lib/money.js";
 import ExpenseField from './ExpenseField.jsx';
 import { useDragReorder } from "../lib/useDragReorder.js";
 import { useI18n } from "../lib/i18n.js";
+import { useEditorReadOnly } from './EditorAccess.js';
 
 const ICONS = {
   none: CircleDashed,
@@ -62,6 +63,7 @@ export function TransportIcon({ mode, ...props }) {
 }
 
 export default function TransportLeg({ from, to, suggestedKm }) {
+  const readOnly = useEditorReadOnly();
   const trip = useTrip();
   const { t } = useI18n();
   const [expanded, setExpanded] = useState([]);
@@ -106,9 +108,9 @@ export default function TransportLeg({ from, to, suggestedKm }) {
               <span className="sr-only">{t('transport.journeyTotal')}: </span>{totals.join(' · ')}
             </span>}
           </span>}
-          <button type="button" className="btn-ghost min-h-11 px-1 text-sm text-accent-ink" onClick={add}>
+          {!readOnly && <button type="button" className="btn-ghost min-h-11 px-1 text-sm text-accent-ink" onClick={add}>
             <Plus size={15} /> {t(segments.length ? 'transport.addSegment' : 'transport.add')}
-          </button>
+          </button>}
         </div>
       )}
     </div>
@@ -124,6 +126,7 @@ function SegmentRow({
   destinationCenter,
   drag, open, toggle, summary, suggestedKm, autoFocus, onFocused,
 }) {
+  const readOnly = useEditorReadOnly();
   const { t } = useI18n();
   const panel = useId();
   const multiple = total > 1;
@@ -136,7 +139,7 @@ function SegmentRow({
 
   return (
     <li
-      {...drag.itemProps(index)}
+      {...(readOnly ? {} : drag.itemProps(index))}
       className={`relative py-1.5 ${drag.dragIndex === index ? 'opacity-40' : ''}`}
     >
       <span aria-hidden className="absolute inset-y-0 start-[27px] w-0.5 opacity-50" style={{ background: color }} />
@@ -165,7 +168,7 @@ function SegmentRow({
               ${open ? 'border-accent bg-accent-soft' : 'border-line bg-surface'}`}>
               <span className="min-w-0 flex-1 space-y-1 [overflow-wrap:anywhere]">
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-                  <span className="font-semibold text-fg">{t(segment.mode === 'none' ? 'transport.add' : `mode.${segment.mode}`)}</span>
+                  <span className="font-semibold text-fg">{t(!readOnly && segment.mode === 'none' ? 'transport.add' : `mode.${segment.mode}`)}</span>
                   {showRoute && <span className="flex min-w-0 items-center gap-1.5 text-muted">
                     <bdi>{from || t('transport.originStation')}</bdi>
                     <ArrowRight aria-hidden size={14} className="shrink-0 rtl:-scale-x-100" />
@@ -179,7 +182,7 @@ function SegmentRow({
             </span>
           )}
         </button>
-        {multiple && <span {...drag.gripProps()} title={t('transport.dragHint')} aria-hidden
+        {!readOnly && multiple && <span {...drag.gripProps()} title={t('transport.dragHint')} aria-hidden
           className="hidden h-11 w-8 shrink-0 cursor-grab place-items-center text-subtle hover:text-fg active:cursor-grabbing lg:grid">
           <GripVertical size={18} />
         </span>}
@@ -199,6 +202,7 @@ function SegmentEditor({ panel, segment, departureDate, originCenter, destinatio
   const { t } = useI18n();
   const destId = originCenter.id;
   const [showDocs, setShowDocs] = useState(false);
+  const readOnly = useEditorReadOnly();
   const originBias = index === 0 ? originCenter : destinationCenter;
   const destinationBias = index === total - 1 ? destinationCenter : originCenter;
   const handleAddDoc = useCallback(
@@ -218,6 +222,7 @@ function SegmentEditor({ panel, segment, departureDate, originCenter, destinatio
         </span>
 
         <select
+          disabled={readOnly}
           className="field min-w-0 !w-auto !py-1 !text-xs"
           autoFocus={autoFocus}
           onFocus={autoFocus ? onFocused : undefined}
@@ -264,14 +269,14 @@ function SegmentEditor({ panel, segment, departureDate, originCenter, destinatio
           )}
         </button>
 
-        <button
+        {!readOnly && <button
           type="button"
           className="icon-btn size-11 lg:size-8"
           onClick={() => removeSegment(destId, segment.id)}
           aria-label={t("transport.removeSegment", { n: index + 1 })}
         >
           <Trash2 size={14} />
-        </button>
+        </button>}
       </div>
 
       {segment.mode === 'plane' ? <FlightFields segment={segment} departureDate={departureDate} destId={destId} originBias={originBias} destinationBias={destinationBias} />
@@ -307,7 +312,7 @@ function SegmentEditor({ panel, segment, departureDate, originCenter, destinatio
 
       <ExtraFields destId={destId} segment={segment} />
 
-      {total > 1 ? <div className="mt-3 flex items-center gap-1 border-t border-line pt-1">
+      {!readOnly && (total > 1 ? <div className="mt-3 flex items-center gap-1 border-t border-line pt-1">
         <span className="me-auto text-xs text-muted">{t('transport.leg', { n: index + 1 })}</span>
         {[ArrowUp, ArrowDown].map((Icon, i) => {
           const target = index + (i === 0 ? -1 : 1);
@@ -322,7 +327,7 @@ function SegmentEditor({ panel, segment, departureDate, originCenter, destinatio
           onClick={() => updateSegment(destId, segment.id, { distanceKm: suggestedKm })}>
           {t('transport.useStraight', { km: suggestedKm })}
         </button>
-      )}
+      ))}
 
       {showDocs && (
         <div className="mt-2 border-t border-line pt-2">
@@ -372,6 +377,7 @@ const EXTRAS = [
 ];
 
 function ExtraFields({ destId, segment }) {
+  const readOnly = useEditorReadOnly();
   const { t } = useI18n();
   // Fields added in this session that are still empty; a value of its own is
   // enough to keep a field on screen across renders.
@@ -400,7 +406,7 @@ function ExtraFields({ destId, segment }) {
         <div className="mt-2 grid gap-2 @[540px]:grid-cols-[1fr_1fr_12rem]">
           {shown.map((field) => {
             const label = t(field.labelKey);
-            const remove = (
+            const remove = !readOnly && (
               <button type="button" onClick={() => hide(field.key)}
                 aria-label={t('transport.removeField', { field: label })}
                 className="rounded-full p-0.5 text-subtle transition-colors hover:bg-raised hover:text-fg">
@@ -431,6 +437,7 @@ function ExtraFields({ destId, segment }) {
                   />
                 ) : (
                   <input
+                    readOnly={readOnly}
                     type="number"
                     min="0"
                     step={field.step}
@@ -452,7 +459,7 @@ function ExtraFields({ destId, segment }) {
         </div>
       )}
 
-      {hidden.length > 0 && (
+      {!readOnly && hidden.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1">
           {hidden.map((field) => {
             const Icon = field.icon;
@@ -482,6 +489,7 @@ function ExtraFields({ destId, segment }) {
  * does, so both a transport segment and an attraction leg can reuse it.
  */
 export function DurationInputs({ minutes, onChange, autoFocus }) {
+  const readOnly = useEditorReadOnly();
   const { t } = useI18n();
   const total = num(minutes);
   const hours = Math.floor(total / 60);
@@ -496,6 +504,7 @@ export function DurationInputs({ minutes, onChange, autoFocus }) {
   return (
     <div className="mt-1 flex items-center gap-1">
       <input
+        readOnly={readOnly}
         type="number"
         min="0"
         step="1"
@@ -510,6 +519,7 @@ export function DurationInputs({ minutes, onChange, autoFocus }) {
         {t("transport.hoursShort")}
       </span>
       <input
+        readOnly={readOnly}
         type="number"
         min="0"
         max="59"

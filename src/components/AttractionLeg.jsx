@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useEditorReadOnly } from './EditorAccess.js';
 import { TransportIcon, DurationInputs } from "./TransportLeg.jsx";
 import {
   TRANSPORT_MODES,
@@ -16,6 +17,7 @@ const CITY_MODES = TRANSPORT_MODES.filter((m) =>
 );
 
 export default function AttractionLeg({ dayKeyValue, from, suggestedKm }) {
+  const readOnly = useEditorReadOnly();
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const leg = from.legOut;
@@ -51,7 +53,7 @@ export default function AttractionLeg({ dayKeyValue, from, suggestedKm }) {
         >
           <TransportIcon mode={leg.mode} size={12} />
           <span className="tabular">
-            {summary.length ? summary.join(" · ") : t("attractions.addRoute")}
+            {summary.length ? summary.join(" · ") : t(readOnly ? `mode.${leg.mode}` : "attractions.addRoute")}
           </span>
         </button>
       </div>
@@ -62,6 +64,7 @@ export default function AttractionLeg({ dayKeyValue, from, suggestedKm }) {
             <label className="text-xs text-muted">
               {t("transport.mode")}
               <select
+                disabled={readOnly}
                 className="field mt-1 !py-1 !text-xs"
                 value={leg.mode}
                 onChange={(e) =>
@@ -97,6 +100,7 @@ export default function AttractionLeg({ dayKeyValue, from, suggestedKm }) {
             <label className="text-xs text-muted">
               {t("transport.distance")}
               <input
+                readOnly={readOnly}
                 type="number"
                 min="0"
                 step="0.1"
@@ -112,7 +116,7 @@ export default function AttractionLeg({ dayKeyValue, from, suggestedKm }) {
             </label>
           </div>
 
-          {suggestedKm > 0 && (
+          {!readOnly && suggestedKm > 0 && (
             <button
               type="button"
               className="mt-2 text-xs text-muted underline underline-offset-2 hover:text-fg"

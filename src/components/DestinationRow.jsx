@@ -23,6 +23,7 @@ import {
   updateDestination,
 } from "../lib/store.js";
 import { formatDay } from "../lib/store.js";
+import { useEditorReadOnly } from './EditorAccess.js';
 import DocumentsPanel from "./DocumentsPanel.jsx";
 import HotelSearchInput from "./HotelSearchInput.jsx";
 import { openLightbox } from "../lib/lightbox.js";
@@ -44,6 +45,8 @@ export default function DestinationRow({
   dropAfter = false,
 }) {
   const { t, lang } = useI18n();
+  const readOnly = useEditorReadOnly();
+  const stayLabel = readOnly ? t('plan.accommodationCol') : t('plan.addAccommodation');
 
   // The URL of a stored photo that failed to load — hides that image and
   // falls back to the order badge alone.
@@ -53,14 +56,14 @@ export default function DestinationRow({
   // Fill in a Pexels photo once the stop is placed; the store no-ops if it
   // already has one or there's no key.
   useEffect(() => {
-    if (!dest.photoUrl) ensureDestinationPhoto(dest.id);
-  }, [dest.id, dest.photoUrl]);
+    if (!readOnly && !dest.photoUrl) ensureDestinationPhoto(dest.id);
+  }, [dest.id, dest.photoUrl, readOnly]);
 
   // Look up the stop's name in the other language once. Runs for trips saved
   // before per-language naming existed, so they fill in just by being shown.
   useEffect(() => {
-    ensureDestinationNames(dest.id);
-  }, [dest.id]);
+    if (!readOnly) ensureDestinationNames(dest.id);
+  }, [dest.id, readOnly]);
 
   const nightWord =
     dest.nights === 1 ? t("plan.night") : t("plan.nightsPlural");
@@ -95,14 +98,14 @@ export default function DestinationRow({
       <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-2 p-3 @[700px]:flex-nowrap @[700px]:gap-4">
         {/* Grip + order badge + name + derived dates */}
         <div className="relative flex min-w-0 flex-1 basis-full items-center gap-2 @[700px]:basis-48">
-          <span
+          {!readOnly && <span
             {...gripProps}
             title={t("plan.dragHint")}
             aria-hidden
             className="-ms-1 cursor-grab text-subtle transition-colors hover:text-fg active:cursor-grabbing"
           >
             <GripVertical size={16} />
-          </span>
+          </span>}
           <span
             aria-hidden
             className={`tabular absolute start-3 top-0 z-10 grid size-7 shrink-0 place-items-center rounded-full border text-xs font-medium transition-colors ${
@@ -138,6 +141,7 @@ export default function DestinationRow({
           )}
           <div className="min-w-0 flex-1 ps-1">
             <input
+              readOnly={readOnly}
               value={destName(dest)}
               // Renaming sets the name for the language on screen only, which
               // is how a stop with no Hebrew name gets one without disturbing
@@ -165,8 +169,7 @@ export default function DestinationRow({
               type="button"
               onClick={() => setAccOpen((v) => !v)}
               aria-expanded={accOpen}
-              aria-label={dest.sleeping?.name ? undefined : t("plan.addAccommodation")}
-              title={dest.sleeping?.name ? undefined : t("plan.addAccommodation")}
+              title={dest.sleeping?.name ? undefined : stayLabel}
               className={`mt-1 inline-flex h-7 max-w-full items-center gap-1.5 truncate rounded-md border px-2 text-xs transition-colors hover:bg-raised hover:text-fg ${
                 dest.sleeping?.name
                   ? "border-line-strong text-fg"
@@ -177,7 +180,7 @@ export default function DestinationRow({
               <span
                 className="truncate"
               >
-                {dest.sleeping?.name || t("plan.addAccommodation")}
+                {dest.sleeping?.name || stayLabel}
               </span>
             </button>
           </div>
@@ -188,7 +191,7 @@ export default function DestinationRow({
             that the row wraps and natural sizing keeps it compact. */}
         <div className="flex shrink-0 items-center justify-center gap-2 @[700px]:w-38 lg:@[700px]:w-29">
           <div className="flex items-center gap-1 rounded-full bg-raised px-1 py-1">
-            <button
+            {!readOnly && <button
               type="button"
               className="stepper-btn !size-6"
               onClick={() => setNights(dest.id, dest.nights - 1)}
@@ -196,26 +199,26 @@ export default function DestinationRow({
               aria-label={t("plan.removeNight", { name: dest.name })}
             >
               <Minus size={14} />
-            </button>
+            </button>}
             <span className="tabular w-10 text-center text-sm font-medium">
               {dest.nights}
               <span className="block text-2xs font-normal text-subtle">
                 {nightWord}
               </span>
             </span>
-            <button
+            {!readOnly && <button
               type="button"
               className="stepper-btn !size-6"
               onClick={() => setNights(dest.id, dest.nights + 1)}
               aria-label={t("plan.addNight", { name: dest.name })}
             >
               <Plus size={14} />
-            </button>
+            </button>}
           </div>
         </div>
 
         {/* Reorder + delete */}
-        <div className="flex shrink-0 items-center justify-end gap-0.5 border-s border-line ps-2 @[700px]:w-38 lg:@[700px]:w-26">
+        {!readOnly && <div className="flex shrink-0 items-center justify-end gap-0.5 border-s border-line ps-2 @[700px]:w-38 lg:@[700px]:w-26">
           <button
             type="button"
             className="icon-btn"
@@ -242,7 +245,7 @@ export default function DestinationRow({
           >
             <Trash2 size={16} />
           </button>
-        </div>
+        </div>}
       </div>
 
       <Reveal open={accOpen} className="border-t border-line p-4">
@@ -260,6 +263,7 @@ export default function DestinationRow({
  * so they show up under the Details tab exactly like today.
  */
 function DestinationAccommodation({ dest }) {
+  const readOnly = useEditorReadOnly();
   const { t } = useI18n();
   const sleeping = dest.sleeping ?? { name: "", cost: 0, address: "" };
 
@@ -298,6 +302,7 @@ function DestinationAccommodation({ dest }) {
       <label className="mt-2 block text-xs text-muted">
         {t("dayStay.address")}
         <input
+          readOnly={readOnly}
           className="field mt-1 !py-1 !text-xs"
           placeholder={t("dayStay.addressPlaceholder")}
           value={sleeping.address}

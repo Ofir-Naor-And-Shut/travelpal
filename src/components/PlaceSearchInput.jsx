@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, MapPin } from "lucide-react";
 import Skeleton from './Skeleton.jsx';
+import { useEditorReadOnly } from './EditorAccess.js';
 import { searchNearby } from "../lib/places.js";
 import {
   autocompleteGooglePlaces,
@@ -15,7 +16,17 @@ import {
  * to write down — but picking a suggestion additionally attaches coordinates,
  * which is what lets the map route through it.
  */
-export default function PlaceSearchInput({
+export default function PlaceSearchInput(props) {
+  const readOnly = useEditorReadOnly();
+  if (readOnly) return (
+    <div className={props.className}>
+      <input readOnly value={props.value?.name || ''} aria-label={props.label} className="field !py-1 !text-xs" />
+    </div>
+  );
+  return <EditablePlaceSearch {...props} />;
+}
+
+function EditablePlaceSearch({
   value,
   onChange,
   center,

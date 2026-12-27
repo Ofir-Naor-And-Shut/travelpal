@@ -148,7 +148,7 @@ test('unmetered inserts, atomic planning creation, owner upserts and Plus downgr
   const edit = () => rows('update trips set data=data returning id');
   await upsert(demo);
   assert.deepEqual(await state(), {plan:'free', capacity:1, active_ids:[], switch_at:null,
-    undo_until:null, replace_id:null, needs_selection:false});
+    undo_until:null, replace_id:null, needs_selection:false, expires_at:null});
   assert.deepEqual(await edit(), []);
   await assert.rejects(upsert(demo), {code:'42501'});
   const initial = await create(first);
@@ -172,12 +172,13 @@ test('unmetered inserts, atomic planning creation, owner upserts and Plus downgr
   assert.deepEqual(await create(second),{result:'active', next_switch_at:null});
   assert.deepEqual((await state()).active_ids,[first,second]);
   assert.equal((await state()).capacity,100);
+  assert.ok(Date.parse((await state()).expires_at) > Date.now());
   assert.equal((await edit()).length,2);
   await db.exec('reset role');
   await rows('update travelpal_usage.entitlements set expires_at=now() where account=$1',owner);
   await db.exec('set role authenticated');
   assert.deepEqual(await state(),{plan:'free', capacity:1, active_ids:[], switch_at:null,
-    undo_until:null, replace_id:null, needs_selection:true});
+    undo_until:null, replace_id:null, needs_selection:true, expires_at:null});
   assert.deepEqual(await edit(),[]);
   const activate = async (id, replace = null) => (await rows('select * from activate_planning_trip($1,$2)',id,replace))[0];
   assert.equal((await activate(second)).result,'active');

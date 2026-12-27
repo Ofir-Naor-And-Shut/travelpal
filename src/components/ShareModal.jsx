@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import Sheet from './Sheet.jsx';
 import ConfirmSheet from './ConfirmSheet.jsx';
 import PlanLimit from './PlanLimit.jsx';
+import PlusOffer from './PlusOffer.jsx';
+import { usePlanning } from '../lib/planning.js';
 import { Check, Copy, Eye, Pencil, Send, Trash2, X } from "lucide-react";
 import SectionPicker from './SectionPicker.jsx';
 import TripPresentation from './TripPresentation.jsx';
@@ -29,6 +31,7 @@ const looksLikeEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
  */
 export default function ShareModal({ trip, onClose }) {
   const { t } = useI18n();
+  const { usage } = usePlanning();
   const [collaborators, setCollaborators] = useState([]);
   const [removing, setRemoving] = useState(null);
   const [pending, setPending] = useState([]);
@@ -52,6 +55,9 @@ export default function ShareModal({ trip, onClose }) {
   const [creatingLink, setCreatingLink] = useState(false);
   const [copiedToken, setCopiedToken] = useState(null);
   const [actionError, setActionError] = useState(false);
+  const seats = collaborators.length + pending.length;
+  const seatsFull = usage?.collaborators_per_trip != null && seats >= usage.collaborators_per_trip;
+  const linksFull = usage?.links_per_trip != null && links.length >= usage.links_per_trip;
 
   useEffect(() => {
     if (notice === 'share.created' || notice === 'share.saved') {
@@ -81,7 +87,7 @@ export default function ShareModal({ trip, onClose }) {
 
   const submitInvite = async (e) => {
     e.preventDefault();
-    if (inviteState === "sending") return;
+    if (inviteState === "sending" || seatsFull) return;
     if (!looksLikeEmail(email)) {
       setInviteState("error");
       return;
@@ -96,7 +102,12 @@ export default function ShareModal({ trip, onClose }) {
       setEmailSent(sent ?? true);
       setEmail("");
       refresh();
-    } catch {
+    } catch (err) {
+      if (err?.message === 'capacity.collaborators') {
+        setInviteState('full');
+        refresh();
+        return;
+      }
       setInviteState("error");
     }
   };
@@ -105,6 +116,7 @@ export default function ShareModal({ trip, onClose }) {
     setActionError(false);
     try {
       await removeCollaborator(trip.id, userId);
+      setInviteState('idle');
       refresh();
     } catch {
       setActionError(true);
@@ -115,6 +127,7 @@ export default function ShareModal({ trip, onClose }) {
     setActionError(false);
     try {
       await cancelPendingInvite(id);
+      setInviteState('idle');
       refresh();
     } catch {
       setActionError(true);
@@ -140,6 +153,11 @@ export default function ShareModal({ trip, onClose }) {
       editLink(null);
       setNotice(editing ? 'share.saved' : 'share.created');
     } catch (err) {
+      if (err?.message === 'capacity.links') {
+        setNotice('capacity.links');
+        refresh();
+        return;
+      }
       setNotice(['PGRST204', '42703'].includes(err?.code) ? 'share.setup' : 'share.actionError');
     } finally {
       setCreatingLink(false);
@@ -217,6 +235,9 @@ export default function ShareModal({ trip, onClose }) {
             <h3 className="mb-2 text-sm font-medium text-fg">
               {t("share.inviteLabel")}
             </h3>
+            {usage?.collaborators_per_trip != null && <p className="mb-2 text-xs text-muted">
+              {t('capacity.seats', { used: seats, limit: usage.collaborators_per_trip })}
+            </p>}
             <form onSubmit={submitInvite} noValidate className="flex gap-2">
               <input
                 type="email"
@@ -224,19 +245,19 @@ export default function ShareModal({ trip, onClose }) {
                 dir="ltr"
                 aria-label={t('share.emailPlaceholder')}
                 autoComplete="email"
-                className="field flex-1"
+                className="field min-w-0 flex-1"
                 placeholder={t("share.emailPlaceholder")}
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value);
-                  if (inviteState === "error") setInviteState("idle");
+                  if (inviteState !== 'sending') setInviteState('idle');
                 }}
                 aria-invalid={inviteState === "error"}
               />
               <button
                 type="submit"
                 className="btn-primary shrink-0"
-                disabled={inviteState === "sending"}
+                disabled={inviteState === "sending" || seatsFull}
               >
                 <Send size={14} />
                 {inviteState === "sending"
@@ -244,6 +265,11 @@ export default function ShareModal({ trip, onClose }) {
                   : t("share.invite")}
               </button>
             </form>
+            {inviteState === 'owner' && <p role="status" className="mt-2 text-xs text-muted">{t('capacity.owner')}</p>}
+            {(seatsFull || inviteState === 'full') && <>
+              <p role="status" className="mt-2 text-sm text-muted">{t('capacity.collaborators')}</p>
+              <PlusOffer feature="collaborators" />
+            </>}
             {inviteState === "error" && (
               <p role="alert" className="mt-2 text-xs text-danger">
                 {looksLikeEmail(email)
@@ -322,6 +348,13 @@ export default function ShareModal({ trip, onClose }) {
             </ul>
           </section> : <section className="space-y-5">
             <p className="text-sm text-muted">{t('share.linkHint')}</p>
+            {usage?.links_per_trip != null && <p className="text-xs text-muted">
+              {t('capacity.activeLinks', { used: links.length, limit: usage.links_per_trip })}
+            </p>}
+            {!editing && (linksFull || notice === 'capacity.links') && <>
+              {notice !== 'capacity.links' && <p role="status" className="text-sm text-muted">{t('capacity.links')}</p>}
+              <PlusOffer feature="links" />
+            </>}
             <fieldset className="space-y-4" disabled={creatingLink}>
               <SectionPicker value={selected} onChange={setSelected} />
               <div className="grid gap-3 lg:grid-cols-2">
@@ -389,7 +422,7 @@ export default function ShareModal({ trip, onClose }) {
           <div className="flex flex-wrap items-center justify-end gap-2">
             {editing && <button type="button" disabled={creatingLink} className="btn-ghost" onClick={() => editLink(null)}>{t('agent.confirm.cancel')}</button>}
             <button type="button" className="btn-soft" onClick={() => setPreview(true)}><Eye size={16} />{t('share.preview')}</button>
-            <button type="button" className="btn-primary" onClick={doSaveLink} disabled={creatingLink}>
+            <button type="button" className="btn-primary" onClick={doSaveLink} disabled={creatingLink || (!editing && linksFull)}>
               {t(creatingLink ? (editing ? 'share.saving' : 'share.creatingLink') : editing ? 'share.save' : 'share.createLink')}
             </button>
           </div>

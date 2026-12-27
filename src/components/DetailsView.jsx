@@ -48,6 +48,7 @@ import {
 import { formatMoney } from "../lib/money.js";
 import ExpenseField from './ExpenseField.jsx';
 import { useI18n } from "../lib/i18n.js";
+import { useEditorReadOnly } from './EditorAccess.js';
 
 // Sentinel tab value for the trip-wide expenses sub-tab (not a destination id).
 const GENERAL = "__general__";
@@ -270,6 +271,7 @@ export default function DetailsView({
 
 /** One destination's notes, accommodation summary and documents. */
 function DestinationDetails({ trip, dest, index, documents }) {
+  const readOnly = useEditorReadOnly();
   const { t } = useI18n();
   const [openDocs, setOpenDocs] = useState(null);
   const { items } = documents;
@@ -322,6 +324,7 @@ function DestinationDetails({ trip, dest, index, documents }) {
           <section className="card order-last flex flex-1 flex-col p-5">
             <h3 className="col-head mb-3">{t("details.notes")}</h3>
             <textarea
+              readOnly={readOnly}
               rows={8}
               className="field min-h-[220px] flex-1 resize-y"
               placeholder={t("details.notesPlaceholder")}
@@ -398,6 +401,7 @@ function DocsModal({ label, onClose, children }) {
  * Details sub-tab, alongside the destinations.
  */
 function GeneralExpensesPanel({ trip }) {
+  const readOnly = useEditorReadOnly();
   const { t } = useI18n();
   const expenses = trip.generalExpenses ?? [];
   const total = expenses.reduce((sum, e) => sum + expenseCost(trip, e), 0);
@@ -423,7 +427,7 @@ function GeneralExpensesPanel({ trip }) {
         </div>
         <p className="mt-1 text-xs text-subtle">{t("details.generalDesc")}</p>
 
-        {suggestions.length > 0 && (
+        {!readOnly && suggestions.length > 0 && (
           <div className="mt-4">
             <p className="mb-2 text-xs text-subtle">
               {t("details.generalExamples")}
@@ -458,13 +462,13 @@ function GeneralExpensesPanel({ trip }) {
           )}
         </div>
 
-        <button
+        {!readOnly && <button
           type="button"
           className="btn-soft mt-3 !py-1.5 text-sm"
           onClick={() => addGeneralExpense()}
         >
           <Plus size={16} /> {t("details.generalAdd")}
-        </button>
+        </button>}
         {trip.unfiled?.length > 0 && <>
           <h3 className="col-head mt-5">{t('docs.unfiled')}</h3>
           <ul className="mt-2 divide-y divide-line rounded-lg border border-line">
@@ -477,6 +481,7 @@ function GeneralExpensesPanel({ trip }) {
 }
 
 function GeneralExpenseRow({ expense }) {
+  const readOnly = useEditorReadOnly();
   const { t } = useI18n();
 
   // Stable callbacks so the uploader doesn't re-run its effect on every render.
@@ -500,6 +505,7 @@ function GeneralExpenseRow({ expense }) {
         <label className="min-w-0 flex-[2_1_12rem] text-xs text-muted">
           {t("details.generalName")}
           <input
+            readOnly={readOnly}
             className="field mt-1 !py-1 !text-xs"
             placeholder={t("details.generalNamePlaceholder")}
             value={expense.name}
@@ -510,7 +516,7 @@ function GeneralExpenseRow({ expense }) {
         </label>
         <ExpenseField item={expense} className="flex-[1_1_11rem]"
           onChange={patch => updateGeneralExpense(expense.id, patch)} />
-        <button
+        {!readOnly && <button
           type="button"
           className="icon-btn"
           onClick={remove}
@@ -518,7 +524,7 @@ function GeneralExpenseRow({ expense }) {
           title={t("details.generalRemove")}
         >
           <Trash2 size={14} />
-        </button>
+        </button>}
       </div>
 
       <div className="mt-2 border-t border-line pt-2">

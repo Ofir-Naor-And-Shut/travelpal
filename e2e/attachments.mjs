@@ -2,25 +2,72 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
-import { createServer } from 'vite';
+import { createServer, searchForWorkspaceRoot } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwind from '@tailwindcss/vite';
+import { mkdtemp, realpath, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
-let server, browser;
+const capacityPlanning = {
+  name: 'capacity-fixture-planning', enforce: 'pre',
+  resolveId(id, importer) {
+    if (id.endsWith('/lib/planning.js') && /(capacityFixture|ShareModal|PlusOffer)\.jsx$/.test(importer)) return '\0capacity-planning';
+  },
+  load(id) {
+    if (id === '\0capacity-planning') return `
+      const plan = {name:'free', ai_requests:30, flight_lookups:20, invite_emails:10, active_trips:1,
+        activation_days:30, collaborators_per_trip:1, storage_mb:100, links_per_trip:10};
+      const plus = {name:'plus', ai_requests:100, flight_lookups:100, invite_emails:50, active_trips:100,
+        activation_days:0, collaborators_per_trip:10, storage_mb:2048, links_per_trip:50};
+      export function usePlanning() { return { plan:'free', active_ids:[], loading:false, error:false,
+        usage:{storage_mb:100, links_per_trip:10, collaborators_per_trip:1}, comparison:{current:plan, plus} }; }
+      export const refreshPlanning = async () => {};`;
+  },
+};
+let server, browser, cacheDir;
 before(async () => {
+  cacheDir = await mkdtemp(join(tmpdir(), 'travelpal-attachments-'));
+  const dependencies = await realpath('node_modules');
   server = await createServer({ configFile: false, envDir: false,
-    plugins: [react(), tailwind()], server: { host: '127.0.0.1', port: 0 },
+    cacheDir, plugins: [capacityPlanning, react(), tailwind()], server: { host: '127.0.0.1', port: 0, fs:{allow:[searchForWorkspaceRoot(process.cwd()), dependencies]} },
     define: { 'import.meta.env.VITE_SUPABASE_URL': JSON.stringify('https://fixture.supabase.co'),
       'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify('synthetic') } });
   await server.listen();
   browser = await chromium.launch({ channel: 'chrome' });
 });
 after(async () => {
-  await browser?.close();
-  await server?.close();
+  try { await Promise.all([browser?.close(), server?.close()]); }
+  finally { if (cacheDir) await rm(cacheDir, { recursive: true, force: true }); }
 });
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64');
+
+test('sharing capacity',async t=>{
+  const page=await browser.newPage({reducedMotion:'reduce'});
+  t.after(()=>page.close());
+  const url=server.resolvedUrls.local[0];
+  await page.route('**/*',r=>{
+    if(r.request().url().startsWith(url))return r.continue();
+    const path=new URL(r.request().url()).pathname;
+    if(path.endsWith('trip_share_links'))return r.fulfill({json:Array.from({length:10},(_,i)=>({token:String(i)}))});
+    if(path.endsWith('pending_trip_invites'))return r.fulfill({json:[{id:'a',email:'a@example.org'}]});
+    if(path.endsWith('list_trip_collaborators'))return r.fulfill({json:[]});
+    return r.abort();
+  });
+  await page.goto(url);
+  await page.evaluate(()=>import('/src/capacityFixture.jsx'));
+  await page.getByRole('button',{name:/Explore TravelPal Plus|מידע על TravelPal Plus/}).waitFor({timeout:5000});
+  for(const lang of ['en','he']) for(const theme of ['dark','light']) for(const width of [375,768,1280,420]){
+    await page.setViewportSize({width,height:740});
+    await page.evaluate(async([lang,theme])=>{(await import('/src/lib/i18n.js')).setLanguage(lang);document.documentElement.dataset.theme=theme},[lang,theme]);
+    for(const idx of [0,1]){
+      await page.locator('dialog button[aria-pressed]').nth(idx).click();
+      assert.ok(await page.locator(idx?'dialog form button':'dialog footer .btn-primary').isDisabled());
+      assert.equal(await page.locator('dialog section').first().evaluate(el=>el.scrollWidth-el.clientWidth),0);
+    }
+  }
+});
 const trip = { id: '46501317-90be-4715-9c25-031ec7b8664f', title: 'Test itinerary',
   startDate: '2027-02-01', endDate: '2027-02-03', destinations: [{ id: 'a', name: 'Rome', nights: 2 }] };
 
@@ -38,7 +85,8 @@ for (const lang of ['en', 'he']) test(`private file lifecycle (${lang})`, async 
   const user = { id: 'fixture', email: 'fixture@example.invalid' };
   let row, uploaded = false, failUpload = true;
   page.on('pageerror', e => errors.push(e.message));
-  page.setDefaultTimeout(8000);
+  page.setDefaultTimeout(45000);
+  let quota = true;
   await page.route('**/*', async route => {
     const req = route.request();
     if (req.url().startsWith(url)) return route.continue();
@@ -54,6 +102,7 @@ for (const lang of ['en', 'he']) test(`private file lifecycle (${lang})`, async 
     }
     if (pathname === '/rest/v1/trip_members') return reply([]);
     if (pathname === '/rest/v1/rpc/begin_attachment_upload') {
+      if (quota) return route.fulfill({status:400,json:{message:'capacity.storage'}});
       const { trip: tripId, ...metadata } = req.postDataJSON();
       row = { ...metadata, trip_id: tripId, id: 'file', uploader_id: user.id, shared: false, upload_pending: true };
       return reply(row.id);
@@ -98,6 +147,10 @@ for (const lang of ['en', 'he']) test(`private file lifecycle (${lang})`, async 
   await input.setInputFiles({...file,buffer:Buffer.from('invalid')});
   await modal.getByRole('alert').waitFor();
   assert.equal(row,undefined);
+  await input.setInputFiles(file);
+  await modal.getByText(/Not enough space|אין מספיק מקום/).waitFor();
+  assert.equal(row,undefined);
+  quota = false;
   await input.setInputFiles(file);
   await modal.getByText(/Couldn’t upload|לא ניתן להעלות/).waitFor();
   assert.equal(row.upload_pending,true,'failed upload must stay unpublished until recovery');

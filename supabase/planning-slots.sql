@@ -153,6 +153,7 @@ as $$
   )
   select jsonb_build_object(
     'plan', p.plan, 'capacity', p.capacity, 'needs_selection', p.needs_selection,
+    'expires_at', (select expires_at from travelpal_usage.entitlements where account = auth.uid() and expires_at > statement_timestamp()),
     'active_ids', array(select trip_id from slots where accessible order by slot),
     'switch_at', case when p.days > 0 then (select switch_at from slots where slot = 1) end,
     'undo_until', (select public.planning_undo_until(trip_id) from slots where slot = 1),

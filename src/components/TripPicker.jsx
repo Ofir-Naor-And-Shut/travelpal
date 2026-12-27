@@ -13,6 +13,8 @@ import {
 import AppControls from "./AppControls.jsx";
 import AccountDeletion from "./AccountDeletion.jsx";
 import AgentChat from "./AgentChat.jsx";
+import { PlanningDialog, PlanningStatus } from './PickerPlanning.jsx';
+import { usePlanning } from '../lib/planning.js';
 import Skeleton from './Skeleton.jsx';
 import RouteSketch from "./RouteSketch.jsx";
 import TripAvatar from "./TripAvatar.jsx";
@@ -65,6 +67,11 @@ export default function TripPicker({ onSelect }) {
   const { session } = useSession();
   const localOnly = useLocalOnly();
   const cloudMode = useCloudMode();
+  const planning = usePlanning();
+  const [request, setRequest] = useState(null);
+  const legacy = planning.plan === 'legacy' && !planning.loading && !planning.error;
+  const guest = planning.plan === 'guest';
+  const ready = !planning.loading && !planning.error;
   // Show saved journeys on arrival even if the last one has already ended.
   const [filter, setFilter] = useState(() =>
     trips.length && trips.every(trip => statusOf(trip) === 'past') ? 'past' : 'upcoming',
@@ -106,7 +113,16 @@ export default function TripPicker({ onSelect }) {
     leaveSharedTrip(trip.id);
   };
 
-  const startNew = () => onSelect(createTrip({ title: t("trips.newTitle") }));
+  function startNew() {
+    const partial = { title: t('trips.newTitle') };
+    if (legacy) onSelect(createTrip(partial));
+    else setRequest({ partial });
+  }
+
+  function createDraft(draft, currency) {
+    if (legacy) onSelect(draft.create(currency));
+    else setRequest({ partial: { title: draft.title, currency, destinations: draft.destinations } });
+  }
 
   // A trip happening right now is the one status worth the accent; the rest
   // are quiet labels on the cover.
@@ -117,7 +133,7 @@ export default function TripPicker({ onSelect }) {
   };
 
   const iconBtn =
-    "grid size-8 place-items-center rounded-lg border border-line bg-surface/90 text-muted transition-colors " +
+    "grid size-11 lg:size-8 place-items-center rounded-lg border border-line bg-surface/90 text-muted transition-colors " +
     "hover:bg-surface hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 
   return (
@@ -150,6 +166,7 @@ export default function TripPicker({ onSelect }) {
           <AgentChat
             key={session?.user.id ?? 'local'}
             onSelect={onSelect}
+            onCreateDraft={createDraft}
             canPlan={Boolean(session && cloudMode)}
           />
         )}
@@ -242,13 +259,15 @@ export default function TripPicker({ onSelect }) {
               type="button"
               data-tour="new-trip"
               onClick={startNew}
-              className="btn-primary h-9 shrink-0"
+              className="btn-primary min-h-11 shrink-0"
             >
               <Plus size={16} />
               {t("picker.new")}
             </button>
           </div>
         </header>
+
+        {!legacy && <PlanningStatus planning={planning} trips={trips} onRequest={setRequest} />}
 
         {visibleTrips.length === 0 && (hasSupabase ? (
           <div className="flex flex-wrap items-center justify-between gap-4 rounded-card border border-line bg-surface p-5 lg:p-7">
@@ -276,15 +295,18 @@ export default function TripPicker({ onSelect }) {
           {visibleTrips.map((trip, index) => {
             const { dates, detail } = meta(trip);
             const tripStatus = statusOf(trip);
+            const editable = legacy || (ready && !planning.needs_selection &&
+              (guest ? trips.length === 1 || trip.id === (planning.active_ids?.[0] ?? trips[0].id)
+                : planning.active_ids?.includes(trip.id)));
             return (
-              <motion.li key={trip.id} className="relative first:lg:col-span-2 only:lg:col-span-full"
+              <motion.li key={trip.id} className="relative flex min-w-0 flex-col first:lg:col-span-2 only:lg:col-span-full"
                 initial={reduce ? false : {opacity:0,y:10}} animate={{opacity:1,y:0}}
                 transition={{duration:.24,delay:Math.min(index,4)*.035}} whileHover={{y:-3}}>
                 <button
                   type="button"
                   onClick={() => onSelect(trip.id)}
                   aria-label={t("picker.open", { name: trip.title })}
-                  className="photo-panel block h-full min-h-72 w-full text-start shadow-md lg:min-h-96
+                  className="photo-panel block flex-1 min-h-72 w-full text-start shadow-md lg:min-h-96
                              focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 >
                   <motion.div className="absolute inset-0" whileHover={{scale:1.035}} transition={{duration:.32}}>
@@ -321,15 +343,25 @@ export default function TripPicker({ onSelect }) {
                   </div>
                 </button>
 
+                {!legacy && <div className="mt-2 flex min-h-11 flex-wrap items-center justify-between gap-2 text-sm">
+                  <span className={editable ? 'font-medium text-accent' : 'text-muted'}>
+                    {t(editable ? 'planning.editable' : 'planning.view')}
+                  </span>
+                  {!editable && ready && <button type="button" className="btn-soft min-h-11"
+                    aria-label={t('planning.chooseNamed', { name: trip.title })}
+                    onClick={() => setRequest({ trip })}>
+                    {t(planning.needs_selection ? 'planning.choose' : 'planning.activate')}
+                  </button>}
+                </div>}
                 {/* Card actions sit on the cover's top end corner. The store
                     keeps at least one trip, so the last can't go either way —
                     delete for the owner, leave for a collaborator. */}
                 <div className="absolute end-4 top-4 flex gap-1">
-                  <CoverUpload
+                  {editable && <CoverUpload
                     trip={trip}
                     cloudMode={cloudMode}
                     className={iconBtn}
-                  />
+                  />}
                   {trips.length > 1 && trip.role === "owner" && (
                     <button
                       type="button"
@@ -357,6 +389,9 @@ export default function TripPicker({ onSelect }) {
         </ul>
       </main>
       <TourGuide name="picker" steps={PICKER_TOUR} />
+      {request && <PlanningDialog key={`${session?.user.id}:${planning.plan}`}
+        request={request} planning={planning} trips={trips} onSelect={onSelect}
+        onClose={() => setRequest(null)} />}
     </div>
   );
 }

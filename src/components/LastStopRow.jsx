@@ -6,6 +6,7 @@ import {
   updateLastStop,
 } from "../lib/store.js";
 import { useI18n } from "../lib/i18n.js";
+import { useEditorReadOnly } from './EditorAccess.js';
 
 /**
  * The trip's optional final stop — the mirror of OriginRow. When
@@ -14,6 +15,7 @@ import { useI18n } from "../lib/i18n.js";
  */
 export default function LastStopRow({ lastStop, effective, hasOrigin }) {
   const { t } = useI18n();
+  const readOnly = useEditorReadOnly();
   const placed = isPlaced(effective);
   const locked = lastStop.sameAsOrigin && hasOrigin;
 
@@ -27,6 +29,7 @@ export default function LastStopRow({ lastStop, effective, hasOrigin }) {
       </span>
       <div className="min-w-0 flex-1">
         <input
+          readOnly={readOnly}
           value={effective?.name ?? ""}
           onChange={(e) => updateLastStop({ name: e.target.value })}
           disabled={locked}
@@ -40,6 +43,7 @@ export default function LastStopRow({ lastStop, effective, hasOrigin }) {
       {hasOrigin && (
         <button
           type="button"
+          disabled={readOnly}
           onClick={() => setLastStopSameAsOrigin(!lastStop.sameAsOrigin)}
           aria-pressed={lastStop.sameAsOrigin}
           title={t("plan.sameAsOrigin")}
@@ -50,6 +54,7 @@ export default function LastStopRow({ lastStop, effective, hasOrigin }) {
           {t("plan.sameAsOrigin")}
         </button>
       )}
+      {!readOnly && <>
       <button
         type="button"
         disabled={!placed}
@@ -71,6 +76,7 @@ export default function LastStopRow({ lastStop, effective, hasOrigin }) {
       >
         <Trash2 size={16} />
       </button>
+      </>}
     </div>
   );
 }

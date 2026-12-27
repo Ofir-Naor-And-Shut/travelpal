@@ -7,6 +7,12 @@ evidence separately. Do not mark a hosted check complete based on local tests.
 
 ## Resume here
 
+0. **Claude Opus handoff (2026-12-27):** another model completed the Freemium
+   integration after three subagents exhausted quota. Pause, inspect the latest
+   commits/diff and rerun checks before editing. Their original worktrees may
+   still exist; this branch contains the integrated versions. Do not revert them
+   without evidence.
+
 1. `TravelPal-Staging` (eu-west-1) initialized with owner approval on 2026-12-21
    using `supabase/schema.sql` at `52be20f`. Verified the staging client target,
    Auth settings response and empty-result share RPC with the saved public key.
@@ -61,6 +67,13 @@ evidence separately. Do not mark a hosted check complete based on local tests.
    EU.org delegation is awaiting manual approval. See [domain and SMTP setup](DOMAIN_AND_SMTP.md).
    No production deployment or legacy document
    migration approved.
+6. Freemium integration completed locally on 2026-12-27: planning write
+   enforcement, picker activation/undo, read-only editor, and sharing/storage
+   capacity are connected. Local checks passed (45 automated tests; browser
+   suites run separately). Next staging step needs approval: apply usage,
+   planning and capacity SQL, deploy metered functions, verify with temporary
+   fixtures, then enable `VITE_PLANNING_ENABLED=true` only in the matching
+   staging build.
 
 ## Product decisions
 
@@ -134,12 +147,12 @@ evidence separately. Do not mark a hosted check complete based on local tests.
 | P0-01 | Database and Storage policies | Staging: RLS enabled on all five app tables and storage.objects, 14 app and 7 Storage policies. Both buckets private, 25 MiB limit. Staging role checks below; production verification pending. |
 | P0-02 | Permission matrix | Local `test/permissions.test.js` plus staging: owner creation, pending preview, editor acceptance and editing, owner-only deletion and link listing, unrelated account isolation and membership removal passed. Admin role not tested. |
 | P0-03 | Selective sharing | Staging: anonymous destination, flight, budget and legacy presentations passed, including hidden notes/labels, section-specific fields and revocation of each link. |
-| P0-04 | Document privacy | Staging API verified sharing, departure, file cleanup, interrupted upload recovery and abandoned upload expiry. Matching browser flow tested with simulated APIs. Production rollout pending. |
-| P0-05 | Offline isolation | Hosted staging browser verified reconnect closes a revoked open trip and removes its offline snapshot and attachment preview while retaining the user's other download. Still-authorized pending edits retry within the same tab; a reload can lose unsent edits. Legacy cache handling remains. |
+| P0-04 | Document privacy | Staging API verified sharing, departure, cleanup and interrupted uploads. Local capacity enforcement now reserves actual storage per uploader and preserves downgraded files. Hosted capacity rollout pending. |
+| P0-05 | Offline isolation | Hosted staging browser verified reconnect closes a revoked open trip and removes its snapshot/preview. Planning state is refreshed on reconnect/focus only when enabled; legacy mode preserves prior behavior. Still-authorized pending edits retry within the same tab. |
 | P0-06 | Email and recovery | Bilingual templates rendered locally. [EU.org and Cloudflare setup](DOMAIN_AND_SMTP.md) documented; pending delegation, Resend verification, Supabase SMTP and real delivery tests. |
 | P0-07 | Authentication | Staging Auth reports email confirmation required. Google hidden in staging and opt-in for release builds; English and Hebrew sign-in screens verified locally. Confirm hosted callback/allowlist, password length, admin MFA and email delivery. |
 | P0-08 | Credentials | Verify public vs server configuration, provider restrictions and rotation procedure. |
-| P0-09 | Quotas | Local daily counters for AI calls, flight searches and invitation emails; 41 tests passed and three functions type-checked. Confirm allowances, deploy to staging after approval, verify hosted behavior. Provider-wide budgets, auth limits, map/photo quotas, storage and trip caps still pending. See OPERATIONS.md §10. |
+| P0-09 | Quotas | Local integrated planning, collaborator/link/storage capacity, daily AI/flight/invite counters and read-only editor tested. Staging rollout and provider-wide budgets/alerts remain. See OPERATIONS.md §10. |
 | P0-10 | Privacy and deletion | Staging API verified self-service deletion, retry, retained shared files and Storage cleanup. Browser cleanup verified locally with simulated APIs. Retention/privacy terms and complete export remain. |
 | P0-11 | Hosting | Existing Vercel URL has HTTPS redirect and HSTS. Baseline headers verified on protected staging-only Vercel Preview HTML and JavaScript. Production release, canonical URL, Auth redirects and CSP evaluation remain. |
 | P0-12 | Recovery | Separate database and file backups, document and exercise a synthetic restore. |

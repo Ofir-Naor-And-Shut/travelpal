@@ -47,6 +47,7 @@ import { distanceShort } from "../lib/places.js";
 import { useDragReorder } from "../lib/useDragReorder.js";
 import { formatDuration, formatMoney } from "../lib/money.js";
 import { useI18n } from "../lib/i18n.js";
+import { useEditorReadOnly } from './EditorAccess.js';
 
 /**
  * Day-by-day view: the itinerary expanded into one card per night, each of
@@ -323,6 +324,7 @@ function AccommodationSection({
   inherited,
   dest,
 }) {
+  const readOnly = useEditorReadOnly();
   const { t } = useI18n();
 
   const handleAdd = useCallback(
@@ -335,17 +337,18 @@ function AccommodationSection({
   );
 
   if (!accommodation) {
+    if (readOnly && !inherited?.name) return null;
     return (
       <section className="py-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="col-head">{t("dayStay.title")}</h4>
-          <button
+          {!readOnly && <button
             type="button"
             className="btn-soft !py-1 !text-xs"
             onClick={() => addDayAccommodation(dayKeyValue)}
           >
             <Plus size={14} /> {t("dayStay.add")}
-          </button>
+          </button>}
         </div>
         <p className="mt-1.5 text-xs text-subtle">
           {inherited?.name
@@ -360,7 +363,7 @@ function AccommodationSection({
     <section className="py-5">
       <div className="mb-2 flex items-center justify-between gap-2">
         <h4 className="col-head">{t("dayStay.title")}</h4>
-        <button
+        {!readOnly && <button
           type="button"
           className="icon-btn"
           onClick={() => removeDayAccommodation(dayKeyValue)}
@@ -368,7 +371,7 @@ function AccommodationSection({
           title={t("dayStay.remove")}
         >
           <Trash2 size={14} />
-        </button>
+        </button>}
       </div>
 
       <div className="grid gap-2 @[26rem]:grid-cols-[1fr_12rem]">
@@ -387,6 +390,7 @@ function AccommodationSection({
       <label className="mt-2 block text-xs text-muted">
         {t("dayStay.address")}
         <input
+          readOnly={readOnly}
           className="field mt-1 !py-1 !text-xs"
           placeholder={t("dayStay.addressPlaceholder")}
           value={accommodation.address}
@@ -413,6 +417,7 @@ function AccommodationSection({
 }
 
 function AttractionsSection({ dayKeyValue, attractions, currency, center }) {
+  const readOnly = useEditorReadOnly();
   const { t } = useI18n();
   const trip = useTrip();
   const total = attractions.reduce((s, a) => s + expenseCost(trip, a), 0);
@@ -443,7 +448,7 @@ function AttractionsSection({ dayKeyValue, attractions, currency, center }) {
           return (
             <Fragment key={a.id}>
               <li
-                {...drag.itemProps(i)}
+                {...(readOnly ? {} : drag.itemProps(i))}
                 className={`relative rounded-lg border border-transparent p-1.5 transition-colors hover:border-line hover:bg-surface ${
                   drag.dragIndex === i ? "opacity-40" : ""
                 }`}
@@ -457,14 +462,14 @@ function AttractionsSection({ dayKeyValue, attractions, currency, center }) {
                   />
                 )}
                 <div className="flex flex-wrap items-center gap-2">
-                  <span
+                  {!readOnly && <span
                     {...drag.gripProps()}
                     title={t("attractions.dragHint")}
                     aria-hidden
                     className="cursor-grab text-subtle transition-colors hover:text-fg active:cursor-grabbing"
                   >
                     <GripVertical size={14} />
-                  </span>
+                  </span>}
 
                   <span
                     aria-hidden
@@ -482,6 +487,7 @@ function AttractionsSection({ dayKeyValue, attractions, currency, center }) {
                   />
 
                   <input
+                    readOnly={readOnly}
                     className={`field order-1 min-w-0 flex-1 lg:order-none ${a.done ? "text-subtle line-through" : ""}`}
                     placeholder={t("attractions.placeholder")}
                     value={a.name}
@@ -491,7 +497,7 @@ function AttractionsSection({ dayKeyValue, attractions, currency, center }) {
                       })
                     }
                   />
-                  <button
+                  {!readOnly && <button
                     type="button"
                     className="btn-ghost order-2 !px-2 lg:order-none"
                     onClick={() => removeAttraction(dayKeyValue, a.id)}
@@ -500,7 +506,7 @@ function AttractionsSection({ dayKeyValue, attractions, currency, center }) {
                     })}
                   >
                     <Trash2 size={16} />
-                  </button>
+                  </button>}
                   {/* Time + cost drop to their own full-width row on phones, so
                       neither is squeezed; on desktop they sit inline as before. */}
                   <div className="order-3 flex basis-full items-end gap-2 lg:order-none lg:basis-auto">
@@ -545,23 +551,24 @@ function AttractionsSection({ dayKeyValue, attractions, currency, center }) {
         })}
       </ol>
 
-      <AttractionSearch
+      {!readOnly && <AttractionSearch
         center={center}
         onSelect={(place) => addAttraction(dayKeyValue, place)}
-      />
+      />}
 
-      <button
+      {!readOnly && <button
         type="button"
         className="btn-soft mt-2"
         onClick={() => addAttraction(dayKeyValue)}
       >
         <Plus size={16} /> {t("attractions.addBlank")}
-      </button>
+      </button>}
     </section>
   );
 }
 
 function ReservationsSection({ dayKeyValue, reservations, currency }) {
+  const readOnly = useEditorReadOnly();
   const { t } = useI18n();
   const trip = useTrip();
   const total = reservations.reduce((s, r) => s + expenseCost(trip, r), 0);
@@ -587,18 +594,19 @@ function ReservationsSection({ dayKeyValue, reservations, currency }) {
         ))}
       </ul>
 
-      <button
+      {!readOnly && <button
         type="button"
         className="btn-soft mt-2"
         onClick={() => addReservation(dayKeyValue)}
       >
         <Plus size={16} /> {t("reserved.add")}
-      </button>
+      </button>}
     </section>
   );
 }
 
 function ReservationRow({ dayKeyValue, reservation: r }) {
+  const readOnly = useEditorReadOnly();
   const { t } = useI18n();
   const [showDocs, setShowDocs] = useState(false);
   const name = r.name || t("reserved.fallback");
@@ -627,6 +635,7 @@ function ReservationRow({ dayKeyValue, reservation: r }) {
           label={name}
         />
         <input
+          readOnly={readOnly}
           className={`field order-1 min-w-0 flex-1 lg:order-none ${r.done ? "text-subtle line-through" : ""}`}
           placeholder={t("reserved.placeholder")}
           value={r.name}
@@ -668,14 +677,14 @@ function ReservationRow({ dayKeyValue, reservation: r }) {
             </span>
           )}
         </button>
-        <button
+        {!readOnly && <button
           type="button"
           className="btn-ghost order-3 !px-2 lg:order-none"
           onClick={() => removeReservation(dayKeyValue, r.id)}
           aria-label={t("reserved.remove", { name })}
         >
           <Trash2 size={16} />
-        </button>
+        </button>}
       </div>
 
       {showDocs && (
@@ -696,10 +705,12 @@ function ReservationRow({ dayKeyValue, reservation: r }) {
 }
 
 function DoneCheckbox({ checked, onChange, label }) {
+  const readOnly = useEditorReadOnly();
   const { t } = useI18n();
   return (
     <label className="grid shrink-0 cursor-pointer place-items-center">
       <input
+        disabled={readOnly}
         type="checkbox"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}

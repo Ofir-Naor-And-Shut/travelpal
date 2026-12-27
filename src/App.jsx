@@ -24,6 +24,9 @@ import AuthScreen from "./components/AuthScreen.jsx";
 import SetPasswordScreen from "./components/SetPasswordScreen.jsx";
 import TripPicker from "./components/TripPicker.jsx";
 import { CurrencyAccess } from './components/CurrencyAccess.jsx';
+import { EditorReadOnly } from './components/EditorAccess.js';
+import PlusOffer from './components/PlusOffer.jsx';
+import { usePlanning } from './lib/planning.js';
 import SharedTripView from "./components/SharedTripView.jsx";
 import PhotoLightbox from "./components/PhotoLightbox.jsx";
 import TourGuide from "./components/TourGuide.jsx";
@@ -206,15 +209,25 @@ function TripEditor({ onBackToTrips, online }) {
   const trip = useTrip();
   const { t, rtl } = useI18n();
   const cloudMode = useCloudMode();
-  const readOnly = cloudMode && !online;
+  const { plan, active_ids, loading, error } = usePlanning();
+  const inactive = plan !== 'legacy' && !active_ids.includes(trip.id);
+  const unavailable = cloudMode && (!online || loading || error);
+  const readOnly = unavailable || inactive;
+  const showActivation = !unavailable && inactive;
+  const message = unavailable
+    ? !online ? 'readonly.offline' : loading ? 'readonly.loading' : 'readonly.error'
+    : plan === 'guest' ? 'readonly.guest' : 'readonly.inactive';
+  useEffect(() => {
+    if (readOnly) setAssisting(false);
+  }, [readOnly]);
   const attachments = useAttachments(trip, cloudMode ? session?.user.id : null, online);
   const editorTrip = attachments.model;
   const editorStops = useMemo(() => withDates(editorTrip), [editorTrip]);
   const [view, setView] = useState("plan");
 
   useEffect(() => {
-    if (signedIn && online) return watchRates(trip.id);
-  }, [trip.id, online, signedIn]);
+    if (signedIn && online && !readOnly) return watchRates(trip.id);
+  }, [trip.id, online, signedIn, readOnly]);
 
   // Keep the URL pointed at whichever trip is actually active, so switching
   // trips from the in-editor switcher (not just the picker) still leaves a
@@ -225,8 +238,8 @@ function TripEditor({ onBackToTrips, online }) {
 
   // First time anyone opens the editor, roll straight into the walkthrough.
   useEffect(() => {
-    if (!hasSeenTour("editor")) startTour("editor");
-  }, []);
+    if (!readOnly && !hasSeenTour("editor")) startTour("editor");
+  }, [readOnly]);
 
   const [activeId, setActiveId] = useState(null);
   const [mapOpen, setMapOpen] = useState(false);
@@ -384,18 +397,25 @@ function TripEditor({ onBackToTrips, online }) {
   }, [view, openDayKey, days]);
 
   return (
+    <EditorReadOnly.Provider value={readOnly}>
     <CurrencyAccess signedIn={signedIn} form={<AuthScreen embedded />}>
     <div className="flex h-full flex-col">
       {readOnly && (
-        <p className="shrink-0 border-b border-line bg-raised px-4 py-2 text-center text-xs font-medium text-fg">
-          {t("offline.banner")}
-        </p>
+        <div className="flex shrink-0 flex-wrap items-center justify-center gap-x-3 border-b border-line bg-raised px-4 py-1 text-center text-sm text-fg">
+          <p role="status" className="py-1">
+            {t(message)}
+          </p>
+          {showActivation && <button type="button" className="btn-ghost min-h-11 text-accent-ink" onClick={onBackToTrips}>
+            {t('header.allTrips')}
+          </button>}
+          {showActivation && plan === 'free' && <PlusOffer feature="trips" />}
+        </div>
       )}
       <div
         ref={splitRef}
         className={`relative flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row ${
           dragging ? "cursor-col-resize select-none" : ""
-        } ${readOnly ? "pointer-events-none select-none opacity-90" : ""}`}
+        }`}
       >
         <main inert={mapOpen || undefined} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-canvas">
           <TripHeader trip={trip} stats={stats} onBackToTrips={onBackToTrips}
@@ -446,7 +466,7 @@ function TripEditor({ onBackToTrips, online }) {
             )}
             {view === "discover" && <Placeholder />}
           </motion.div>
-          {hasSupabase && (
+          {hasSupabase && !readOnly && (
             <AgentChat key={`${session?.user.id}:${trip.id}`} open={assisting}
               canPlan={Boolean(session && cloudMode)} onClose={() => setAssisting(false)} />
           )}
@@ -493,6 +513,7 @@ function TripEditor({ onBackToTrips, online }) {
       <TourGuide name="editor" steps={EDITOR_TOUR} onNavigate={setView} />
     </div>
     </CurrencyAccess>
+    </EditorReadOnly.Provider>
   );
 }
 

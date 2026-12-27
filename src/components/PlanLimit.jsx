@@ -50,7 +50,6 @@ function PlanComparison({ plans, highlighted }) {
 export default function PlanLimit({ feature }) {
   const { t } = useI18n();
   const [plans, setPlans] = useState(null);
-  const [open, setOpen] = useState(false);
   useEffect(() => {
     let active = true;
     async function load() {
@@ -70,7 +69,15 @@ export default function PlanLimit({ feature }) {
   return <div className="mt-2 rounded-lg border border-line bg-raised p-3 text-sm text-fg">
     <p>{t(`planLimit.${feature}`, { limit })}</p>
     <p className="mt-1 text-xs text-muted">{t('planLimit.reset')}</p>
-    {Number.isInteger(plus) && plus > limit && <>
+    {Number.isInteger(plus) && plus > limit && <PlanOfferButton plans={plans} field={field} feature={feature} />}
+  </div>;
+}
+
+export function PlanOfferButton({ plans, field, feature }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const plus = plans.plus[field];
+  return <>
       <button type="button" className="btn-soft mt-2 min-h-11 max-w-full whitespace-normal" onClick={() => setOpen(true)}>
         {t('planLimit.explore')} <ArrowRight size={16} className="shrink-0 rtl:-scale-x-100" aria-hidden />
       </button>
@@ -95,6 +102,5 @@ export default function PlanLimit({ feature }) {
           </footer>
         </section>}
       </Sheet>}
-    </>}
-  </div>;
+  </>;
 }

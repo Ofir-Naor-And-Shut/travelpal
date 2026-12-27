@@ -1,4 +1,5 @@
 import { Fragment, useState } from "react";
+import { useEditorReadOnly } from './EditorAccess.js';
 import { Compass, Plus, X } from "lucide-react";
 import DestinationRow from "./DestinationRow.jsx";
 import DestinationSearch from "./DestinationSearch.jsx";
@@ -25,6 +26,7 @@ export default function PlanView({
 }) {
   const { t } = useI18n();
   const drag = useDragReorder(reorderDestinations);
+  const readOnly = useEditorReadOnly();
   const [addingOrigin, setAddingOrigin] = useState(false);
   const [addingLastStop, setAddingLastStop] = useState(false);
   const lastStop = effectiveLastStop(trip);
@@ -44,14 +46,14 @@ export default function PlanView({
         <span className="col-head w-38 justify-center lg:w-29">
           {t("plan.nights")}
         </span>
-        <span className="col-head w-38 justify-end lg:w-26">{t("plan.order")}</span>
+        {!readOnly && <span className="col-head w-38 justify-end lg:w-26">{t("plan.order")}</span>}
       </div>
 
       {/* Optional and always ahead of the numbered stops: no nights, no
           map pin, just a place to leave from and the leg into stop 1. */}
       {trip.origin ? (
         <OriginRow origin={trip.origin} />
-      ) : addingOrigin ? (
+      ) : readOnly ? null : addingOrigin ? (
         <div className="mb-2 flex items-start gap-2">
           <div className="min-w-0 flex-1">
             <DestinationSearch
@@ -107,7 +109,7 @@ export default function PlanView({
                   active={activeId === dest.id}
                   onHover={onHover}
                   onOpenDay={onOpenDay}
-                  dragProps={drag.itemProps(i)}
+                  dragProps={readOnly ? undefined : drag.itemProps(i)}
                   gripProps={drag.gripProps()}
                   isDragging={drag.dragIndex === i}
                   dropBefore={
@@ -159,7 +161,7 @@ export default function PlanView({
           effective={lastStop}
           hasOrigin={Boolean(trip.origin)}
         />
-      ) : addingLastStop ? (
+      ) : readOnly ? null : addingLastStop ? (
         <div className="mb-2 flex items-start gap-2">
           <div className="min-w-0 flex-1 space-y-1.5">
             <DestinationSearch
@@ -204,7 +206,7 @@ export default function PlanView({
         </button>
       )}
 
-      <DestinationSearch onSelect={(place) => addDestination(place)} />
+      {!readOnly && <DestinationSearch onSelect={(place) => addDestination(place)} />}
 
       <p className="mt-3 px-1 text-xs text-subtle">{t("plan.autoDates")}</p>
     </div>
@@ -212,6 +214,7 @@ export default function PlanView({
 }
 
 function EmptyState() {
+  const readOnly = useEditorReadOnly();
   const { t } = useI18n();
   return (
     <div className="empty-panel mb-4">
@@ -219,7 +222,7 @@ function EmptyState() {
         <Compass size={20} />
       </span>
       <p className="display text-2xl font-medium text-fg">{t("plan.emptyTitle")}</p>
-      <p className="max-w-xs text-xs text-muted">{t("plan.emptyBody")}</p>
+      {!readOnly && <p className="max-w-xs text-xs text-muted">{t("plan.emptyBody")}</p>}
     </div>
   );
 }

@@ -14,7 +14,7 @@ const MAX_INPUT = 2000;
 
 // Both AI entry points use the same conversation, approval and retry UI.
 // Keep the conversation when minimized, but never across trips.
-export default function AgentChat({ open = true, onClose, onSelect, canPlan = true }) {
+export default function AgentChat({ open = true, onClose, onSelect, onCreateDraft, canPlan = true }) {
   const { t } = useI18n();
   const online = useOnline();
   const planner = Boolean(onSelect);
@@ -220,8 +220,13 @@ export default function AgentChat({ open = true, onClose, onSelect, canPlan = tr
         </div>
         {draft && preview && canPlan && <TripPreview draft={draft} online={online}
           currency={currency ?? draft.currency} onCurrencyChange={setCurrency}
-          onRefine={() => setPreview(false)} onCreate={() => {
+          onRefine={() => setPreview(false)} onCreate={async () => {
             try {
+              if (onCreateDraft) {
+                setPreview(false);
+                await onCreateDraft(draft, currency ?? draft.currency);
+                return;
+              }
               onSelect(draft.create(currency ?? draft.currency));
             } catch {
               setPreview(false);

@@ -496,9 +496,13 @@ trip every 30 days; Plus has 100 slots without a cooldown. A first activation
 on Free allows one explicit undo for 15 minutes. Read `planning_undo_until`
 for the server deadline and call `undo_first_planning_trip` with the expected
 trip ID. It releases the slot without changing the itinerary or membership.
-The local
-`supabase/planning-slots.sql` reservation layer is not a write restriction.
-Wait for editor integration and server write policies before deploying it.
+`supabase/planning-slots.sql` also restricts trip updates to activated
+trips. For the coordinated staging rollout, apply in this order:
+`usage-limits.sql`, `planning-slots.sql`, `capacity-limits.sql`, then reapply
+`schedule-attachments.sql`; deploy the metered functions; and set
+`VITE_PLANNING_ENABLED=true` only in the matching staging build. Verify with
+temporary fixtures and clean them up. Do not enable the flag before all three
+RPCs (`my_planning_state`, `my_capacity_usage`, `my_plan_comparison`) exist.
 Reapplying the SQL
 preserves existing plan rows. These defaults apply to newly seeded plans.
 An AI message can take multiple provider calls. A flight search may try up to
