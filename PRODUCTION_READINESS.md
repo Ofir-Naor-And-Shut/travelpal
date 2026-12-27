@@ -64,6 +64,11 @@ evidence separately. Do not mark a hosted check complete based on local tests.
 
 ## Product decisions
 
+- **2026-12-27 — approved for implementation.** Guests get one local trip,
+  no AI or collaboration. Preserve existing saves. Free / Plus storage: 100 MiB /
+  2 GiB, and 10 / 50 active viewing links per owned trip. Publish the branch to
+  GitHub; automatic Vercel builds on this branch are disabled because Preview
+  inherits Production environment variables. Use isolated staging-only previews.
 - **2026-12-24 — Free limit messaging.** Every Free-only restriction should
   name the plan, explain the allowance or wait, show what Plus adds and offer
   an upgrade path. Do not upsell outages, access denials or Plus limits. AI,
@@ -71,8 +76,7 @@ evidence separately. Do not mark a hosted check complete based on local tests.
   when building planning-slot, collaborator and storage enforcement. Checkout
   is not live; until then the comparison explains that subscriptions are pending.
   The comparison previews the eight plan differences and describes what both
-  plans include. Storage (100 MB / 2 GB) and link counts (10 / 50 per trip) are
-  proposed display values, not enforced limits. For an isolated interactive
+  plans include. For an isolated interactive
   preview run `node e2e/plan-limits.mjs --preview` and close the window to exit.
 - **2026-12-24 — Option C grace period for Option D.** A Free account may
   explicitly undo its first planning activation once, before 15 minutes elapse

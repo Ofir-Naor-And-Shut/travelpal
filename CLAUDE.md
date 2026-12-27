@@ -1,5 +1,10 @@
 # TravelPal
 
+## Communication preference
+
+Keep replies and progress updates short. Lead with the result or decision needed.
+Skip repeated summaries, long tables and detailed explanations unless requested.
+
 ## Production readiness — current work
 
 For production work or “what next?”, read `PRODUCTION_READINESS.md` first.
