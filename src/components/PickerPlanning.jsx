@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Undo2 } from 'lucide-react';
+import { CalendarClock, Crown, Undo2 } from 'lucide-react';
 import { activatePlanningTrip, createPlanningTrip, undoPlanningTrip } from '../lib/planning.js';
 import { setLocalOnly } from '../lib/auth.js';
 import { hasSupabase } from '../lib/supabase.js';
@@ -9,6 +9,7 @@ import Sheet from './Sheet.jsx';
 
 const switchInterval = 30 * 24 * 60 * 60 * 1000;
 const date = (time, locale) => new Date(time).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
+const day = (time, locale) => new Date(time).toLocaleDateString(locale, { dateStyle: 'medium' });
 
 // Always calculate from the server deadlines, including after a background tab wakes.
 function useDeadlines(planning) {
@@ -30,35 +31,44 @@ function useDeadlines(planning) {
   return { seconds, waiting, next };
 }
 
-export function PlanningStatus({ planning, trips, onRequest }) {
+export function PlanningStatus({ planning, onRequest }) {
   const { t, intlLocale } = useI18n();
   const { seconds, waiting, next } = useDeadlines(planning);
   const { plan, active_ids: ids = [], capacity, needs_selection, loading, error } = planning;
   const current = planning.replace_id ?? ids[0];
-  const trip = trips.find(item => item.id === current);
   const free = plan === 'free';
+  const plus = plan === 'plus';
+  const percent = capacity > 0 ? Math.min(100, ids.length / capacity * 100) : 0;
   if (loading || error) return <p role="status" className="mb-5 text-sm text-muted">
     {t(loading ? 'planning.loading' : 'planning.error')}
   </p>;
-  return <section className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-surface px-4 py-3 text-sm">
-    <div className="min-w-0">
-      <p className="font-semibold text-fg">
-        {t(`planning.${plan}`, { used: ids.length, capacity })}
-        {free && trip && !needs_selection && <> · <bdi className="break-words">{trip.title}</bdi></>}
-      </p>
-      {free && <p className="mt-1 text-muted">{needs_selection ? t('planning.downgrade')
-        : waiting ? t('planning.wait', { date: date(next, intlLocale) })
-          : t(current ? 'planning.available' : 'planning.rule')}</p>}
-      {plan === 'plus' && planning.expires_at && <p className="mt-1 text-muted">
-        {t('planning.expires', { date: date(planning.expires_at, intlLocale) })}
-      </p>}
-    </div>
-    {free && !needs_selection && current && seconds > 0 && <button type="button" className="btn-soft min-h-11"
-      onClick={() => onRequest({ undo: current })}>
-      <Undo2 size={16} aria-hidden />{t('planning.undo')}
-      <bdi dir="ltr" className="tabular">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</bdi>
-    </button>}
-    {free && (waiting || needs_selection) && <PlusOffer feature={waiting ? 'switch' : 'trips'} />}
+  return <section aria-label={t('planLimit.title')} className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-full border border-line bg-surface px-4 py-2 text-sm">
+    <span className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-fg">
+      {plus && <Crown size={16} aria-hidden className="text-accent" />}
+      {t(plus ? 'planning.planPlus' : free ? 'planning.planFree' : 'planning.planGuest')}
+    </span>
+    <span className="inline-flex min-w-0 items-center gap-2">
+      <span role="progressbar" aria-valuemin={0} aria-valuemax={capacity || 0} aria-valuenow={ids.length}
+        aria-label={t('planning.tripsCount', { used: ids.length, capacity })}
+        className="h-2 w-24 shrink-0 overflow-hidden rounded-full bg-raised sm:w-36">
+        <span className={`block h-full rounded-full bg-accent transition-[width] ${percent > 0 && percent < 4 ? 'min-w-1' : ''}`} style={{ width: `${percent}%` }} />
+      </span>
+      <span className="tabular whitespace-nowrap text-muted">{t('planning.tripsCount', { used: ids.length, capacity })}</span>
+    </span>
+    {free && <span className="min-w-0 text-muted">{needs_selection ? t('planning.chooseOne')
+      : waiting ? t('planning.nextSwitch', { date: day(next, intlLocale) })
+        : t(current ? 'planning.canSwitch' : 'planning.rule')}</span>}
+    {plus && planning.expires_at && <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-muted">
+      <CalendarClock size={14} aria-hidden />{t('planning.expires', { date: day(planning.expires_at, intlLocale) })}
+    </span>}
+    <span className="ms-auto inline-flex flex-wrap items-center gap-2">
+      {free && !needs_selection && current && seconds > 0 && <button type="button" className="btn-soft min-h-11"
+        onClick={() => onRequest({ undo: current })}>
+        <Undo2 size={16} aria-hidden />{t('planning.undo')}
+        <bdi dir="ltr" className="tabular">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</bdi>
+      </button>}
+      {free && (waiting || needs_selection) && <PlusOffer feature={waiting ? 'switch' : 'trips'} />}
+    </span>
   </section>;
 }
 

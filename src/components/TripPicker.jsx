@@ -14,7 +14,7 @@ import AppControls from "./AppControls.jsx";
 import AccountDeletion from "./AccountDeletion.jsx";
 import AgentChat from "./AgentChat.jsx";
 import { PlanningDialog, PlanningStatus } from './PickerPlanning.jsx';
-import { usePlanning } from '../lib/planning.js';
+import { activatePlanningTrip, createPlanningTrip, usePlanning } from '../lib/planning.js';
 import Skeleton from './Skeleton.jsx';
 import RouteSketch from "./RouteSketch.jsx";
 import TripAvatar from "./TripAvatar.jsx";
@@ -69,6 +69,7 @@ export default function TripPicker({ onSelect }) {
   const cloudMode = useCloudMode();
   const planning = usePlanning();
   const [request, setRequest] = useState(null);
+  const [openingId, setOpeningId] = useState(null);
   const legacy = planning.plan === 'legacy' && !planning.loading && !planning.error;
   const guest = planning.plan === 'guest';
   const ready = !planning.loading && !planning.error;
@@ -113,15 +114,45 @@ export default function TripPicker({ onSelect }) {
     leaveSharedTrip(trip.id);
   };
 
+  const plusFull = planning.plan === 'plus' && planning.active_ids.length >= planning.capacity &&
+    !(planning.replace_id && !planning.active_ids.includes(planning.replace_id));
+  async function createDirect(partial) {
+    if (openingId) return;
+    setOpeningId('new');
+    try {
+      const response = await createPlanningTrip(partial, planning.replace_id ?? null);
+      if (response.result === 'active') onSelect(response.id);
+      else setRequest({ partial });
+    } finally {
+      setOpeningId(null);
+    }
+  }
+
   function startNew() {
     const partial = { title: t('trips.newTitle') };
     if (legacy) onSelect(createTrip(partial));
+    else if (planning.plan === 'plus' && !plusFull) void createDirect(partial);
     else setRequest({ partial });
   }
 
   function createDraft(draft, currency) {
     if (legacy) onSelect(draft.create(currency));
+    else if (planning.plan === 'plus' && !plusFull) void createDirect({ title: draft.title, currency, destinations: draft.destinations });
     else setRequest({ partial: { title: draft.title, currency, destinations: draft.destinations } });
+  }
+
+  async function openTrip(trip) {
+    if (openingId) return;
+    if (legacy || guest || planning.plan !== 'plus' || planning.active_ids.includes(trip.id)) return onSelect(trip.id);
+    if (plusFull || planning.needs_selection) return setRequest({ trip });
+    setOpeningId(trip.id);
+    try {
+      const response = await activatePlanningTrip(trip.id, planning.replace_id ?? null);
+      if (response.result === 'active') onSelect(trip.id);
+      else setRequest({ trip });
+    } finally {
+      setOpeningId(null);
+    }
   }
 
   // A trip happening right now is the one status worth the accent; the rest
@@ -304,7 +335,9 @@ export default function TripPicker({ onSelect }) {
                 transition={{duration:.24,delay:Math.min(index,4)*.035}} whileHover={{y:-3}}>
                 <button
                   type="button"
-                  onClick={() => onSelect(trip.id)}
+                  onClick={() => void openTrip(trip)}
+                  disabled={openingId === trip.id}
+                  aria-busy={openingId === trip.id}
                   aria-label={t("picker.open", { name: trip.title })}
                   className="photo-panel block flex-1 min-h-72 w-full text-start shadow-md lg:min-h-96
                              focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
@@ -347,10 +380,18 @@ export default function TripPicker({ onSelect }) {
                   <span className={editable ? 'font-medium text-accent' : 'text-muted'}>
                     {t(editable ? 'planning.editable' : 'planning.view')}
                   </span>
-                  {!editable && ready && <button type="button" className="btn-soft min-h-11"
+                  {!editable && planning.plan === 'plus' && !plusFull && !planning.needs_selection &&
+                    <span className="text-muted">{t('planning.openToEdit')}</span>}
+                  {!editable && ready && planning.plan !== 'plus' && <button type="button" className="btn-soft min-h-11"
                     aria-label={t('planning.chooseNamed', { name: trip.title })}
                     onClick={() => setRequest({ trip })}>
                     {t(planning.needs_selection ? 'planning.choose' : 'planning.activate')}
+                  </button>}
+                  {!editable && planning.plan === 'plus' && (plusFull || planning.needs_selection) && ready &&
+                    <button type="button" className="btn-soft min-h-11"
+                    aria-label={t('planning.chooseNamed', { name: trip.title })}
+                    onClick={() => setRequest({ trip })}>
+                    {t('planning.activate')}
                   </button>}
                 </div>}
                 {/* Card actions sit on the cover's top end corner. The store

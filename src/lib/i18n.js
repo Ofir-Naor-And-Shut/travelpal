@@ -266,6 +266,14 @@ const STRINGS = {
 
     // trip picker (the landing screen after signing in)
     "planning.free": "Free · One editable trip",
+    "planning.planFree": "Free",
+    "planning.planPlus": "Plus",
+    "planning.planGuest": "Guest",
+    "planning.tripsCount": "{used} of {capacity} editable trips",
+    "planning.nextSwitch": "Next switch {date}",
+    "planning.canSwitch": "Switch available",
+    "planning.chooseOne": "Choose one trip to keep editing",
+    "planning.openToEdit": "Opens editable",
     "planning.expires": "Plus access until {date}",
     "planning.reclaim": "Confirm to reuse the space reserved for a trip you no longer have access to.",
     "planning.plus": "Plus · {used} of {capacity} editable trips · Switch anytime",
@@ -1111,6 +1119,14 @@ const STRINGS = {
 
     // trip picker (the landing screen after signing in)
     "planning.free": "Free · טיול אחד לעריכה",
+    "planning.planFree": "חינם",
+    "planning.planPlus": "Plus",
+    "planning.planGuest": "אורח",
+    "planning.tripsCount": "{used} מתוך {capacity} טיולים לעריכה",
+    "planning.nextSwitch": "ההחלפה הבאה {date}",
+    "planning.canSwitch": "אפשר להחליף",
+    "planning.chooseOne": "בחירת טיול אחד להמשך עריכה",
+    "planning.openToEdit": "נפתח לעריכה",
     "planning.expires": "מסלול Plus בתוקף עד {date}",
     "planning.reclaim": "האישור יפנה לטיול הזה מקום שנשמר לטיול שכבר אין לך גישה אליו.",
     "planning.plus": "Plus · {used} מתוך {capacity} טיולים לעריכה · אפשר להחליף בכל עת",
