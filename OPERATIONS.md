@@ -287,10 +287,21 @@ committed). Only variables prefixed `VITE_` reach the browser.
 | `VITE_GOOGLE_SIGN_IN`      | Set to `true` for builds only after verifying Google sign-in in that environment. Regular local development still defaults to on for existing testers; the isolated staging launcher pins it off. | Public |
 | `VITE_GOOGLE_MAPS_API_KEY` | _(Optional)_ enables Google place search + Google map. Omit to use free OpenStreetMap instead.                                                            | Public, but **restrict it** (see §9.6) |
 | `VITE_PEXELS_API_KEY`      | _(Optional)_ enables Pexels photos for trip covers + destination cards. Omit to fall back to the emoji picture.                                           | Public                                 |
+| `VITE_PLANNING_ENABLED`    | Set to `true` only in builds whose Supabase project has the usage/planning/capacity migrations.                                                          | Public                                 |
+| `VITE_PLUS_URL`            | Optional approved HTTPS subscription page shown by upgrade prompts. Omit until billing exists; never put credentials in it.                              | Public                                 |
 
 The edge function additionally uses server-side `SUPABASE_URL`,
 `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `SITE_URL` — these are set
-in Supabase, **not** in the app.
+in Supabase, **not** in the app. Server-only provider secrets are `RAPIDAPI_KEY`,
+`GROQ_API_KEY` / `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` (only the active AI
+provider), plus optional `AGENT_PROVIDER` / `AGENT_MODEL`. Names only here:
+never commit values, put them in `VITE_*` variables, or paste them into chat.
+
+**Rotation:** create the replacement in the provider dashboard, update it in
+Supabase Edge Function secrets (and redeploy affected functions), verify one
+staging request, then revoke the old credential in the provider. For browser
+keys, update the build/hosting environment and redeploy the client. Keep
+development, staging and production credentials separate.
 
 ---
 
@@ -516,6 +527,12 @@ expiring `entitlements`. No active entitlement means Free. Existing usage counts
 carry across plan changes. Counters store no message, itinerary or recipient data;
 they reset on first use each UTC day and cascade on account deletion. No paid
 pricing or checkout is configured.
+
+**Provider budget checklist (owner dashboards, before public launch):** set a
+hard budget/alert in Google Cloud for Maps/Places; enable Supabase usage alerts
+for database, Storage, egress, Auth emails and Edge Functions; set provider
+quotas/alerts for the active AI provider and RapidAPI; and record Pexels limits.
+Per-account counters reduce abuse but do not replace provider-side caps.
 
 - **Static hosting + domain**: a few dollars a month at most to start (often just
   the ~US$12/yr domain; hosting free tier).

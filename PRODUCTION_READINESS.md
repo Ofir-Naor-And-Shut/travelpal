@@ -152,13 +152,13 @@ evidence separately. Do not mark a hosted check complete based on local tests.
 | P0-05 | Offline isolation | Hosted staging browser verified reconnect closes a revoked open trip and removes its snapshot/preview. Planning state is refreshed on reconnect/focus only when enabled; legacy mode preserves prior behavior. Still-authorized pending edits retry within the same tab. |
 | P0-06 | Email and recovery | Bilingual templates rendered locally. [EU.org and Cloudflare setup](DOMAIN_AND_SMTP.md) documented; pending delegation, Resend verification, Supabase SMTP and real delivery tests. |
 | P0-07 | Authentication | Staging Auth reports email confirmation required. Google hidden in staging and opt-in for release builds; English and Hebrew sign-in screens verified locally. Confirm hosted callback/allowlist, password length, admin MFA and email delivery. |
-| P0-08 | Credentials | Verify public vs server configuration, provider restrictions and rotation procedure. |
+| P0-08 | Credentials | Server-only names and rotation procedure documented in OPERATIONS.md §7. Verify production values/restrictions in dashboards; never share values. |
 | P0-09 | Quotas | Local integrated planning, collaborator/link/storage capacity, daily AI/flight/invite counters and read-only editor tested. Staging rollout and provider-wide budgets/alerts remain. See OPERATIONS.md §10. |
 | P0-10 | Privacy and deletion | Staging API verified self-service deletion, retry, retained shared files and Storage cleanup. Browser cleanup verified locally with simulated APIs. Retention/privacy terms and complete export remain. |
 | P0-11 | Hosting | Existing Vercel URL has HTTPS redirect and HSTS. Baseline headers verified on protected staging-only Vercel Preview HTML and JavaScript. Production release, canonical URL, Auth redirects and CSP evaluation remain. |
 | P0-12 | Recovery | Separate database and file backups, document and exercise a synthetic restore. |
 | P0-13 | GitHub | Branch published. [GitHub checks](https://github.com/Ofir-Naor-And-Shut/travelpal/actions/runs/50807880244) passed for `52be20f`. Confirm security updates and required checks. |
-| P0-14 | AI and third parties | Minimize and disclose provider data, exclude private identifiers, documents and credentials; verify approvals. |
+| P0-14 | AI and third parties | Local regression test verifies AI context excludes notes, addresses, costs and document filenames. Provider-data disclosure and dashboard budget/approval checks remain. |
 
 Local checks: `npm test`, `npm run lint`, `npm run build`, `npm run test:attachments`
 (isolated Chrome contexts, simulated APIs, English and Hebrew). Focused SQL check:

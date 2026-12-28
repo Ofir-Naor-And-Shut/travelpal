@@ -6,14 +6,16 @@ import { differenceInCalendarDays, parseISO } from "date-fns";
 globalThis.document = { documentElement: {} };
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 const replies = [];
+const payloads = [];
 mock.module(new URL("../src/lib/supabase.js", import.meta.url), {
   exports: {
     hasSupabase: false,
     supabase: {
       functions: {
-        async invoke(name) {
+        async invoke(name, options) {
           assert.equal(name, "agent-chat");
           assert.ok(replies.length, "Unexpected extra model request");
+          payloads.push(options?.body);
           return { data: replies.shift() };
         },
       },
@@ -118,6 +120,26 @@ test("a picker change localizes an English chat request without reloading", asyn
   const [stop] = getActiveTrip().destinations;
   assert.equal(stop.name, "קיוטו");
   assert.deepEqual(stop.names, { he: "קיוטו" });
+});
+
+test("AI context excludes notes, addresses, costs and document filenames", async () => {
+  createTrip({
+    title: "Privacy check", startDate: "2030-01-01", endDate: "2030-01-03",
+    destinations: [{
+      name: "Kyoto", country: "Japan", nights: 2, notes: "SECRET_NOTE",
+      sleeping: { name: "Hotel Sakura", address: "SECRET_ADDRESS", cost: 12345 },
+      travelDocs: [{ id: "doc-1", name: "SECRET_FILE.pdf" }],
+    }],
+  });
+  payloads.length = 0;
+  replies.push({ content: "Done" });
+  await runAgent("Any tips?", [], {});
+  const sent = JSON.stringify(payloads);
+  assert.match(sent, /Kyoto/);
+  assert.match(sent, /Hotel Sakura/);
+  for (const secret of ['SECRET_NOTE', 'SECRET_ADDRESS', 'SECRET_FILE', '12345']) {
+    assert.doesNotMatch(sent, new RegExp(secret));
+  }
 });
 
 test("the planner corrects its own unverified stop before asking for approval", async () => {
