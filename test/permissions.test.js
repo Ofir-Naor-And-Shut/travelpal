@@ -113,19 +113,20 @@ test('a Plus owner cannot reset a Free editor’s personal planning clock', asyn
   const [{ state }] = await rows('select my_planning_state() as state');
   assert.deepEqual(state.active_ids, []);
   assert.equal(state.replace_id, first);
-  assert.equal(Date.parse(state.switch_at), initial.next_switch_at.getTime());
+  assert.equal(state.switch_at, null);
   assert.deepEqual(await rows('update trips set data=data where id=$1 returning id',first), []);
-  assert.equal((await activate(personal,first)).result,'cooldown');
+  // Losing the reserved trip frees the slot immediately.
+  assert.equal((await activate(personal,first)).result,'active');
   await login(owner);
   await rows('delete from trips where id=$1',first);
   await login(editor);
-  assert.equal((await activate(second,first)).result,'cooldown');
+  assert.equal((await activate(second,first)).result,'selection_required');
   await db.exec('reset role');
   await rows("update travelpal_usage.planning_slots set switch_at=now()-interval '1 second' where account=$1",editor);
   await login(editor);
-  assert.equal((await activate(personal,first)).result,'active');
-  assert.equal((await activate(second,personal)).result,'cooldown');
-  assert.deepEqual(await rows('update trips set data=data returning id'), [{id:personal}]);
+  assert.equal((await activate(second,personal)).result,'active');
+  assert.equal((await activate(personal,second)).result,'cooldown');
+  assert.deepEqual(await rows('update trips set data=data returning id'), [{id:second}]);
 });
 
 test('unmetered inserts, atomic planning creation, owner upserts and Plus downgrade selection', async t => {
@@ -187,6 +188,27 @@ test('unmetered inserts, atomic planning creation, owner upserts and Plus downgr
   assert.equal((await state()).undo_until,null);
   assert.equal((await rows('select id from trips')).length,3);
   assert.deepEqual(await rows('select data from trips where id=$1',first),[{data:{id:first,title:'Saved',demo:true}}]);
+});
+
+test('deleting the activated own trip frees the Free slot immediately', async t => {
+  const db = new PGlite();
+  t.after(() => db.close());
+  await db.exec(platform);
+  for (const file of ['schema', 'usage-limits', 'planning-slots']) {
+    await db.exec(await readFile(new URL(`../supabase/${file}.sql`, import.meta.url), 'utf8'));
+  }
+  const rows = async (sql, ...params) => (await db.query(sql, params)).rows;
+  const user = crypto.randomUUID(), first = crypto.randomUUID(), second = crypto.randomUUID();
+  await rows('insert into auth.users(id) values ($1)',user);
+  await rows('insert into trips(id,owner_id) values ($1,$2),($3,$2)',first,user,second);
+  await rows("select set_config('fixture.uid',$1,false)",user);
+  await db.exec('set role authenticated');
+  const activate = async (id, previous = null) => (await rows('select * from activate_planning_trip($1,$2)',id,previous))[0];
+  assert.equal((await activate(first)).result,'active');
+  assert.equal((await activate(second,first)).result,'cooldown');
+  await rows('delete from trips where id=$1',first);
+  assert.equal((await activate(second,first)).result,'active');
+  assert.equal((await rows('select my_planning_state() as state'))[0].state.active_ids[0],second);
 });
 
 test('trip permissions from invitation through acceptance, public sharing and revocation', async t => {

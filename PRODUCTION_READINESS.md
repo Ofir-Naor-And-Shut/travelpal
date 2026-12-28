@@ -105,10 +105,11 @@ evidence separately. Do not mark a hosted check complete based on local tests.
   Plus accounts can edit 100 trips with no cooldown. Viewing is unlimited.
   The owner's plan sets collaborator seats (1 / 10, owner excluded); it never
   grants extra planning slots. AI provider requests are personal (30 / 100 daily).
-- Invitations, viewing, automatic demo creation, date changes, archiving,
-  restoration, leaving, removal and deletion cannot start or reset someone
-  else's clock. Access still requires ownership or current accepted membership.
-  The clock survives loss of access. Show the switch date before confirmation.
+- Invitations, viewing, automatic demo creation, date changes, archiving and
+  restoration cannot start or reset someone else's clock. Access still requires
+  ownership or current accepted membership. If the reserved trip is deleted or
+  access is lost, that slot is free immediately; switching away from a trip you
+  can still access keeps the 30-day rule. Show the switch date before confirmation.
   Keep personal file privacy, deletion and export available independently of
   planning limits. Pricing, billing and staging rollout are separate decisions.
 - **2026-12-24 — v1 has no My Documents feature.** When an accepted editor

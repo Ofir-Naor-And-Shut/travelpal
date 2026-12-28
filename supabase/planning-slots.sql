@@ -3,7 +3,8 @@ begin;
 create table if not exists travelpal_usage.planning_slots (
   account uuid not null references auth.users(id) on delete cascade,
   slot integer not null check (slot > 0),
-  -- No FK to a trip: its deletion must not reset the account's clock.
+  -- No FK to a trip: keep the row until replacement so replace_id can
+  -- identify a deleted/lost trip and free its slot immediately.
   trip_id uuid not null,
   switch_at timestamptz not null,
   primary key (account, slot),
@@ -83,11 +84,22 @@ begin
   if replace_trip is not null then
     select s.slot, s.switch_at into chosen, deadline from travelpal_usage.planning_slots s
       where s.account = caller and s.trip_id = replace_trip and s.slot <= capacity;
-    if days > 0 and deadline > instant then
+    -- Deleting the trip or losing membership frees the slot right away.
+    -- The cooldown only applies while switching away from a trip the caller
+    -- can still access.
+    if found and (public.is_trip_owner(replace_trip) or public.is_trip_editor(replace_trip))
+      and days > 0 and deadline > instant then
       return query select 'cooldown'::text, deadline;
       return;
     end if;
-  else
+  end if;
+  if chosen is null then
+    select s.slot into chosen from travelpal_usage.planning_slots s
+      where s.account = caller and s.slot <= capacity
+        and not (public.is_trip_owner(s.trip_id) or public.is_trip_editor(s.trip_id))
+      order by s.slot limit 1;
+  end if;
+  if chosen is null and replace_trip is null then
     select n into chosen from generate_series(1,capacity) n where not exists (
       select 1 from travelpal_usage.planning_slots s where s.account = caller and s.slot = n
     ) order by n limit 1;
@@ -155,8 +167,8 @@ as $$
     'plan', p.plan, 'capacity', p.capacity, 'needs_selection', p.needs_selection,
     'expires_at', (select expires_at from travelpal_usage.entitlements where account = auth.uid() and expires_at > statement_timestamp()),
     'active_ids', array(select trip_id from slots where accessible order by slot),
-    'switch_at', case when p.days > 0 then (select switch_at from slots where slot = 1) end,
-    'undo_until', (select public.planning_undo_until(trip_id) from slots where slot = 1),
+    'switch_at', case when p.days > 0 then (select switch_at from slots where slot = 1 and accessible) end,
+    'undo_until', (select public.planning_undo_until(trip_id) from slots where slot = 1 and accessible),
     -- Lost access hides the trip, but the caller still needs its ID to
     -- explicitly replace the reservation (including a full Plus account).
     'replace_id', (select trip_id from slots where p.capacity = 1 or not accessible order by slot limit 1)

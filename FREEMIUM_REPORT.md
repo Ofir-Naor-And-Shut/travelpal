@@ -34,8 +34,9 @@ editor; a Plus owner can have ten.
 
 - The limit follows the **person editing**, not the trip owner.
 - Owned trips and trips shared with you use the same personal slots.
-- Dates do not affect the allowance. Changing, archiving, restoring, leaving,
-  being removed from or deleting a trip does not reset the 30-day clock.
+- Dates do not affect the allowance. Changing dates, archiving or restoring a
+  trip you can still access does not reset the 30-day clock. Deleting the trip,
+  leaving it, or losing access to it frees the slot immediately.
 - Staying on the same trip does not restart the clock.
 - The first Free activation can be undone once within 15 minutes. Undo only
   releases the slot; the trip, edits, files and membership remain.
