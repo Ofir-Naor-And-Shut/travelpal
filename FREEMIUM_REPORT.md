@@ -94,12 +94,13 @@ editor; a Plus owner can have ten.
   read-only editing and plan limits in English and Hebrew.
 - Production build passed. Lint reports one pre-existing unrelated warning.
 
-## What is not live yet
+## Deployment status
 
-- Freemium SQL, planning enforcement and metered Edge Function updates are not
-  deployed to staging or production.
-- `VITE_PLANNING_ENABLED=true` must only be set with the matching staging
-  build after those migrations are applied.
+- **2026-12-28:** Freemium SQL and the metered Edge Functions are deployed to
+  **TravelPal-Staging**. Hosted API checks with temporary accounts passed for
+  planning slots, atomic creation, sharing capacity, per-uploader storage and
+  daily AI reservation. Fixtures were removed. The matching staging launcher
+  enables planning. Production is unchanged.
 - Prices and checkout are undecided. The comparison currently says subscriptions
   are not available yet unless an approved HTTPS `VITE_PLUS_URL` is configured.
 - Operator-assigned Plus entitlements can be used for private testing after
@@ -108,5 +109,5 @@ editor; a Plus owner can have ten.
 
 ## Next step
 
-Approve the coordinated staging rollout, verify with temporary accounts and
-files, confirm cleanup, and only then enable planning in that staging build.
+Use the staging Free tester to inspect the picker, then decide on production
+rollout, pricing and billing separately.

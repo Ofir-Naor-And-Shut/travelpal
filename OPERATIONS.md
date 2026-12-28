@@ -472,7 +472,7 @@ explicitly disabled. What's been configured so far for the existing project:
 
 ## 10. Costs & scaling (rough, plan-dependent — verify current pricing)
 
-### Freemium allowances (local proposal, not yet deployed)
+### Freemium allowances (deployed to staging 2026-12-28)
 
 `my_plan_comparison()` in `supabase/usage-limits.sql` supplies the signed-in
 account's current limits and Plus limits for display. Reapply the migration

@@ -67,13 +67,13 @@ evidence separately. Do not mark a hosted check complete based on local tests.
    EU.org delegation is awaiting manual approval. See [domain and SMTP setup](DOMAIN_AND_SMTP.md).
    No production deployment or legacy document
    migration approved.
-6. Freemium integration completed locally on 2026-12-27: planning write
-   enforcement, picker activation/undo, read-only editor, and sharing/storage
-   capacity are connected. Local checks passed (45 automated tests; browser
-   suites run separately). Next staging step needs approval: apply usage,
-   planning and capacity SQL, deploy metered functions, verify with temporary
-   fixtures, then enable `VITE_PLANNING_ENABLED=true` only in the matching
-   staging build.
+6. Freemium deployed to staging on 2026-12-28: usage, planning and capacity SQL
+   applied; `agent-chat`, `flight-lookup` and `send-trip-invite` redeployed.
+   Temporary-account API checks passed for planning slots, atomic creation,
+   collaborator/link capacity, per-uploader storage and daily AI reservation.
+   The matching staging launcher enables planning. The requested Free tester
+   (`free-tester@example.com`) remains the only account; test fixtures were
+   removed. Production deployment still needs separate approval.
 
 ## Product decisions
 
