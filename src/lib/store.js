@@ -483,8 +483,41 @@ function tripDefaults() {
 /*  Persistence                                                                */
 /* -------------------------------------------------------------------------- */
 
+/**
+ * A stored date is only usable as a real `yyyy-MM-dd` calendar day. Anything
+ * else — empty string from a half-typed date input, garbage from an old save —
+ * must never reach `format(parseISO(...))`, which throws "Invalid time value"
+ * and white-screens the whole app on every load.
+ */
+function validISODate(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return null;
+  }
+  const parsed = parseISO(value);
+  return Number.isNaN(parsed.getTime()) ||
+    format(parsed, "yyyy-MM-dd") !== value
+    ? null
+    : value;
+}
+
+/**
+ * Repair a trip's date range: an unusable start falls back to today, and an
+ * unusable or non-after-start end becomes the day after the start. This is
+ * what un-bricks browsers that already persisted a broken range.
+ */
+function repairedDates(trip, defaults) {
+  const startDate = validISODate(trip.startDate) ?? defaults.startDate;
+  const end = validISODate(trip.endDate);
+  const endDate =
+    end && end > startDate
+      ? end
+      : format(addDays(parseISO(startDate), 1), "yyyy-MM-dd");
+  return { startDate, endDate };
+}
+
 /** Fill in anything a stored payload predates or is missing. */
 export function normalize(trip) {
+  const defaults = tripDefaults();
   const days = Object.fromEntries(
     Object.entries(trip.days ?? {}).map(([key, day]) => [
       key,
@@ -500,8 +533,9 @@ export function normalize(trip) {
   );
 
   return {
-    ...tripDefaults(),
+    ...defaults,
     ...trip,
+    ...repairedDates(trip, defaults),
     days,
     destinations: (trip.destinations ?? []).map((d) => ({
       ...makeDestination(),

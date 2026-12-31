@@ -14,9 +14,50 @@ import { startTour } from "../lib/tour.js";
 import { useClampToViewport } from "../lib/useClampToViewport.js";
 import { useI18n } from "../lib/i18n.js";
 
+const isISODate = (value) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(value ?? "") &&
+  !Number.isNaN(parseISO(value).getTime());
+
 export default function TripHeader({ trip, stats, onBackToTrips, assisting, onAssistantChange }) {
   const [editing, setEditing] = useState(false);
+  // Date inputs report "" while a segment is half-typed (e.g. day "01"
+  // before the month/year are changed). Keep those intermediate values in
+  // local drafts and only commit a complete, in-order range to the store —
+  // committing "" used to persist a broken trip that crashed every load.
+  const [startDraft, setStartDraft] = useState(null);
+  const [endDraft, setEndDraft] = useState(null);
   const { t, dateLocale } = useI18n();
+
+  const startValue = startDraft ?? trip.startDate;
+  const endValue = endDraft ?? trip.endDate;
+
+  const openEditing = () => {
+    setStartDraft(trip.startDate);
+    setEndDraft(trip.endDate);
+    setEditing(true);
+  };
+
+  const commitDates = (startDate, endDate) => {
+    if (isISODate(startDate) && isISODate(endDate) && endDate > startDate) {
+      updateTrip({ startDate, endDate });
+      return true;
+    }
+    return false;
+  };
+
+  const finishEditing = () => {
+    // Whatever is still in the drafts, leave a valid range behind: fall back
+    // to the stored dates, and push the end a day past the start if needed.
+    const startDate = isISODate(startValue) ? startValue : trip.startDate;
+    const endDate =
+      isISODate(endValue) && endValue > startDate
+        ? endValue
+        : format(addDays(parseISO(startDate), 1), "yyyy-MM-dd");
+    updateTrip({ startDate, endDate });
+    setStartDraft(null);
+    setEndDraft(null);
+    setEditing(false);
+  };
 
   // One date style across the app (picker, rows, header): day and short month,
   // with the year once at the end of the range.
@@ -69,7 +110,7 @@ export default function TripHeader({ trip, stats, onBackToTrips, assisting, onAs
                 value={trip.title}
                 autoFocus
                 onChange={(e) => updateTrip({ title: e.target.value })}
-                onKeyDown={(e) => e.key === "Enter" && setEditing(false)}
+                onKeyDown={(e) => e.key === "Enter" && finishEditing()}
                 aria-label={t("header.title")}
               />
               <label className="flex flex-col text-xs font-medium text-muted">
@@ -77,16 +118,22 @@ export default function TripHeader({ trip, stats, onBackToTrips, assisting, onAs
                 <input
                   type="date"
                   className="field tabular mt-1 !w-auto"
-                  value={trip.startDate}
+                  value={startValue}
                   onChange={(e) => {
                     const startDate = e.target.value;
+                    setStartDraft(startDate);
                     // Keep end date after start date — push it forward if the
                     // newly picked start date would land on or after it.
-                    const endDate =
-                      startDate >= trip.endDate
-                        ? format(addDays(parseISO(startDate), 1), "yyyy-MM-dd")
-                        : trip.endDate;
-                    updateTrip({ startDate, endDate });
+                    if (isISODate(startDate) && startDate >= endValue) {
+                      const endDate = format(
+                        addDays(parseISO(startDate), 1),
+                        "yyyy-MM-dd",
+                      );
+                      setEndDraft(endDate);
+                      commitDates(startDate, endDate);
+                    } else {
+                      commitDates(startDate, endValue);
+                    }
                   }}
                 />
               </label>
@@ -95,15 +142,21 @@ export default function TripHeader({ trip, stats, onBackToTrips, assisting, onAs
                 <input
                   type="date"
                   className="field tabular mt-1 !w-auto"
-                  value={trip.endDate}
-                  min={trip.startDate}
-                  onChange={(e) => updateTrip({ endDate: e.target.value })}
+                  value={endValue}
+                  min={startValue}
+                  onChange={(e) => {
+                    // Draft only until the range is complete and in order:
+                    // typing day "01" before month/year briefly yields ""
+                    // or an end before the start, and neither may be stored.
+                    setEndDraft(e.target.value);
+                    commitDates(startValue, e.target.value);
+                  }}
                 />
               </label>
               <button
                 type="button"
                 className="btn-soft"
-                onClick={() => setEditing(false)}
+                onClick={finishEditing}
               >
                 <Check size={16} /> {t("header.done")}
               </button>
@@ -116,7 +169,7 @@ export default function TripHeader({ trip, stats, onBackToTrips, assisting, onAs
                 <button
                   type="button"
                   className="icon-btn"
-                  onClick={() => setEditing(true)}
+                  onClick={openEditing}
                   aria-label={t("header.editTrip")}
                 >
                   <Pencil size={16} />
